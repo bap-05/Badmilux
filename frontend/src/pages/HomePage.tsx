@@ -1,0 +1,225 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { CampaignCarousel } from '../components/CampaignCarousel'
+import editorialImage from '../assets/racket-editorial.png'
+import {
+  ShieldCheck,
+  Truck,
+  RefreshCw,
+  Headphones,
+  Crosshair,
+  SlidersHorizontal,
+} from 'lucide-react'
+import { ProductArt, Shuttlecock } from '../components/ProductArt'
+import { ProductCard } from '../components/ProductCard'
+import { CategoryCard } from '../components/CategoryCard'
+import { Reveal, SectionHeading, Tabs } from '../components/ui'
+import { brands, categories, products, playStyles } from '../mocks/catalog'
+
+export default function HomePage() {
+  const reducedMotion = useReducedMotion()
+  const [tab, setTab] = useState('Được yêu thích')
+  const featured =
+    tab === 'Mới ra mắt'
+      ? [products[2], products[3], products[5], products[7]]
+      : tab === 'Giá tốt'
+        ? [products[4], products[11], products[8], products[10]]
+        : products.slice(0, 4)
+  return (
+    <>
+      <section className="campaign-hero" aria-label="Chiến dịch Badmilux">
+        <CampaignCarousel />
+        <motion.div className="campaign-intro" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.7 }}>
+          <p className="campaign-eyebrow">BADMILUX / THE COURT CLUB</p>
+          <h1>ELEVATE YOUR GAME.</h1>
+          <p>Nâng tầm cuộc chơi. Khẳng định phong cách.</p>
+        </motion.div>
+        <div className="campaign-side campaign-side-left" aria-hidden="true">THE COURT CLUB</div>
+        <div className="campaign-side campaign-side-right" aria-hidden="true">ELEVATE YOUR GAME</div>
+        <div className="campaign-bottom">
+          <div className="campaign-caption"><span>BEYOND THE COURT</span><strong>Mỗi cuộc chơi<br />bắt đầu từ bạn.</strong></div>
+          <div className="campaign-actions"><Link className="campaign-button campaign-button-primary" to="/san-pham">Khám phá ngay</Link><Link className="campaign-button campaign-button-outline" to="/tu-van">Tìm vợt phù hợp</Link></div>
+          <div className="campaign-index"><span>THE BADMINTON EDIT</span><strong>COURT CLUB</strong></div>
+        </div>
+      </section>
+      <div className="benefits container">
+        {[
+          { icon: ShieldCheck, title: 'Lựa chọn có chủ đích', text: 'Dụng cụ cho từng lối chơi' },
+          { icon: Truck, title: 'Sẵn sàng đồng hành', text: "Trải nghiệm giao hàng" },
+          { icon: RefreshCw, title: 'An tâm lựa chọn', text: 'Chính sách đổi trả minh bạch' },
+          { icon: Headphones, title: 'Hiểu bạn trên sân', text: 'Tư vấn đúng nhu cầu' },
+        ].map((item) => (
+          <div key={item.title}>
+            <item.icon size={26} strokeWidth={1.4} />
+            <div>
+              <strong>{item.title}</strong>
+              <span>{item.text}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <section className="section container category-section">
+        <Reveal>
+          <SectionHeading eyebrow="GEAR UP. GAME ON." title="Sẵn sàng cho mọi đường cầu.">
+            <Link className="text-link" to="/san-pham">
+              Khám phá tất cả
+            </Link>
+          </SectionHeading>
+        </Reveal>
+        <div className="category-grid">
+          {categories.map((category, index) => (
+            <Reveal
+              key={category}
+              className={`category-wrap category-wrap-${index}`}
+              delay={index * 0.04}
+            >
+              <CategoryCard category={category} index={index} />
+            </Reveal>
+          ))}
+        </div>
+      </section>
+      <section className="racket-editorial" aria-label="Bộ sưu tập vợt">
+        <img src={editorialImage} alt="Ảnh minh họa hai cây vợt và quả cầu trên nền sân xanh" loading="lazy" />
+        <motion.div className="racket-editorial-content container" initial={reducedMotion ? false : { opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: reducedMotion ? 0 : 0.65 }}>
+          <p className="eyebrow">THE RACKET EDIT / BADMILUX</p>
+          <h2>Chạm cầu.<br /><span>Chạm đến bản sắc.</span></h2>
+          <p>Có những khác biệt bạn cảm nhận được ngay từ cú đánh đầu tiên. Tìm cây vợt phù hợp với nhịp chơi của riêng mình.</p>
+          <Link className="editorial-link" to="/san-pham?category=V%E1%BB%A3t%20c%E1%BA%A7u%20l%C3%B4ng">Khám phá bộ sưu tập vợt <span aria-hidden="true">↗</span></Link>
+          <small>THE RACKET EDIT · Chọn cây vợt mang dấu ấn của bạn</small>
+        </motion.div>
+      </section>
+      <section className="section featured-section curated-showcase">
+        <div className="container">
+          <Reveal>
+            <div className="curated-heading">
+              <div><p className="eyebrow">THE CURATED SELECTION / 01</p><h2>Xứng đáng có trong<br /><em>túi vợt của bạn.</em></h2></div>
+              <div className="curated-intro"><span aria-hidden="true">↗</span><p>Mỗi cây vợt, một cá tính.<br />Tìm lựa chọn dành cho nhịp chơi của bạn.</p><Link to="/san-pham" className="text-link">Khám phá tất cả →</Link></div>
+            </div>
+            <div className="curated-toolbar"><span className="curated-label">CHỌN NHỊP CHƠI CỦA BẠN</span><Tabs options={['Được yêu thích', 'Mới ra mắt', 'Giá tốt']} value={tab} onChange={setTab} /></div>
+          </Reveal>
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={tab} className="product-grid" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
+            {featured.map((product, index) => (
+              <Reveal key={`${tab}-${product.id}`} delay={index * 0.06}>
+                <ProductCard product={product} />
+              </Reveal>
+            ))}
+          </motion.div>
+          </AnimatePresence>
+          <p className="section-caption">
+            Chọn theo cá tính. Chơi theo cách của bạn.
+          </p>
+        </div>
+      </section>
+      <section className="section container play-section">
+        <Reveal>
+          <SectionHeading eyebrow="FIND YOUR PLAY" title="Lối chơi của bạn. Luật chơi của bạn.">
+            <p>
+              Mỗi người một phong cách.
+              <br />
+              Mỗi cây vợt một cá tính.
+            </p>
+          </SectionHeading>
+        </Reveal>
+        <div className="play-grid">
+          {playStyles.map((style, index) => (
+            <Reveal key={style.name} delay={index * 0.05}>
+              <Link
+                className={`play-card ${style.className}`}
+                to={`/san-pham?collection=${encodeURIComponent(style.name)}`}
+              >
+                <span className="play-kicker">{style.name}</span>
+                <div className="play-art">
+                  <ProductArt product={style.product} />
+                </div>
+                <div className="play-copy">
+                  <h3>{style.title}</h3>
+                  <p>{style.description}</p>
+                  <span className="play-link">Tìm lựa chọn của bạn</span>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+      <section className="advisor-banner container">
+        <Reveal className="advisor-banner-copy">
+          <p className="eyebrow">YOUR GAME. YOUR PERFECT MATCH.</p>
+          <h2>
+            Không chỉ là một cây vợt.
+            <br />
+            Là <span>người đồng đội</span> của bạn.
+          </h2>
+          <p>
+            5 câu hỏi nhỏ. Một lựa chọn phù hợp hơn.
+            <br />
+            Tìm cây vợt đồng điệu với cách bạn chơi.
+          </p>
+          <Link className="btn btn-lime" to="/tu-van">
+            <Crosshair size={18} /> Tìm vợt dành cho tôi
+          </Link>
+          <small>5 câu hỏi · Khoảng 1 phút</small>
+        </Reveal>
+        <div className="advisor-graphic" aria-hidden="true">
+          <div className="target-circle c1" />
+          <div className="target-circle c2" />
+          <div className="target-circle c3" />
+          <Crosshair className="target-icon" />
+          <Shuttlecock className="advisor-shuttle" />
+          <span className="floating-label label-one">Lối chơi của bạn</span>
+          <span className="floating-label label-two">Một kết nối hoàn hảo</span>
+        </div>
+      </section>
+      <section className="section container studio-teaser">
+        <Reveal className="studio-visual">
+          <div className="studio-grid-lines" />
+          <ProductArt product={products[2]} stringColor="#acbf7a" gripColor="#b5a888" />
+          <span className="studio-stamp">
+            BUILT BY YOU.
+            <br />
+            PLAYED BY YOU.
+          </span>
+          <div className="color-chips">
+            <i style={{ background: '#c8f45d' }} />
+            <i style={{ background: '#ed945f' }} />
+            <i style={{ background: '#f4f1e8' }} />
+            <i style={{ background: '#173b2c' }} />
+          </div>
+        </Reveal>
+        <Reveal className="studio-copy">
+          <p className="eyebrow">BADMILUX RACKET STUDIO</p>
+          <h2>
+            Một cây vợt.
+            <br />
+            Không giới hạn
+            <br />
+            <span>cá tính.</span>
+          </h2>
+          <p>
+            Chọn dây, chọn màu, chọn cảm giác.
+            <br />
+            Từng chi tiết được phối theo cách của bạn.
+          </p>
+          <Link className="btn btn-primary" to="/ca-nhan-hoa">
+            <SlidersHorizontal size={18} /> Bắt đầu thiết kế
+          </Link>
+        </Reveal>
+      </section>
+      <section className="brand-section container">
+        <p className="eyebrow">NHỮNG CÁI TÊN LÀM NÊN CUỘC CHƠI</p>
+        <div className="brand-row">
+          {brands.map((brand) => (
+            <Link
+              key={brand}
+              to={`/san-pham?brand=${encodeURIComponent(brand)}`}
+              className={`brand-word brand-${brand.toLowerCase()}`}
+            >
+              {brand.toUpperCase()}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}

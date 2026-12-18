@@ -1,0 +1,106 @@
+/* Soft surfaces shared by the storefront and admin. */
+:root {
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-feature: 26px;
+  --surface-border: #dfe8db;
+  --surface-shadow: 0 10px 30px rgba(18, 55, 42, .045);
+}
+
+.btn { border-radius: var(--radius-control); }
+.btn:focus-visible, .icon-btn:focus-visible, .campaign-button:focus-visible { outline-offset: 3px; }
+.campaign-button { border-radius: var(--radius-control); }
+.tabs { gap: 8px; }
+.tabs button { border-radius: 999px; }
+.tabs button.active { background: #e6efdd; }
+.badge { border-radius: 999px; padding-inline: 11px; }
+.field input:not([type='range']), .field select, .field textarea {
+  border-radius: var(--radius-control);
+  background-color: #fbfcf9;
+  min-height: 49px;
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+.field input:focus, .field textarea:focus, .field select:focus {
+  background-color: #fff;
+  box-shadow: 0 0 0 3px rgba(108, 151, 80, .14);
+}
+.quantity, .coupon-form { overflow: hidden; border-radius: 10px; }
+.variant-picker button, .address-select button { border-radius: 10px; }
+
+/* Make the page's major blocks feel related without rounding the header. */
+.campaign-hero { border-radius: 0 0 var(--radius-feature) var(--radius-feature); }
+.category-grid, .play-grid { gap: 16px; }
+.category-card, .play-card { border-radius: var(--radius-card); }
+.category-card { transition: box-shadow .25s ease, transform .25s ease; }
+.category-card:hover { box-shadow: 0 14px 28px rgba(18, 55, 42, .1); transform: translateY(-3px); }
+.racket-editorial { border-radius: var(--radius-feature); margin-inline: 20px; }
+.featured-section { border-radius: var(--radius-feature); margin-inline: 20px; }
+.product-card { border-radius: var(--radius-card); border-color: var(--surface-border); }
+.product-card .product-image { border-radius: 12px; }
+.product-card .product-tag, .product-card .discount { border-radius: 7px; }
+.product-card .product-quick-actions button { border-radius: 9px; }
+.advisor-banner, .studio-visual { border-radius: var(--radius-feature); }
+.brand-row a { transition: opacity .2s, transform .2s; }
+.brand-row a:hover { transform: translateY(-3px); }
+.site-footer { border-radius: var(--radius-feature) var(--radius-feature) 0 0; }
+
+/* Catalog, product and checkout */
+.catalog-intro { border-bottom-color: #d7e3d3; }
+.active-filters button { border-radius: 999px; padding-inline: 13px; }
+.detail-main-art, .builder-preview, .auth-visual { border-radius: var(--radius-feature); }
+.detail-main-art::before { border-radius: 16px; }
+.detail-specs { gap: 16px; }
+.form-panel, .order-summary, .address-card, .order-card, .comparison-card, .success-order {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--surface-shadow);
+}
+.form-panel { padding: 30px; }
+.address-card, .order-card { background: #fff; }
+.cart-art, .mini-cart-line > .product-art, .checkout-item .product-art,
+.order-product > .product-art, .comparison-card > .product-art { border-radius: 12px; overflow: hidden; }
+.payment-option { border-radius: var(--radius-control); }
+.advisor-page { overflow: hidden; border-radius: var(--radius-feature); box-shadow: var(--surface-shadow); }
+.advisor-options button { border-radius: var(--radius-control); }
+.option-letter { border-radius: 8px; }
+.builder-layout { gap: clamp(28px, 4vw, 60px); }
+.account-sidebar nav > a, .account-sidebar nav > button { border-radius: 10px; }
+.account-sidebar nav > a:not(.active):hover, .account-sidebar nav > button:hover { background: #edf2e9; }
+
+/* Overlays keep the same visual language while retaining their existing focus handling. */
+.modal { border-radius: 20px; }
+.drawer { border-radius: 20px 0 0 20px; }
+.look-modal { border-radius: 20px; }
+.chat-panel { border-radius: 18px; }
+.chat-messages p, .admin-messages p { border-radius: 13px; }
+.toast { border-radius: 12px; }
+.search-suggestions .product-art { border-radius: 10px; }
+
+/* Admin is denser than the shop, with the same soft edges. */
+.admin-panel, .metric-card, .admin-conversations { border-radius: var(--radius-card); border-color: var(--surface-border); box-shadow: var(--surface-shadow); }
+.admin-sidebar nav > a { border-radius: 10px; }
+.admin-table-toolbar > div { border-radius: 10px; }
+.admin-panel .table-scroll { border-radius: 10px; }
+.admin-messages p { line-height: 1.65; }
+
+@media (max-width: 1000px) {
+  .category-grid, .play-grid { gap: 12px; }
+  .racket-editorial, .featured-section { margin-inline: 16px; }
+  .admin-panel, .metric-card { border-radius: 15px; }
+}
+@media (max-width: 700px) {
+  :root { --radius-control: 10px; --radius-card: 14px; --radius-feature: 20px; }
+  .campaign-hero { border-radius: 0 0 20px 20px; }
+  .category-grid, .play-grid { gap: 10px; }
+  .racket-editorial, .featured-section { margin-inline: 10px; }
+  .category-card:hover { transform: none; }
+  .form-panel { padding: 22px; }
+  .drawer { border-radius: 18px 0 0 18px; }
+  .look-modal { border-radius: 16px; }
+  .account-sidebar nav { gap: 7px; }
+  .admin-main { padding-inline: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-card, .brand-row a, .field input, .field select, .field textarea { transition: none; }
+  .category-card:hover, .brand-row a:hover { transform: none; }
+}

@@ -1,0 +1,18 @@
+:root {
+  --primary: #12372a;
+  --primary-dark: #0b241c;
+  --accent: #c8f45d;
+  --background: #f7f8f4;
+  --surface: #fff;
+  --text: #17221c;
+  --muted: #68756d;
+  --border: #e0e6df;
+  --font: 'Be Vietnam Pro', sans-serif;
+  --display: 'Inter', 'Be Vietnam Pro', sans-serif;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
