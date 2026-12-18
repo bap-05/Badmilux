@@ -5,12 +5,12 @@ Giao diện thương mại điện tử cầu lông bằng React, TypeScript, Vi
 ## Chạy trên Windows
 
 ```powershell
-Set-Location F:\126\RacketHub\frontend
+Set-Location frontend
 npm ci
 npm run dev
 ```
 
-Mở địa chỉ Vite hiển thị, mặc định `http://localhost:5173`. Trang quản trị tại `http://localhost:5173/admin`. Không có bước đăng nhập thật hoặc phân quyền bảo mật trong giao diện quản trị mẫu.
+Chạy các lệnh trên từ thư mục gốc dự án. Mở địa chỉ Vite hiển thị, mặc định `http://localhost:5173`. Trang quản trị tại `http://localhost:5173/admin`. Phân quyền hiện chỉ mô phỏng trên trình duyệt, chưa có xác thực bảo mật từ máy chủ.
 
 ```powershell
 npm run build

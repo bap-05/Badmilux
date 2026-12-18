@@ -1,38 +1,59 @@
-# SmashMate
+# Badmilux — Elevate Your Game
 
-N?n t?ng th??ng m?i ?i?n t? c?u l?ng ? Your Badminton Companion
+Badmilux là dự án website thương mại điện tử chuyên về dụng cụ cầu lông. Tên thương hiệu kết hợp giữa **Badminton** và **Luxury**, với thông điệp “Nâng tầm cuộc chơi”.
 
-## Phase 1
+## Trạng thái dự án
 
-Monorepo g?m React/Vite/TypeScript t?i `frontend/`, FastAPI t?i `backend/`, th? m?c `database/` v? `docs/`. Backend t? ch?c theo Router ? Service ? Repository ? Database. Hai API `GET /api/v1/health` v? `GET /api/v1/health/db` tr? tr?ng th?i API v? k?t n?i c? s? d? li?u; l?i database tr? HTTP 503, kh?ng tr? chi ti?t k?t n?i. Swagger t?i http://localhost:8000/docs. Trang ch? g?i API health.
+- **Frontend:** React, TypeScript và Vite; có giao diện cửa hàng, tài khoản khách hàng và trang quản trị. Danh mục, giỏ hàng, đơn hàng và các tương tác hiện sử dụng dữ liệu mẫu trên trình duyệt.
+- **Backend:** Khung FastAPI hiện có hai endpoint kiểm tra tình trạng ứng dụng và kết nối cơ sở dữ liệu. Các nghiệp vụ mua hàng và tài khoản chưa được kết nối với giao diện.
+- **Tài khoản và thanh toán:** Chưa có xác thực, OAuth, gửi email/OTP hoặc thanh toán thật. Khi chạy Vite để phát triển, giao diện có dữ liệu thử; bản build chưa kết nối dịch vụ sẽ báo tài khoản chưa sẵn sàng.
 
-Phase n?y ch?a tri?n khai model, migration nghi?p v?, x?c th?c, CRUD, thanh to?n ho?c chatbot. Alembic ?? ???c c?u h?nh nh?ng ch?a c? revision. ERD l? ??u v?o cho giai ?o?n thi?t k? model ti?p theo; ch?a thay ??i c?u tr?c ERD.
+Chi tiết về giao diện và dữ liệu phát triển có tại [README Frontend](frontend/README.md).
 
-## Y?u c?u
+## Cấu trúc thư mục
 
-Windows PowerShell, Node.js 22, npm, Python 3.13, MySQL 8 ho?c Docker Desktop c? Compose. D?ng UTF-8/utf8mb4. C?c l?nh d??i ??y ch?y t? th? m?c g?c tr? khi c? `Set-Location`.
+```text
+Badmilux/
+├── frontend/       # Giao diện React/Vite
+├── backend/        # Khung ứng dụng FastAPI
+├── database/       # Tài nguyên cơ sở dữ liệu
+├── docs/           # Tài liệu dự án
+└── docker-compose.yml
+```
 
-## C?u h?nh
+## Chạy giao diện
+
+Yêu cầu Node.js 22 và npm. Từ thư mục gốc dự án, chạy:
 
 ```powershell
-Copy-Item .env.example .env
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Mở địa chỉ Vite hiển thị trong terminal, thường là [http://localhost:5173](http://localhost:5173). Giao diện hiện chạy độc lập, không cần khởi động Backend hoặc MySQL.
+
+Để kiểm tra giao diện:
+
+```powershell
+npm run lint
+npm run build
+npm run test:e2e
+```
+
+Kiểm thử trình duyệt dùng Google Chrome đã cài trên máy. Tài khoản và mã kiểm thử cục bộ được hướng dẫn trong [README Frontend](frontend/README.md); không dùng thông tin cá nhân hay mật khẩu thật.
+
+## Chạy Backend tùy chọn
+
+Yêu cầu Python 3.13 và MySQL 8 nếu muốn kiểm tra kết nối cơ sở dữ liệu. Từ thư mục gốc, sao chép tệp cấu hình:
+
+```powershell
 Copy-Item backend/.env.example backend/.env
-Copy-Item frontend/.env.example frontend/.env
 ```
 
-S?a m?t kh?u trong `.env` v? `backend/.env`; c?c gi? tr? database/user/password ph?i kh?p. Kh?ng ??a c?c file `.env` th?t l?n Git. `DATABASE_URL` d?ng URL SQLAlchemy: m? h?a URL c?c k? t? ??c bi?t trong t?n ng??i d?ng/m?t kh?u. `CORS_ORIGINS` l? m?ng JSON c?c origin ???c ph?p. `VITE_API_BASE_URL` l? ??a ch? m? **tr?nh duy?t** truy c?p ???c, kh?ng ph?i t?n container.
+Chỉnh `backend/.env` để `DATABASE_URL` khớp với MySQL của bạn. Tên cơ sở dữ liệu và người dùng `smashmate` trong tệp ví dụ là cấu hình kỹ thuật hiện có; chúng không thay đổi tên thương hiệu Badmilux. Có thể đặt `APP_NAME=Badmilux API` trong tệp cấu hình cục bộ. Không đưa tệp `.env` thật lên Git.
 
-## Ch?y kh?ng d?ng Docker
-
-T?o database v? user MySQL 8 v?i quy?n tr?n database, d?ng `utf8mb4` v? th?ng tin t??ng ?ng `backend/.env`. V? d? ch?y trong MySQL client sau khi thay m?t kh?u:
-
-```sql
-CREATE DATABASE smashmate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'smashmate'@'localhost' IDENTIFIED BY 'replace-with-a-password';
-GRANT ALL PRIVILEGES ON smashmate.* TO 'smashmate'@'localhost';
-```
-
-Trong hai c?a s? PowerShell ri?ng:
+Trong PowerShell, từ thư mục gốc:
 
 ```powershell
 Set-Location backend
@@ -41,32 +62,39 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
+Tài liệu API: [http://localhost:8000/docs](http://localhost:8000/docs). Kiểm tra ứng dụng tại `GET /api/v1/health` và kết nối cơ sở dữ liệu tại `GET /api/v1/health/db`. Lệnh thử kết nối:
+
 ```powershell
-Set-Location frontend
-npm ci
-npm run dev
+Invoke-RestMethod http://localhost:8000/api/v1/health/db
 ```
 
-M? http://localhost:5173. C?u h?nh m?c ??nh tr? API ??n http://localhost:8000/api/v1. Backend ??c `.env` t? th? m?c `backend`, v? v?y ch?y l?nh t? th? m?c ??. Th? database: `Invoke-RestMethod http://localhost:8000/api/v1/health/db`.
+Backend đọc `.env` từ thư mục làm việc, vì vậy hãy chạy lệnh Uvicorn trong `backend/`.
 
-## Ch?y b?ng Docker Compose
+## Chạy bằng Docker Compose
 
-Sau khi t?o c?c file c?u h?nh, s?a host trong `backend/.env` t? `localhost` th?nh `mysql` (t?n service Compose). M?t kh?u v? t?n database ph?i kh?p `.env` ? g?c. URL frontend v?n d?ng `localhost` v? request xu?t ph?t t? tr?nh duy?t.
+Cần Docker Desktop và Docker Compose. Từ thư mục gốc, tạo các tệp cấu hình nếu chưa có:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env
+```
+
+Chỉnh thông tin database và mật khẩu trong `.env` và `backend/.env` cho khớp nhau. Trong `backend/.env`, đổi host của `DATABASE_URL` từ `localhost` thành `mysql`, là tên dịch vụ trong Compose. `VITE_API_BASE_URL` trong `frontend/.env` là địa chỉ trình duyệt truy cập được, thường dùng `http://localhost:8000/api/v1`.
 
 ```powershell
 docker compose up --build
 ```
 
-Truy c?p http://localhost:5173 v? http://localhost:8000/docs. D? li?u MySQL ???c l?u trong volume `mysql_data`; thay th?ng tin kh?i t?o trong `.env` kh?ng t? c?p nh?t user/database ?? c? trong volume. `docker compose down` d?ng d?ch v? v? gi? volume.
+Frontend mặc định tại [http://localhost:5173](http://localhost:5173), tài liệu Backend tại [http://localhost:8000/docs](http://localhost:8000/docs). Dữ liệu MySQL nằm trong volume `mysql_data`; thay biến khởi tạo không tự thay đổi tài khoản hay database đã có trong volume. Lệnh `docker compose down` dừng các dịch vụ và giữ lại volume.
 
-## Ki?m th?
+## Kiểm thử Backend
+
+Từ thư mục `backend/` sau khi cài các gói:
 
 ```powershell
-Set-Location backend
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m alembic history
-Set-Location ..\frontend
-npm run build
 ```
 
-Test backend m? ph?ng database ?? ki?m tra c? th?nh c?ng v? l?i kh?ng l? th?ng tin; n? kh?ng thay th? ki?m th? v?i MySQL th?t. Khi th?m model ? phase sau, import model v?o `backend/alembic/env.py` tr??c khi t?o migration v? ki?m tra migration ???c t?o tr??c khi ?p d?ng.
+Các kiểm thử hiện có mô phỏng kết nối database; chúng không thay thế kiểm thử với MySQL thật. Alembic đã được cấu hình nhưng chưa có migration nghiệp vụ.
