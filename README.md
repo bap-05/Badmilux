@@ -4,8 +4,8 @@ Badmilux là dự án website thương mại điện tử chuyên về dụng c�
 
 ## Trạng thái dự án
 
-- **Frontend:** React, TypeScript và Vite; có giao diện cửa hàng, tài khoản khách hàng và trang quản trị. Danh mục, giỏ hàng, đơn hàng và các tương tác hiện sử dụng dữ liệu mẫu trên trình duyệt.
-- **Backend:** Khung FastAPI hiện có hai endpoint kiểm tra tình trạng ứng dụng và kết nối cơ sở dữ liệu. Các nghiệp vụ mua hàng và tài khoản chưa được kết nối với giao diện.
+- **Frontend:** React, TypeScript và Vite. Khi đặt `VITE_API_BASE_URL`, danh mục, tìm kiếm và trang chi tiết lấy sản phẩm, ảnh và tồn khả dụng từ API. Giỏ, tài khoản, đơn hàng và quản trị vẫn sử dụng giao diện demo.
+- **Backend:** FastAPI có API kiểm tra tình trạng, danh mục, chi tiết sản phẩm và lượt xem. Alembic quản lý schema MySQL từ catalog đến tài khoản, giỏ, đơn, thanh toán, khuyến mãi và hội thoại.
 - **Tài khoản và thanh toán:** Chưa có xác thực, OAuth, gửi email/OTP hoặc thanh toán thật. Khi chạy Vite để phát triển, giao diện có dữ liệu thử; bản build chưa kết nối dịch vụ sẽ báo tài khoản chưa sẵn sàng.
 
 Chi tiết về giao diện và dữ liệu phát triển có tại [README Frontend](frontend/README.md).
@@ -83,8 +83,17 @@ Copy-Item frontend/.env.example frontend/.env
 Chỉnh thông tin database và mật khẩu trong `.env` và `backend/.env` cho khớp nhau. Trong `backend/.env`, đổi host của `DATABASE_URL` từ `localhost` thành `mysql`, là tên dịch vụ trong Compose. `VITE_API_BASE_URL` trong `frontend/.env` là địa chỉ trình duyệt truy cập được, thường dùng `http://localhost:8000/api/v1`.
 
 ```powershell
-docker compose up --build
+docker compose up -d --wait mysql
+docker compose build backend
+docker compose run --rm backend alembic upgrade head
+docker compose run --rm backend python -m app.db.seed_catalog /seed/catalog.json
+docker compose run --rm backend python -m app.db.seed_demo /seed/demo.json
+docker compose up -d --build backend frontend
 ```
+
+Seed catalog dùng tên và ảnh kho mẫu sẵn trong nhánh `Admin_UI` cùng các SKU và lượng tồn minh họa. Chạy lại theo đường dẫn và mã SKU sẽ giữ giá, tồn, lượt xem và bộ ảnh đã có. Với sản phẩm cũ chưa có ảnh hoặc thiếu thông số SKU, seed bổ sung phần còn thiếu. Seed nghiệp vụ dùng tài khoản `.example`, mã thanh toán giả và email đã mô phỏng gửi. Những bản ghi này dùng để phát triển chức năng, chưa được kết nối với đăng nhập, Stripe hay Mailtrap.
+
+Mở [danh mục](http://localhost:5173/san-pham) để duyệt ảnh hoặc [Astrox 100 ZZ](http://localhost:5173/san-pham/astrox-100) để thử SKU `4U / G5` còn một chiếc và `3U / G5` hết hàng. API danh mục là `GET /api/v1/products`. API chi tiết cung cấp tồn khả dụng bằng tồn thực trừ phần đang giữ và trả bộ đếm lượt xem. Tải lại cùng lượt mở, đổi ảnh hoặc đổi SKU giữ nguyên bộ đếm.
 
 Frontend mặc định tại [http://localhost:5173](http://localhost:5173), tài liệu Backend tại [http://localhost:8000/docs](http://localhost:8000/docs). Dữ liệu MySQL nằm trong volume `mysql_data`; thay biến khởi tạo không tự thay đổi tài khoản hay database đã có trong volume. Lệnh `docker compose down` dừng các dịch vụ và giữ lại volume.
 
@@ -97,4 +106,4 @@ Từ thư mục `backend/` sau khi cài các gói:
 .\.venv\Scripts\python.exe -m alembic history
 ```
 
-Các kiểm thử hiện có mô phỏng kết nối database; chúng không thay thế kiểm thử với MySQL thật. Alembic đã được cấu hình nhưng chưa có migration nghiệp vụ.
+Các kiểm thử health mô phỏng kết nối database. Để kiểm schema thực tế, chạy `alembic upgrade head` trên MySQL và kiểm trạng thái bằng `alembic current`.

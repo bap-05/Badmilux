@@ -1,0 +1,1463 @@
+{
+  "categories": [
+    {
+      "slug": "vot-cau-long",
+      "name": "Vợt cầu lông"
+    },
+    {
+      "slug": "giay-cau-long",
+      "name": "Giày cầu lông"
+    },
+    {
+      "slug": "trang-phuc",
+      "name": "Trang phục"
+    },
+    {
+      "slug": "day-cuoc",
+      "name": "Dây cước"
+    },
+    {
+      "slug": "tui-dung-vot",
+      "name": "Túi đựng vợt"
+    },
+    {
+      "slug": "phu-kien",
+      "name": "Phụ kiện"
+    }
+  ],
+  "products": [
+    {
+      "slug": "astrox-100",
+      "category": "vot-cau-long",
+      "name": "Astrox 100 ZZ",
+      "brand": "Yonex",
+      "color": "#173b47",
+      "accent": "#e8b579",
+      "tag": "BÁN CHẠY",
+      "description": "Tăng tốc những pha đập cầu. Thiết kế thân mảnh, cảm giác chắc tay và khả năng truyền lực dành cho lối chơi tấn công chủ động.",
+      "specifications": {
+        "style": "Tấn công",
+        "weight": "4U · 83g",
+        "balance": "Nặng đầu",
+        "flex": "Cứng"
+      },
+      "variants": [
+        {
+          "sku": "ASTROX-100-4U-G5",
+          "label": "4U / G5",
+          "price": 4590000,
+          "original_price": 5100000,
+          "stock": 1,
+          "weight": "4U",
+          "specifications": {
+            "grip": "G5"
+          }
+        },
+        {
+          "sku": "ASTROX-100-3U-G5",
+          "label": "3U / G5",
+          "price": 4690000,
+          "original_price": 5100000,
+          "stock": 0,
+          "weight": "3U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/astrox-100-0.jpg",
+        "/admin/catalog/astrox-100-1.png",
+        "/admin/catalog/astrox-100-2.png",
+        "/admin/catalog/astrox-100-3.png"
+      ]
+    },
+    {
+      "slug": "thruster-ryuga",
+      "category": "vot-cau-long",
+      "name": "Thruster Ryuga II",
+      "brand": "Victor",
+      "color": "#652b2b",
+      "accent": "#dca684",
+      "tag": "LỰA CHỌN NỔI BẬT",
+      "description": "Khung vợt ổn định cho những cú đánh quyết đoán. Một người đồng đội đáng tin cậy trong các pha cầu áp đảo.",
+      "specifications": {
+        "style": "Tấn công",
+        "weight": "4U · 83g",
+        "balance": "Nặng đầu",
+        "flex": "Cứng"
+      },
+      "variants": [
+        {
+          "sku": "THRUSTER-RYUGA-4U-G5",
+          "label": "4U / G5",
+          "price": 3890000,
+          "original_price": 4290000,
+          "stock": 4,
+          "weight": "4U",
+          "specifications": {
+            "grip": "G5"
+          }
+        },
+        {
+          "sku": "THRUSTER-RYUGA-3U-G5",
+          "label": "3U / G5",
+          "price": 3890000,
+          "original_price": 4290000,
+          "stock": 4,
+          "weight": "3U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/thruster-ryuga-0.jpg",
+        "/admin/catalog/thruster-ryuga-1.jpg"
+      ]
+    },
+    {
+      "slug": "aeronaut-9000",
+      "category": "vot-cau-long",
+      "name": "Aeronaut 9000C",
+      "brand": "Li-Ning",
+      "color": "#ece6dc",
+      "accent": "#d79642",
+      "tag": "MỚI",
+      "description": "Cân bằng giữa tốc độ và khả năng kiểm soát. Tự tin chuyển đổi nhịp độ trong từng đường cầu.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "4U · 83g",
+        "balance": "Cân bằng",
+        "flex": "Trung bình"
+      },
+      "variants": [
+        {
+          "sku": "AERONAUT-9000-4U-G5",
+          "label": "4U / G5",
+          "price": 4150000,
+          "original_price": 4590000,
+          "stock": 8,
+          "weight": "4U",
+          "specifications": {
+            "grip": "G5"
+          }
+        },
+        {
+          "sku": "AERONAUT-9000-3U-G5",
+          "label": "3U / G5",
+          "price": 4150000,
+          "original_price": 4590000,
+          "stock": 7,
+          "weight": "3U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/aeronaut-9000-0.jpg",
+        "/admin/catalog/aeronaut-9000-1.jpg",
+        "/admin/catalog/aeronaut-9000-2.jpg",
+        "/admin/catalog/aeronaut-9000-3.jpg"
+      ]
+    },
+    {
+      "slug": "nanoflare-800",
+      "category": "vot-cau-long",
+      "name": "Nanoflare 800 Pro",
+      "brand": "Yonex",
+      "color": "#263e37",
+      "accent": "#a9d2a6",
+      "description": "Phản tạt nhanh, xoay chuyển linh hoạt. Đồng hành cùng những người chơi yêu thích tốc độ và sự chính xác.",
+      "specifications": {
+        "style": "Phòng thủ",
+        "weight": "4U · 83g",
+        "balance": "Nhẹ đầu",
+        "flex": "Cứng"
+      },
+      "variants": [
+        {
+          "sku": "NANOFLARE-800-4U-G5",
+          "label": "4U / G5",
+          "price": 4290000,
+          "original_price": 4700000,
+          "stock": 3,
+          "weight": "4U",
+          "specifications": {
+            "grip": "G5"
+          }
+        },
+        {
+          "sku": "NANOFLARE-800-3U-G5",
+          "label": "3U / G5",
+          "price": 4290000,
+          "original_price": 4700000,
+          "stock": 3,
+          "weight": "3U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/nanoflare-800-0.jpg",
+        "/admin/catalog/nanoflare-800-1.jpg",
+        "/admin/catalog/nanoflare-800-2.jpg",
+        "/admin/catalog/nanoflare-800-3.jpg"
+      ]
+    },
+    {
+      "slug": "arcsaber-7",
+      "category": "vot-cau-long",
+      "name": "Arcsaber 7 Play",
+      "brand": "Yonex",
+      "color": "#c6ae72",
+      "accent": "#35473a",
+      "tag": "DỄ LÀM QUEN",
+      "description": "Nhẹ nhàng làm quen với sân đấu. Dễ điều khiển, trợ lực tốt và phù hợp để xây dựng những kỹ năng đầu tiên.",
+      "specifications": {
+        "style": "Người mới",
+        "weight": "4U · 83g",
+        "balance": "Cân bằng",
+        "flex": "Dẻo"
+      },
+      "variants": [
+        {
+          "sku": "ARCSABER-7-4U-G5",
+          "label": "4U / G5",
+          "price": 1190000,
+          "original_price": 1390000,
+          "stock": 12,
+          "weight": "4U",
+          "specifications": {
+            "grip": "G5"
+          }
+        },
+        {
+          "sku": "ARCSABER-7-3U-G5",
+          "label": "3U / G5",
+          "price": 1190000,
+          "original_price": 1390000,
+          "stock": 12,
+          "weight": "3U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/arcsaber-7-0.jpg",
+        "/admin/catalog/arcsaber-7-1.jpg",
+        "/admin/catalog/arcsaber-7-2.jpg",
+        "/admin/catalog/arcsaber-7-3.jpg"
+      ]
+    },
+    {
+      "slug": "power-cushion",
+      "category": "giay-cau-long",
+      "name": "Power Cushion 65 Z3",
+      "brand": "Yonex",
+      "color": "#f1ede4",
+      "accent": "#173d2f",
+      "tag": "NỔI BẬT",
+      "description": "Di chuyển vững vàng trên mặt sân trong nhà. Thiết kế ôm chân và đệm êm cho từng nhịp chuyển hướng.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "270g",
+        "balance": "Ổn định",
+        "flex": "Êm ái"
+      },
+      "variants": [
+        {
+          "sku": "POWER-CUSHION-38",
+          "label": "38",
+          "price": 2790000,
+          "original_price": 3190000,
+          "stock": 4,
+          "size": "38"
+        },
+        {
+          "sku": "POWER-CUSHION-39",
+          "label": "39",
+          "price": 2790000,
+          "original_price": 3190000,
+          "stock": 4,
+          "size": "39"
+        },
+        {
+          "sku": "POWER-CUSHION-40",
+          "label": "40",
+          "price": 2790000,
+          "original_price": 3190000,
+          "stock": 4,
+          "size": "40"
+        },
+        {
+          "sku": "POWER-CUSHION-41",
+          "label": "41",
+          "price": 2790000,
+          "original_price": 3190000,
+          "stock": 3,
+          "size": "41"
+        },
+        {
+          "sku": "POWER-CUSHION-42",
+          "label": "42",
+          "price": 2790000,
+          "original_price": 3190000,
+          "stock": 3,
+          "size": "42"
+        }
+      ],
+      "images": [
+        "/admin/catalog/power-cushion-0.png",
+        "/admin/catalog/power-cushion-1.png"
+      ]
+    },
+    {
+      "slug": "wave-claw",
+      "category": "giay-cau-long",
+      "name": "Wave Claw Neo",
+      "brand": "Mizuno",
+      "color": "#355a4d",
+      "accent": "#c8f45d",
+      "description": "Đôi giày cho những pha bứt tốc và đổi hướng. Thiết kế thể thao tối giản, dễ phối trang phục.",
+      "specifications": {
+        "style": "Phòng thủ",
+        "weight": "265g",
+        "balance": "Ổn định",
+        "flex": "Linh hoạt"
+      },
+      "variants": [
+        {
+          "sku": "WAVE-CLAW-38",
+          "label": "38",
+          "price": 2490000,
+          "original_price": 2890000,
+          "stock": 3,
+          "size": "38"
+        },
+        {
+          "sku": "WAVE-CLAW-39",
+          "label": "39",
+          "price": 2490000,
+          "original_price": 2890000,
+          "stock": 3,
+          "size": "39"
+        },
+        {
+          "sku": "WAVE-CLAW-40",
+          "label": "40",
+          "price": 2490000,
+          "original_price": 2890000,
+          "stock": 3,
+          "size": "40"
+        },
+        {
+          "sku": "WAVE-CLAW-41",
+          "label": "41",
+          "price": 2490000,
+          "original_price": 2890000,
+          "stock": 3,
+          "size": "41"
+        },
+        {
+          "sku": "WAVE-CLAW-42",
+          "label": "42",
+          "price": 2490000,
+          "original_price": 2890000,
+          "stock": 2,
+          "size": "42"
+        }
+      ],
+      "images": [
+        "/admin/catalog/wave-claw-0.jpg",
+        "/admin/catalog/wave-claw-1.jpg",
+        "/admin/catalog/wave-claw-2.jpg",
+        "/admin/catalog/wave-claw-3.jpg"
+      ]
+    },
+    {
+      "slug": "court-shirt",
+      "category": "trang-phuc",
+      "name": "Court Essential Tee",
+      "brand": "Victor",
+      "color": "#e5e7df",
+      "accent": "#193d2e",
+      "description": "Thoải mái từ khởi động đến điểm số cuối cùng. Phom gọn, chất liệu mềm và phối màu tinh tế.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "150g",
+        "balance": "Thoáng khí",
+        "flex": "Co giãn"
+      },
+      "variants": [
+        {
+          "sku": "COURT-SHIRT-S",
+          "label": "S",
+          "price": 490000,
+          "original_price": 590000,
+          "stock": 8,
+          "size": "S"
+        },
+        {
+          "sku": "COURT-SHIRT-M",
+          "label": "M",
+          "price": 490000,
+          "original_price": 590000,
+          "stock": 8,
+          "size": "M"
+        },
+        {
+          "sku": "COURT-SHIRT-L",
+          "label": "L",
+          "price": 490000,
+          "original_price": 590000,
+          "stock": 7,
+          "size": "L"
+        },
+        {
+          "sku": "COURT-SHIRT-XL",
+          "label": "XL",
+          "price": 490000,
+          "original_price": 590000,
+          "stock": 7,
+          "size": "XL"
+        }
+      ],
+      "images": [
+        "/admin/catalog/court-shirt-0.png",
+        "/admin/catalog/court-shirt-1.png",
+        "/admin/catalog/court-shirt-2.jpg",
+        "/admin/catalog/court-shirt-3.jpg"
+      ]
+    },
+    {
+      "slug": "exbolt-65",
+      "category": "day-cuoc",
+      "name": "Exbolt 65",
+      "brand": "Yonex",
+      "color": "#c8f45d",
+      "accent": "#173d2f",
+      "description": "Cảm giác cầu rõ ràng, âm thanh gọn và khả năng bật cầu linh hoạt. Giá cho một bộ dây.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "0.65mm",
+        "balance": "Đàn hồi",
+        "flex": "Linh hoạt"
+      },
+      "variants": [
+        {
+          "sku": "EXBOLT-65-STD",
+          "label": "Tiêu chuẩn",
+          "price": 220000,
+          "original_price": 250000,
+          "stock": 45
+        }
+      ],
+      "images": [
+        "/admin/catalog/exbolt-65-0.png",
+        "/admin/catalog/exbolt-65-1.png",
+        "/admin/catalog/exbolt-65-2.png",
+        "/admin/catalog/exbolt-65-3.png"
+      ]
+    },
+    {
+      "slug": "court-bag",
+      "category": "tui-dung-vot",
+      "name": "Tour Racket Bag",
+      "brand": "Li-Ning",
+      "color": "#214635",
+      "accent": "#d2ceba",
+      "description": "Mang theo cả sự sẵn sàng. Ngăn chứa rộng, quai đeo êm và kiểu dáng gọn gàng cho mỗi buổi ra sân.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "650g",
+        "balance": "3 ngăn",
+        "flex": "6 vợt"
+      },
+      "variants": [
+        {
+          "sku": "COURT-BAG-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1290000,
+          "original_price": 1490000,
+          "stock": 10
+        }
+      ],
+      "images": [
+        "/admin/catalog/court-bag-0.jpg",
+        "/admin/catalog/court-bag-1.jpg"
+      ]
+    },
+    {
+      "slug": "super-grap",
+      "category": "phu-kien",
+      "name": "Super Grap · 3 cuộn",
+      "brand": "Yonex",
+      "color": "#d9dbce",
+      "accent": "#315a43",
+      "description": "Giữ cảm giác cầm vợt ổn định. Bộ ba quấn cán với bề mặt mềm và độ bám tay dễ chịu.",
+      "specifications": {
+        "style": "Toàn diện",
+        "weight": "0.6mm",
+        "balance": "Bám tay",
+        "flex": "Mềm"
+      },
+      "variants": [
+        {
+          "sku": "SUPER-GRAP-STD",
+          "label": "Tiêu chuẩn",
+          "price": 120000,
+          "original_price": 150000,
+          "stock": 50
+        }
+      ],
+      "images": [
+        "/admin/catalog/super-grap-0.jpg",
+        "/admin/catalog/super-grap-1.jpg",
+        "/admin/catalog/super-grap-2.jpg",
+        "/admin/catalog/super-grap-3.jpg"
+      ]
+    },
+    {
+      "slug": "honor-s6",
+      "category": "vot-cau-long",
+      "name": "Honor S6",
+      "brand": "Kawasaki",
+      "color": "#355777",
+      "accent": "#dce3e6",
+      "description": "Bắt đầu hành trình với một cây vợt dễ chơi, nhẹ và linh hoạt. Thích hợp cho luyện tập thường ngày.",
+      "specifications": {
+        "style": "Người mới",
+        "weight": "5U · 78g",
+        "balance": "Nhẹ đầu",
+        "flex": "Dẻo"
+      },
+      "variants": [
+        {
+          "sku": "HONOR-S6-5U-G5",
+          "label": "5U / G5",
+          "price": 890000,
+          "original_price": 1090000,
+          "stock": 21,
+          "weight": "5U",
+          "specifications": {
+            "grip": "G5"
+          }
+        }
+      ],
+      "images": [
+        "/admin/catalog/honor-s6-0.jpg"
+      ]
+    },
+    {
+      "slug": "bw-4",
+      "category": "vot-cau-long",
+      "name": "Astrox 77 Tour",
+      "brand": "Yonex",
+      "description": "Astrox 77 Tour của Yonex trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-4-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2490000,
+          "original_price": 2490000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-4-0.jpg",
+        "/admin/catalog/bw-4-1.jpg",
+        "/admin/catalog/bw-4-2.jpg",
+        "/admin/catalog/bw-4-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-26",
+      "category": "vot-cau-long",
+      "name": "Thruster Ryuga III CQ",
+      "brand": "Victor",
+      "description": "Thruster Ryuga III CQ của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-26-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2500000,
+          "original_price": 2500000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-26-0.jpg",
+        "/admin/catalog/bw-26-1.jpg",
+        "/admin/catalog/bw-26-2.jpg",
+        "/admin/catalog/bw-26-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-34",
+      "category": "vot-cau-long",
+      "name": "Auraspeed 100X B",
+      "brand": "Victor",
+      "description": "Auraspeed 100X B của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-34-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2510000,
+          "original_price": 2510000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-34-0.jpg",
+        "/admin/catalog/bw-34-1.jpg",
+        "/admin/catalog/bw-34-2.jpg",
+        "/admin/catalog/bw-34-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-36",
+      "category": "vot-cau-long",
+      "name": "Thruster Ryuga Muse II TJ",
+      "brand": "Victor",
+      "description": "Thruster Ryuga Muse II TJ của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-36-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2520000,
+          "original_price": 2520000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-36-0.jpg",
+        "/admin/catalog/bw-36-1.jpg",
+        "/admin/catalog/bw-36-2.jpg",
+        "/admin/catalog/bw-36-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-49",
+      "category": "vot-cau-long",
+      "name": "DriveX 12 ZSW 2.0 AJ",
+      "brand": "Victor",
+      "description": "DriveX 12 ZSW 2.0 AJ của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-49-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2530000,
+          "original_price": 2530000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-49-0.jpg",
+        "/admin/catalog/bw-49-1.jpg",
+        "/admin/catalog/bw-49-2.jpg",
+        "/admin/catalog/bw-49-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-54",
+      "category": "vot-cau-long",
+      "name": "Thruster F Claw LTD",
+      "brand": "Victor",
+      "description": "Thruster F Claw LTD của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-54-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2540000,
+          "original_price": 2540000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-54-0.jpg",
+        "/admin/catalog/bw-54-1.jpg",
+        "/admin/catalog/bw-54-2.jpg",
+        "/admin/catalog/bw-54-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-68",
+      "category": "vot-cau-long",
+      "name": "Astrox 77 Play Light Beige",
+      "brand": "Yonex",
+      "description": "Astrox 77 Play Light Beige của Yonex trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-68-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2550000,
+          "original_price": 2550000,
+          "stock": 31
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-68-0.jpg",
+        "/admin/catalog/bw-68-1.jpg",
+        "/admin/catalog/bw-68-2.jpg",
+        "/admin/catalog/bw-68-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-86",
+      "category": "vot-cau-long",
+      "name": "Thruster TK-RYUGA II Pro B",
+      "brand": "Victor",
+      "description": "Thruster TK-RYUGA II Pro B của Victor trong bộ sưu tập vợt cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-86-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2560000,
+          "original_price": 2560000,
+          "stock": 35
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-86-0.jpg",
+        "/admin/catalog/bw-86-1.jpg",
+        "/admin/catalog/bw-86-2.jpg",
+        "/admin/catalog/bw-86-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-21",
+      "category": "giay-cau-long",
+      "name": "Power Cushion 65 Z4 25th Anniversary",
+      "brand": "Yonex",
+      "description": "Power Cushion 65 Z4 25th Anniversary của Yonex trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-21-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2190000,
+          "original_price": 2190000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-21-0.jpg",
+        "/admin/catalog/bw-21-1.jpg",
+        "/admin/catalog/bw-21-2.jpg",
+        "/admin/catalog/bw-21-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-31",
+      "category": "giay-cau-long",
+      "name": "Power Cushion 65 Z VA Women's",
+      "brand": "Yonex",
+      "description": "Power Cushion 65 Z VA Women's của Yonex trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-31-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2200000,
+          "original_price": 2200000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-31-0.jpg",
+        "/admin/catalog/bw-31-1.jpg",
+        "/admin/catalog/bw-31-2.jpg",
+        "/admin/catalog/bw-31-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-83",
+      "category": "giay-cau-long",
+      "name": "Power Cushion 88 Dial (3rd Generation) Unisex",
+      "brand": "Yonex",
+      "description": "Power Cushion 88 Dial (3rd Generation) Unisex của Yonex trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-83-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2210000,
+          "original_price": 2210000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-83-0.jpg",
+        "/admin/catalog/bw-83-1.jpg",
+        "/admin/catalog/bw-83-2.jpg",
+        "/admin/catalog/bw-83-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-90",
+      "category": "giay-cau-long",
+      "name": "Subaxia GT Men's",
+      "brand": "Yonex",
+      "description": "Subaxia GT Men's của Yonex trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-90-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2220000,
+          "original_price": 2220000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-90-0.jpg",
+        "/admin/catalog/bw-90-1.jpg",
+        "/admin/catalog/bw-90-2.jpg",
+        "/admin/catalog/bw-90-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-160",
+      "category": "giay-cau-long",
+      "name": "Subaxia GT Wide Fit",
+      "brand": "Yonex",
+      "description": "Subaxia GT Wide Fit của Yonex trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-160-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2230000,
+          "original_price": 2230000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-160-0.jpg",
+        "/admin/catalog/bw-160-1.jpg",
+        "/admin/catalog/bw-160-2.jpg",
+        "/admin/catalog/bw-160-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-262",
+      "category": "giay-cau-long",
+      "name": "P8500CLSF AI Wide",
+      "brand": "Victor",
+      "description": "P8500CLSF AI Wide của Victor trong bộ sưu tập giày cầu lông.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-262-STD",
+          "label": "Tiêu chuẩn",
+          "price": 2240000,
+          "original_price": 2240000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-262-0.jpg",
+        "/admin/catalog/bw-262-1.jpg",
+        "/admin/catalog/bw-262-2.jpg"
+      ]
+    },
+    {
+      "slug": "bw-17",
+      "category": "trang-phuc",
+      "name": "T-66000TD Women's",
+      "brand": "Victor",
+      "description": "T-66000TD Women's của Victor trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-17-STD",
+          "label": "Tiêu chuẩn",
+          "price": 490000,
+          "original_price": 490000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-17-0.jpg",
+        "/admin/catalog/bw-17-1.jpg",
+        "/admin/catalog/bw-17-2.jpg",
+        "/admin/catalog/bw-17-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-23",
+      "category": "trang-phuc",
+      "name": "T-65000G / T-65000F Men's",
+      "brand": "Victor",
+      "description": "T-65000G / T-65000F Men's của Victor trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-23-STD",
+          "label": "Tiêu chuẩn",
+          "price": 500000,
+          "original_price": 500000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-23-0.jpg",
+        "/admin/catalog/bw-23-1.jpg",
+        "/admin/catalog/bw-23-2.jpg",
+        "/admin/catalog/bw-23-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-42",
+      "category": "trang-phuc",
+      "name": "16839 Men's",
+      "brand": "Yonex",
+      "description": "16839 Men's của Yonex trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-42-STD",
+          "label": "Tiêu chuẩn",
+          "price": 510000,
+          "original_price": 510000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-42-0.jpg",
+        "/admin/catalog/bw-42-1.jpg",
+        "/admin/catalog/bw-42-2.jpg",
+        "/admin/catalog/bw-42-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-53",
+      "category": "trang-phuc",
+      "name": "16841",
+      "brand": "Yonex",
+      "description": "16841 của Yonex trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-53-STD",
+          "label": "Tiêu chuẩn",
+          "price": 520000,
+          "original_price": 520000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-53-0.jpg",
+        "/admin/catalog/bw-53-1.png",
+        "/admin/catalog/bw-53-2.jpg",
+        "/admin/catalog/bw-53-3.png"
+      ]
+    },
+    {
+      "slug": "bw-73",
+      "category": "trang-phuc",
+      "name": "10728 Men's Shirt",
+      "brand": "Yonex",
+      "description": "10728 Men's Shirt của Yonex trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-73-STD",
+          "label": "Tiêu chuẩn",
+          "price": 530000,
+          "original_price": 530000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-73-0.jpg",
+        "/admin/catalog/bw-73-1.jpg",
+        "/admin/catalog/bw-73-2.jpg",
+        "/admin/catalog/bw-73-3.png"
+      ]
+    },
+    {
+      "slug": "bw-79",
+      "category": "trang-phuc",
+      "name": "20961 Women's Crew Neck Shirt",
+      "brand": "Yonex",
+      "description": "20961 Women's Crew Neck Shirt của Yonex trong bộ sưu tập trang phục.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-79-STD",
+          "label": "Tiêu chuẩn",
+          "price": 540000,
+          "original_price": 540000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-79-0.jpg",
+        "/admin/catalog/bw-79-1.jpg",
+        "/admin/catalog/bw-79-2.jpg",
+        "/admin/catalog/bw-79-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-386",
+      "category": "day-cuoc",
+      "name": "Exbolt 68",
+      "brand": "Yonex",
+      "description": "Exbolt 68 của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-386-STD",
+          "label": "Tiêu chuẩn",
+          "price": 190000,
+          "original_price": 190000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-386-0.png",
+        "/admin/catalog/bw-386-1.jpg",
+        "/admin/catalog/bw-386-2.jpg",
+        "/admin/catalog/bw-386-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-766",
+      "category": "day-cuoc",
+      "name": "Exbolt 63",
+      "brand": "Yonex",
+      "description": "Exbolt 63 của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-766-STD",
+          "label": "Tiêu chuẩn",
+          "price": 200000,
+          "original_price": 200000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-766-0.png",
+        "/admin/catalog/bw-766-1.png",
+        "/admin/catalog/bw-766-2.png",
+        "/admin/catalog/bw-766-3.png"
+      ]
+    },
+    {
+      "slug": "bw-835",
+      "category": "day-cuoc",
+      "name": "BG-80",
+      "brand": "Yonex",
+      "description": "BG-80 của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-835-STD",
+          "label": "Tiêu chuẩn",
+          "price": 210000,
+          "original_price": 210000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-835-0.png",
+        "/admin/catalog/bw-835-1.png",
+        "/admin/catalog/bw-835-2.png",
+        "/admin/catalog/bw-835-3.png"
+      ]
+    },
+    {
+      "slug": "bw-921",
+      "category": "day-cuoc",
+      "name": "Aerobite",
+      "brand": "Yonex",
+      "description": "Aerobite của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-921-STD",
+          "label": "Tiêu chuẩn",
+          "price": 220000,
+          "original_price": 220000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-921-0.jpg",
+        "/admin/catalog/bw-921-1.jpg",
+        "/admin/catalog/bw-921-2.jpg"
+      ]
+    },
+    {
+      "slug": "bw-929",
+      "category": "day-cuoc",
+      "name": "BG 66 Ultimax",
+      "brand": "Yonex",
+      "description": "BG 66 Ultimax của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-929-STD",
+          "label": "Tiêu chuẩn",
+          "price": 230000,
+          "original_price": 230000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-929-0.jpg",
+        "/admin/catalog/bw-929-1.jpg",
+        "/admin/catalog/bw-929-2.jpg",
+        "/admin/catalog/bw-929-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-932",
+      "category": "day-cuoc",
+      "name": "Nanogy 95",
+      "brand": "Yonex",
+      "description": "Nanogy 95 của Yonex trong bộ sưu tập dây cước.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-932-STD",
+          "label": "Tiêu chuẩn",
+          "price": 240000,
+          "original_price": 240000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-932-0.jpg",
+        "/admin/catalog/bw-932-1.jpg",
+        "/admin/catalog/bw-932-2.jpg",
+        "/admin/catalog/bw-932-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-44",
+      "category": "tui-dung-vot",
+      "name": "Viktor Axelsen Expert Tournament",
+      "brand": "Yonex",
+      "description": "Viktor Axelsen Expert Tournament của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-44-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1290000,
+          "original_price": 1290000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-44-0.jpg",
+        "/admin/catalog/bw-44-1.jpg",
+        "/admin/catalog/bw-44-2.jpg",
+        "/admin/catalog/bw-44-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-47",
+      "category": "tui-dung-vot",
+      "name": "GEARLOGIC Boston Bag – Beige (BA72611EX)",
+      "brand": "Yonex",
+      "description": "GEARLOGIC Boston Bag – Beige (BA72611EX) của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-47-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1300000,
+          "original_price": 1300000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-47-0.jpg",
+        "/admin/catalog/bw-47-1.jpg",
+        "/admin/catalog/bw-47-2.jpg",
+        "/admin/catalog/bw-47-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-56",
+      "category": "tui-dung-vot",
+      "name": "GEARLOGIC Racquet Bag 9PCS (BA72629)",
+      "brand": "Yonex",
+      "description": "GEARLOGIC Racquet Bag 9PCS (BA72629) của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-56-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1310000,
+          "original_price": 1310000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-56-0.jpg",
+        "/admin/catalog/bw-56-1.jpg",
+        "/admin/catalog/bw-56-2.jpg",
+        "/admin/catalog/bw-56-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-57",
+      "category": "tui-dung-vot",
+      "name": "GEARLOGIC Racquet Bag 6 PCS (BA72626)",
+      "brand": "Yonex",
+      "description": "GEARLOGIC Racquet Bag 6 PCS (BA72626) của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-57-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1320000,
+          "original_price": 1320000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-57-0.jpg",
+        "/admin/catalog/bw-57-1.jpg",
+        "/admin/catalog/bw-57-2.jpg",
+        "/admin/catalog/bw-57-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-60",
+      "category": "tui-dung-vot",
+      "name": "Pro Tournament Bag BA92431W - Dark Green",
+      "brand": "Yonex",
+      "description": "Pro Tournament Bag BA92431W - Dark Green của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-60-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1330000,
+          "original_price": 1330000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-60-0.jpg",
+        "/admin/catalog/bw-60-1.jpg",
+        "/admin/catalog/bw-60-2.jpg",
+        "/admin/catalog/bw-60-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-66",
+      "category": "tui-dung-vot",
+      "name": "Expert Racquet Bag 6 PCS BA02626",
+      "brand": "Yonex",
+      "description": "Expert Racquet Bag 6 PCS BA02626 của Yonex trong bộ sưu tập túi đựng vợt.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-66-STD",
+          "label": "Tiêu chuẩn",
+          "price": 1340000,
+          "original_price": 1340000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-66-0.png",
+        "/admin/catalog/bw-66-1.png",
+        "/admin/catalog/bw-66-2.png",
+        "/admin/catalog/bw-66-3.png"
+      ]
+    },
+    {
+      "slug": "bw-116",
+      "category": "phu-kien",
+      "name": "Carbonsonic NCS Pro Hybrid Shuttlecock",
+      "brand": "Victor",
+      "description": "Carbonsonic NCS Pro Hybrid Shuttlecock của Victor trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-116-STD",
+          "label": "Tiêu chuẩn",
+          "price": 120000,
+          "original_price": 120000,
+          "stock": 7
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-116-0.jpg",
+        "/admin/catalog/bw-116-1.jpg",
+        "/admin/catalog/bw-116-2.jpg",
+        "/admin/catalog/bw-116-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-122",
+      "category": "phu-kien",
+      "name": "Carbonsonic NCS Max Hybrid Shuttlecock",
+      "brand": "Victor",
+      "description": "Carbonsonic NCS Max Hybrid Shuttlecock của Victor trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-122-STD",
+          "label": "Tiêu chuẩn",
+          "price": 130000,
+          "original_price": 130000,
+          "stock": 11
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-122-0.jpg",
+        "/admin/catalog/bw-122-1.jpg",
+        "/admin/catalog/bw-122-2.jpg"
+      ]
+    },
+    {
+      "slug": "bw-132",
+      "category": "phu-kien",
+      "name": "AC139EX Twin Wave Grap Overgrip",
+      "brand": "Yonex",
+      "description": "AC139EX Twin Wave Grap Overgrip của Yonex trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-132-STD",
+          "label": "Tiêu chuẩn",
+          "price": 140000,
+          "original_price": 140000,
+          "stock": 15
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-132-0.jpg",
+        "/admin/catalog/bw-132-1.jpg",
+        "/admin/catalog/bw-132-2.jpg"
+      ]
+    },
+    {
+      "slug": "bw-149",
+      "category": "phu-kien",
+      "name": "Shelter Grip",
+      "brand": "Victor",
+      "description": "Shelter Grip của Victor trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-149-STD",
+          "label": "Tiêu chuẩn",
+          "price": 150000,
+          "original_price": 150000,
+          "stock": 19
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-149-0.jpg",
+        "/admin/catalog/bw-149-1.jpg",
+        "/admin/catalog/bw-149-2.jpg",
+        "/admin/catalog/bw-149-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-876",
+      "category": "phu-kien",
+      "name": "Mavis 2000 Nylon Shuttlecocks (Yellow Medium Speed)",
+      "brand": "Yonex",
+      "description": "Mavis 2000 Nylon Shuttlecocks (Yellow Medium Speed) của Yonex trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-876-STD",
+          "label": "Tiêu chuẩn",
+          "price": 160000,
+          "original_price": 160000,
+          "stock": 23
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-876-0.jpg",
+        "/admin/catalog/bw-876-1.jpg",
+        "/admin/catalog/bw-876-2.jpg",
+        "/admin/catalog/bw-876-3.jpg"
+      ]
+    },
+    {
+      "slug": "bw-939",
+      "category": "phu-kien",
+      "name": "Mavis 350 Nylon",
+      "brand": "Yonex",
+      "description": "Mavis 350 Nylon của Yonex trong bộ sưu tập phụ kiện.",
+      "active": true,
+      "specifications": {},
+      "variants": [
+        {
+          "sku": "BW-939-STD",
+          "label": "Tiêu chuẩn",
+          "price": 170000,
+          "original_price": 170000,
+          "stock": 27
+        }
+      ],
+      "images": [
+        "/admin/catalog/bw-939-0.jpg",
+        "/admin/catalog/bw-939-1.jpg",
+        "/admin/catalog/bw-939-2.jpg"
+      ]
+    }
+  ]
+}
