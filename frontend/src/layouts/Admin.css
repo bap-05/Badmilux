@@ -1,0 +1,491 @@
+﻿.studio {
+  --line: #1a834a;
+  background: var(--background);
+  color: var(--text);
+}
+:is(.studio, .modal.admin-modal) {
+  color-scheme: light;
+  --ink-focus: #146342;
+  --selection-bg: #12372a;
+  --selection-text: white;
+}
+.studio[data-dark='true'],
+body:has(.studio[data-dark='true']) .modal.admin-modal {
+  color-scheme: dark;
+  --ink-focus: #c8f45d;
+  --selection-bg: #c8f45d;
+  --selection-text: #0b241c;
+  --surface: #152c25;
+  --background: #0b1915;
+  --border: #31493f;
+  --text: #f0f6ee;
+  --muted: #adc1b6;
+  --line: #c8f45d;
+  color: var(--text);
+}
+.studio .admin-sidebar {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: linear-gradient(160deg, #12372a, #071f18);
+  padding: 24px 14px 6px;
+  color: #f4f8f2;
+}
+.studio .admin-sidebar::-webkit-scrollbar {
+  display: none;
+}
+.studio .admin-brand {
+  margin-bottom: 24px;
+  color: var(--accent);
+}
+.studio nav small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  font-weight: 700;
+  color: #aec6ba;
+  margin: 19px 13px 7px;
+}
+.studio nav > div > div {
+  display: flex;
+  align-items: center;
+}
+.studio nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  font-size: 14px;
+  border-radius: 9px;
+  flex: 1;
+}
+.studio nav button {
+  padding: 10px;
+}
+.studio nav a:hover {
+  background: #ffffff14;
+}
+.studio nav > div > div:has(> a.active) {
+  background: var(--accent);
+  color: #10291e;
+  border-radius: 9px;
+}
+.studio nav a.active {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+}
+.studio .sub a {
+  margin-left: 17px;
+  font-size: 12px;
+}
+.studio .admin-header,
+.studio .admin-panel,
+.studio .metric-card,
+.studio .admin-conversations,
+.studio dialog,
+.studio .lookup section {
+  background: var(--surface);
+  color: var(--text);
+}
+.studio .admin-header {
+  height: 68px;
+  padding: 0 2.5%;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.studio .admin-header label {
+  font-size: 10px;
+  color: var(--muted);
+}
+.studio select,
+.studio input,
+.admin-modal :is(input, select) {
+  background: var(--surface);
+  color: var(--text);
+}
+.studio .admin-header select {
+  display: block;
+  border: 0;
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 230px;
+}
+.studio .lookup {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  background: var(--background);
+  border-radius: 10px;
+  width: min(38%, 390px);
+  padding: 10px 14px;
+  gap: 10px;
+  position: relative;
+}
+.studio .lookup input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  outline: none;
+}
+.studio .lookup section {
+  position: absolute;
+  top: 105%;
+  left: 0;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  z-index: 5;
+  padding: 10px;
+}
+.studio .lookup a {
+  display: block;
+  padding: 9px;
+}
+.studio .lookup a:hover,
+.studio th,
+.studio .queue a:hover,
+.studio .admin-table-toolbar > div {
+  background: var(--background);
+}
+.studio .admin-main {
+  padding: 24px 2.5%;
+}
+.studio .admin-page-heading {
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.studio .admin-page-heading h1 {
+  font: 750 clamp(26px, 3vw, 40px)/1.1 var(--display);
+  letter-spacing: -0.05em;
+  color: var(--text);
+}
+.studio .period,
+.studio .choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio .tabs button,
+.studio .btn {
+  border-radius: 9px;
+  min-height: 39px;
+}
+.studio .tabs button.active,
+.studio .tabs button:hover {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--line);
+}
+.studio .metric-grid,
+.studio .dashboard-middle,
+.studio .dashboard-bottom,
+.studio .staff {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.studio .admin-panel,
+.studio .metric-card,
+.studio .admin-conversations {
+  border-radius: 15px;
+}
+.studio .admin-panel,
+.studio .metric-card {
+  padding: 18px;
+}
+.studio .metric-card > strong {
+  margin: 11px 0 2px;
+  font-size: clamp(18px, 1.95vw, 32px);
+}
+.studio .metric-card > div {
+  font-size: 13px;
+  color: inherit;
+  font-weight: 600;
+}
+.studio .metric-card > svg {
+  height: 30px;
+  width: 100%;
+  color: var(--line);
+  margin-top: 10px;
+}
+.studio .metric-card:first-child {
+  background: linear-gradient(120deg, #0b241c, #1c513e);
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+.studio .metric-card:first-child:before {
+  content: '';
+  position: absolute;
+  width: 80px;
+  height: 170px;
+  right: 0;
+  top: -28px;
+  transform: skew(-28deg);
+  border: 4px double #ffffff23;
+  background:
+    linear-gradient(90deg, transparent 49%, #ffffff20 50%, transparent 52%),
+    repeating-linear-gradient(0deg, #ffffff21 0 1px, transparent 1px 40px);
+}
+.studio .metric-card:first-child :is(svg, small) {
+  color: var(--accent);
+}
+.studio .queue a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.studio .queue a > svg:first-child {
+  padding: 9px;
+  background: #fff0d3;
+  color: #99670e;
+  width: 37px;
+  height: 37px;
+  border-radius: 10px;
+}
+.studio .queue a:nth-child(3) > svg:first-child {
+  background: #d6f6e5;
+  color: #14744a;
+}
+.studio .queue a:nth-child(4) > svg:first-child {
+  background: #ffe4e1;
+  color: #b04632;
+}
+.studio .queue a:last-child > svg:first-child {
+  background: #dcecff;
+  color: #2460a1;
+}
+.studio .queue strong {
+  margin-left: auto;
+  font-size: 17px;
+}
+.studio .admin-panel h2 {
+  font-size: 18px;
+  color: inherit;
+  letter-spacing: -0.03em;
+}
+.studio .bestseller-grid {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.studio .bestseller-grid .product-art {
+  width: 77px;
+  height: 60px;
+  border-radius: 9px;
+}
+.studio td {
+  padding: 13px 10px;
+  border-color: var(--border);
+}
+.studio .text-link,
+.studio .eyebrow,
+.studio .chart-data,
+.studio .bestseller-grid span {
+  color: var(--line);
+}
+.studio[data-dark='true'] .btn-primary,
+.studio[data-dark='true'] .admin-conversations .active {
+  background: var(--accent);
+  color: #12372a;
+}
+.studio[data-dark='true']
+  :is(.btn-secondary, .icon-btn, .admin-panel a, .admin-footer, .admin-table-toolbar input) {
+  color: var(--text);
+}
+.studio[data-dark='true'] :is(.icon-btn:hover, .admin-messages p) {
+  background: var(--background);
+  color: var(--text);
+}
+/* Admin forms include dialogs rendered outside the layout via a portal. */
+:is(.studio, .modal.admin-modal) :is(input, textarea, select, option) {
+  color: var(--text);
+  caret-color: var(--ink-focus);
+}
+:is(.studio, .modal.admin-modal) .field :is(input, textarea, select),
+:is(.studio, .modal.admin-modal) .field :is(input, textarea, select):focus {
+  background-color: var(--surface);
+  border-color: var(--muted);
+}
+:is(.studio, .modal.admin-modal) .field select {
+  appearance: auto;
+  background-image: none;
+}
+:is(.studio, .modal.admin-modal) :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:is(.studio, .modal.admin-modal) :is(input, textarea, select):focus-visible {
+  border-color: var(--ink-focus);
+  outline: 2px solid var(--ink-focus);
+  outline-offset: 2px;
+}
+:is(.studio, .modal.admin-modal) ::selection {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+:is(.studio, .modal.admin-modal)
+  :is(
+    input:not([type='date'], [type='datetime-local'], [type='checkbox'], [type='radio']),
+    textarea,
+    td,
+    p
+  ) {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='24' viewBox='0 0 20 24'%3E%3Cpath d='M6 3H14M10 3V21M6 21H14' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M6 3H14M10 3V21M6 21H14' stroke='%230b241c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+      10 12,
+    text;
+}
+body:has(.studio[data-dark='true']) .modal.admin-modal :is(.btn-secondary, .icon-btn) {
+  color: var(--text);
+}
+body:has(.studio[data-dark='true']) .modal.admin-modal :is(.btn-secondary, .icon-btn):hover,
+.studio[data-dark='true'] .btn-secondary:hover {
+  background: var(--border);
+}
+body:has(.studio[data-dark='true']) .modal.admin-modal .btn-primary {
+  background: var(--accent);
+  color: var(--primary-dark);
+}
+.studio .staff {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.studio .staff svg {
+  color: var(--line);
+  float: right;
+}
+.studio .team p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+.studio .team .tabs {
+  margin: 18px 0;
+}
+.studio .team input {
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 8px 0;
+  max-width: 100%;
+}
+.studio .team button:not(.tabs button) {
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin: 2px;
+  font-size: 12px;
+  background: var(--background);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.studio .team .admin-page-heading button,
+.studio .team button[type='submit'],
+.studio .team .choices button:hover {
+  background: var(--accent);
+  color: #10291e;
+  font-weight: 600;
+}
+.studio .team button:disabled {
+  opacity: 0.45;
+}
+.studio .choices {
+  min-width: 240px;
+}
+.studio dialog {
+  position: fixed;
+  margin: auto;
+  padding: 25px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  width: min(440px, 94vw);
+}
+.studio dialog::backdrop {
+  background: #00170fc0;
+}
+.studio dialog h2 {
+  font-size: 21px;
+  margin-bottom: 18px;
+}
+.studio dialog label,
+.studio dialog input {
+  display: block;
+  width: 100%;
+  font-size: 14px;
+}
+@media (max-width: 1150px) {
+  .studio .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio .dashboard-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .studio .lookup {
+    display: none;
+  }
+  .studio .admin-header {
+    gap: 10px;
+  }
+  .studio .admin-header > button:first-child {
+    margin-right: auto;
+  }
+  .studio .admin-header select {
+    max-width: 45vw;
+  }
+  .studio .staff,
+  .studio .dashboard-middle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .admin-main {
+    padding: 16px 12px;
+  }
+  .studio .metric-grid {
+    gap: 8px;
+  }
+  .studio .metric-card {
+    padding: 12px;
+  }
+  .studio .metric-card > strong {
+    font-size: clamp(14px, 4.3vw, 20px);
+  }
+  .studio .metric-card > div {
+    font-size: 11px;
+  }
+  .studio .period .btn,
+  .studio .period .tabs button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .studio .admin-panel {
+    padding: 14px;
+  }
+  .studio .panel-heading {
+    flex-wrap: wrap;
+  }
+  .studio .team .tabs button {
+    white-space: normal;
+  }
+}
+
+.studio[data-dark='true'] :is(.admin-panel, .metric-card, .admin-header, .admin-conversations) {
+  border-color: var(--border);
+}
+.studio .admin-brand .logo svg {
+  color: var(--accent);
+}
+.studio .queue a {
+  padding-block: 16px;
+}
+.studio .admin-panel .choices {
+  white-space: normal;
+}
+.studio .metric-card > div > svg {
+  color: var(--line);
+}

@@ -1,9 +1,10 @@
+import {OfferPrice} from '../components/OfferPrice'
 import { Heart, Plus, Eye, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Product } from '../types/shop'
 import { ProductArt } from './ProductArt'
 import { useShop } from '../stores/shop'
-import { money } from '../utils/format'
+
 
 export function ProductCard({ product }: { product: Product }) {
   const { favorites, toggleFavorite, setQuickView, addToCart, toggleCompare, compare } = useShop()
@@ -37,9 +38,7 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
       <div className="product-meta">
         <span>{product.brand}</span>
-        <span className="discount">
-          −{Math.round((1 - product.price / product.originalPrice) * 100)}%
-        </span>
+
       </div>
       <h3>
         <Link to={`/san-pham/${product.id}`}>{product.name}</Link>
@@ -49,8 +48,7 @@ export function ProductCard({ product }: { product: Product }) {
       </p>
       <div className="product-price">
         <div>
-          <strong>{money(product.price)}</strong>
-          <del>{money(product.originalPrice)}</del>
+          <OfferPrice product={product}/>
         </div>
         <button
           className="add-button"
