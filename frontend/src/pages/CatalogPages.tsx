@@ -1,3 +1,5 @@
+import {offer,usePromotion,productOptions} from '../utils/promotions'
+import {OfferPrice} from '../components/OfferPrice'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -37,6 +39,7 @@ function normalize(value: string) {
 }
 export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const campaign=usePromotion(); const displayPrice=(product:typeof products[number])=>offer(product,undefined,campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
   const query = params.get('q') ?? '',
@@ -58,14 +61,14 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       (!category || category === product.category) &&
       (!brand || brand === product.brand) &&
       (!collection || collection === product.style) &&
-      product.price <= budget &&
+      displayPrice(product) <= budget &&
       normalize(`${product.name} ${product.brand} ${product.category}`).includes(normalize(query)),
   )
   filtered.sort((a, b) =>
     sort === 'price-asc'
-      ? a.price - b.price
+      ? displayPrice(a)-displayPrice(b)
       : sort === 'price-desc'
-        ? b.price - a.price
+        ? displayPrice(b)-displayPrice(a)
         : sort === 'name'
           ? a.name.localeCompare(b.name)
           : 0,
@@ -243,14 +246,7 @@ export function ProductPage() {
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
   if (!product) return <NotFoundPage />
-  const variants =
-    product.category === 'Vợt cầu lông'
-      ? ['4U / G5', '3U / G5']
-      : product.category === 'Giày cầu lông'
-        ? ['38', '39', '40', '41', '42']
-        : product.category === 'Trang phục'
-          ? ['S', 'M', 'L', 'XL']
-          : ['Tiêu chuẩn']
+  const variants=productOptions(product.category)
   const selected = variants.includes(variant) ? variant : variants[0]
   return (
     <div className="container page-space">
@@ -274,11 +270,7 @@ export function ProductPage() {
           <h1>{product.name}</h1>
           <p>{product.description}</p>
           <div className="detail-price">
-            <strong>{money(product.price)}</strong>
-            <del>{money(product.originalPrice)}</del>
-            <Badge tone="lime">
-              −{Math.round((1 - product.price / product.originalPrice) * 100)}%
-            </Badge>
+            <OfferPrice product={product} variant={selected}/>
           </div>
           <p className="stock">
             <Check size={15} /> {product.stock} sản phẩm trong kho
@@ -464,7 +456,7 @@ export function ComparePage() {
               <ProductArt product={product} />
               <p className="eyebrow">{product.brand}</p>
               <h2>{product.name}</h2>
-              <strong>{money(product.price)}</strong>
+              <OfferPrice product={product}/>
               <svg
                 className="radar"
                 viewBox="0 0 240 210"

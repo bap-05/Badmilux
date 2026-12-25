@@ -1,4 +1,4 @@
-import { brands, categories, products } from './catalog'
+﻿import { brands, categories, products } from './catalog'
 export type AdminRow = { id: string; [key: string]: string }
 export type AdminField = {
   key: string
@@ -17,7 +17,7 @@ export const adminResources: Record<string, AdminResource> = {
   'nguoi-dung': {
     title: 'Người dùng',
     singular: 'người dùng',
-    description: "Quản lý hồ sơ và vai trò trong dữ liệu.",
+    description: 'Quản lý hồ sơ và vai trò trong dữ liệu.',
     fields: [
       { key: 'name', label: 'Họ tên' },
       { key: 'email', label: 'Email', type: 'email' },
@@ -105,7 +105,7 @@ export const adminResources: Record<string, AdminResource> = {
   'bien-the': {
     title: 'Biến thể',
     singular: 'biến thể',
-    description: "Quản lý SKU, kích thước và tồn kho.",
+    description: 'Quản lý SKU, kích thước và tồn kho.',
     fields: [
       { key: 'name', label: 'Sản phẩm' },
       { key: 'sku', label: 'Mã SKU' },
@@ -113,21 +113,19 @@ export const adminResources: Record<string, AdminResource> = {
       { key: 'stock', label: 'Tồn kho', type: 'number' },
       { key: 'price', label: 'Giá (VND)', type: 'number' },
     ],
-    rows: products
-      .slice(0, 5)
-      .map((product, index) => ({
-        id: `V00${index + 1}`,
-        name: product.name,
-        sku: `BL-RK-00${index + 1}`,
-        variant: '4U / G5',
-        stock: String(product.stock),
-        price: String(product.price),
-      })),
+    rows: products.slice(0, 5).map((product, index) => ({
+      id: `V00${index + 1}`,
+      name: product.name,
+      sku: `BL-RK-00${index + 1}`,
+      variant: '4U / G5',
+      stock: String(product.stock),
+      price: String(product.price),
+    })),
   },
   'don-hang': {
     title: 'Đơn hàng',
     singular: 'đơn hàng',
-    description: "Thực hành cập nhật trạng thái đơn hàng trên dữ liệu.",
+    description: 'Thực hành cập nhật trạng thái đơn hàng trên dữ liệu.',
     fields: [
       { key: 'name', label: 'Khách hàng' },
       { key: 'total', label: 'Tổng tiền (VND)', type: 'number' },
@@ -142,6 +140,7 @@ export const adminResources: Record<string, AdminResource> = {
     rows: [
       {
         id: 'BL-1028',
+        productId: 'astrox-100',
         name: 'Nguyễn Minh Anh',
         total: '4590000',
         date: '2026-12-17',
@@ -149,6 +148,7 @@ export const adminResources: Record<string, AdminResource> = {
       },
       {
         id: 'BL-1027',
+        productId: 'power-cushion',
         name: 'Trần Hoàng Nam',
         total: '2790000',
         date: '2026-12-16',
@@ -156,6 +156,7 @@ export const adminResources: Record<string, AdminResource> = {
       },
       {
         id: 'BL-1026',
+        productId: 'nanoflare-800',
         name: 'Phạm Tuấn Anh',
         total: '4110000',
         date: '2026-12-16',
@@ -163,12 +164,20 @@ export const adminResources: Record<string, AdminResource> = {
       },
       {
         id: 'BL-1025',
+        productId: 'court-bag',
         name: 'Lê Thảo Vy',
         total: '1290000',
         date: '2026-12-15',
         status: 'Đang chuẩn bị',
       },
-      { id: 'BL-1024', name: 'Đỗ Đức Minh', total: '890000', date: '2026-12-14', status: 'Đã hủy' },
+      {
+        id: 'BL-1024',
+        productId: 'honor-s6',
+        name: 'Đỗ Đức Minh',
+        total: '890000',
+        date: '2026-12-14',
+        status: 'Đã hủy',
+      },
     ],
   },
   'thanh-toan': {
@@ -183,7 +192,7 @@ export const adminResources: Record<string, AdminResource> = {
         key: 'status',
         label: 'Trạng thái',
         type: 'select',
-        options: ['Chờ xử lý', 'Đã thanh toán', 'Đã hoàn tiền'],
+        options: ['Chờ xử lý', 'Đã thanh toán', 'Đã hoàn tiền', 'Thất bại'],
       },
     ],
     rows: [

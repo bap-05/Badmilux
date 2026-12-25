@@ -1,3 +1,4 @@
+import {OfferPrice} from '../components/OfferPrice'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -257,7 +258,7 @@ export function BuilderPage() {
           <div className="builder-pricing">
             <div>
               <span>Vợt {product.name}</span>
-              <strong>{money(product.price)}</strong>
+              <OfferPrice product={product}/>
             </div>
             <div>
               <span>Dây {string}</span>
@@ -269,7 +270,7 @@ export function BuilderPage() {
             </div>
             <div className="total">
               <span>Tổng dự kiến</span>
-              <strong>{money(product.price + extraPrice)}</strong>
+              <OfferPrice product={product} extra={extraPrice}/>
             </div>
           </div>
           <Button
