@@ -14,6 +14,7 @@ import {
 import { brands, categories, products } from '../mocks/catalog'
 import { ProductCard, type CardProduct } from '../components/ProductCard'
 import { ProductArt } from '../components/ProductArt'
+import { OfferPrice } from '../components/OfferPrice'
 import {
   Badge,
   Breadcrumb,
@@ -36,6 +37,7 @@ import {
 } from '../services/catalog'
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
+import { offer, productOptions, usePromotion } from '../utils/promotions'
 
 function normalize(value: string) {
   return value
@@ -58,11 +60,15 @@ function toCatalogCard(product: ProductDetail): CardProduct {
     tag: product.tag ?? undefined,
     browseOnly: !mock,
     canQuickAdd: variant.price === mock?.price && variant.stock > 0,
+    priceFromApi: true,
   }
 }
 
 export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const campaign = usePromotion()
+  const displayPrice = (product: CardProduct) =>
+    product.priceFromApi ? product.price : offer(product, undefined, campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
   const live = Boolean(import.meta.env.VITE_API_BASE_URL)
@@ -105,14 +111,14 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       (!category || category === product.category) &&
       (!brand || brand === product.brand) &&
       (!collection || collection === product.style) &&
-      product.price <= budget &&
+      displayPrice(product) <= budget &&
       normalize(`${product.name} ${product.brand} ${product.category}`).includes(normalize(query)),
   )
   filtered.sort((a, b) =>
     sort === 'price-asc'
-      ? a.price - b.price
+      ? displayPrice(a) - displayPrice(b)
       : sort === 'price-desc'
-        ? b.price - a.price
+        ? displayPrice(b) - displayPrice(a)
         : sort === 'name'
           ? a.name.localeCompare(b.name)
           : 0,
@@ -297,14 +303,7 @@ export function ProductPage() {
 
   const product = products.find((item) => item.id === id)
   if (!product) return <NotFoundPage />
-  const labels =
-    product.category === 'Vợt cầu lông'
-      ? ['4U / G5', '3U / G5']
-      : product.category === 'Giày cầu lông'
-        ? ['38', '39', '40', '41', '42']
-        : product.category === 'Trang phục'
-          ? ['S', 'M', 'L', 'XL']
-          : ['Tiêu chuẩn']
+  const labels = productOptions(product.category)
   const { style, weight, balance, flex } = product
   return (
     <ProductDetails
@@ -433,13 +432,19 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
           {viewFailed && <p role="status">Chưa cập nhật lượt xem. Hãy tải lại trang để thử lại.</p>}
           <p>{product.description}</p>
           <div className="detail-price">
-            <strong>{money(selected.price)}</strong>
-            {selected.originalPrice > selected.price && (
+            {product.views === undefined && demoProduct ? (
+              <OfferPrice product={demoProduct} variant={selected.label} />
+            ) : (
               <>
-                <del>{money(selected.originalPrice)}</del>
-                <Badge tone="lime">
-                  −{Math.round((1 - selected.price / selected.originalPrice) * 100)}%
-                </Badge>
+                <strong>{money(selected.price)}</strong>
+                {selected.originalPrice > selected.price && (
+                  <>
+                    <del>{money(selected.originalPrice)}</del>
+                    <Badge tone="lime">
+                      −{Math.round((1 - selected.price / selected.originalPrice) * 100)}%
+                    </Badge>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -653,7 +658,7 @@ export function ComparePage() {
               <ProductArt product={product} />
               <p className="eyebrow">{product.brand}</p>
               <h2>{product.name}</h2>
-              <strong>{money(product.price)}</strong>
+              <OfferPrice product={product} />
               <svg
                 className="radar"
                 viewBox="0 0 240 210"

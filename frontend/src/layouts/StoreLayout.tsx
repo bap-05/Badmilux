@@ -1,3 +1,5 @@
+import {usePromotion} from '../utils/promotions'
+import {OfferPrice} from '../components/OfferPrice'
 import { useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -230,7 +232,7 @@ function Header() {
                   {product.name}
                   <small>{product.brand}</small>
                 </span>
-                <strong>{money(product.price)}</strong>
+                <OfferPrice product={product}/>
               </Link>
             ))}
         </div>
@@ -357,7 +359,7 @@ function CartDrawer() {
                       {product.name}
                     </Link>
                     <small>{line.variant}</small>
-                    <strong>{money(product.price + line.extraPrice)}</strong>
+                    <OfferPrice product={product} extra={line.extraPrice} variant={line.variant}/>
                     <div className="quantity">
                       <button
                         aria-label={`Giảm ${product.name}`}
@@ -417,7 +419,7 @@ function QuickView() {
             <p className="eyebrow">{product.brand}</p>
             <h2>{product.name}</h2>
             <p>{product.description}</p>
-            <strong className="large-price">{money(product.price)}</strong>
+            <OfferPrice product={product}/>
             <p className="muted">
               {product.weight} · {product.balance}
             </p>
@@ -521,6 +523,7 @@ function ChatWidget() {
   )
 }
 export function StoreLayout() {
+usePromotion()
   const { authRequired, dismissAuth, userId } = useShop()
   const location = useLocation()
   const loginUrl = `/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`

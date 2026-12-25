@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import {published,bannerKey,validUrl} from '../components/bannerConfig'
+import { useEffect,useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CampaignCarousel } from '../components/CampaignCarousel'
@@ -18,6 +19,8 @@ import { Reveal, SectionHeading, Tabs } from '../components/ui'
 import { brands, categories, products, playStyles } from '../mocks/catalog'
 
 export default function HomePage() {
+  const [banner,setBanner]=useState(published)
+  useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===bannerKey)setBanner(published())};window.addEventListener('storage',sync);return ()=>window.removeEventListener('storage',sync)},[])
   const reducedMotion = useReducedMotion()
   const [tab, setTab] = useState('Được yêu thích')
   const featured =
@@ -29,17 +32,17 @@ export default function HomePage() {
   return (
     <>
       <section className="campaign-hero" aria-label="Chiến dịch Badmilux">
-        <CampaignCarousel />
+        <CampaignCarousel banner={banner}/>
         <motion.div className="campaign-intro" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.7 }}>
-          <p className="campaign-eyebrow">BADMILUX / THE COURT CLUB</p>
-          <h1>ELEVATE YOUR GAME.</h1>
-          <p>Nâng tầm cuộc chơi. Khẳng định phong cách.</p>
+          <p className="campaign-eyebrow">{banner.eyebrow}</p>
+          <h1>{banner.title}</h1>
+          <p>{banner.description}</p>
         </motion.div>
         <div className="campaign-side campaign-side-left" aria-hidden="true">THE COURT CLUB</div>
         <div className="campaign-side campaign-side-right" aria-hidden="true">ELEVATE YOUR GAME</div>
         <div className="campaign-bottom">
           <div className="campaign-caption"><span>BEYOND THE COURT</span><strong>Mỗi cuộc chơi<br />bắt đầu từ bạn.</strong></div>
-          <div className="campaign-actions"><Link className="campaign-button campaign-button-primary" to="/san-pham">Khám phá ngay</Link><Link className="campaign-button campaign-button-outline" to="/tu-van">Tìm vợt phù hợp</Link></div>
+          <div className="campaign-actions">{banner.buttons.map((b,i)=><Link key={i} className={"campaign-button "+(i?"campaign-button-outline":"campaign-button-primary")} to={validUrl(b.url)?b.url:"/"}>{b.label}</Link>)}</div>
           <div className="campaign-index"><span>THE BADMINTON EDIT</span><strong>COURT CLUB</strong></div>
         </div>
       </section>

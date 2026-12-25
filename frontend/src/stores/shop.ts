@@ -1,3 +1,4 @@
+import {offer} from '../utils/promotions'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { initialAddresses, initialOrders, products } from '../mocks/catalog'
@@ -239,11 +240,5 @@ export const useShop = create<ShopStore>()(
   ),
 )
 
-export const cartTotal = (cart: CartLine[]) =>
-  cart.reduce(
-    (sum, line) =>
-      sum +
-      ((products.find((product) => product.id === line.productId)?.price ?? 0) + line.extraPrice) *
-        line.quantity,
-    0,
-  )
+export function unitPrice(line:CartLine){const product=products.find(p=>p.id===line.productId);return (product?offer(product,line.variant).price:0)+line.extraPrice}
+export const cartTotal=(cart:CartLine[])=>cart.reduce((sum,line)=>sum+unitPrice(line)*line.quantity,0)

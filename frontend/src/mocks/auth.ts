@@ -57,17 +57,31 @@ export const localAuth: AuthService = {
             },
           }
     }
-    if (fields.password !== 'Badmilux123')
+    const { readAdminTeam } = await import('../pages/AdminTeam')
+    const team = readAdminTeam(),
+      alias = email === 'admin' || email === 'admin@badmilux.demo'
+    const member = team.people.find(
+      (p) => p.id === (alias ? team.owner : '') || (!alias && p.email.toLowerCase() === email),
+    )
+    if (
+      member &&
+      (member.id === team.owner ||
+        team.managers.includes(member.id) ||
+        (team.temp?.id === member.id &&
+          team.temp.start <= Date.now() &&
+          Date.now() < team.temp.end))
+    ) {
+      const { verifyAdminPassword } = await import('./adminPassword')
+      if (
+        member.status !== 'Hoạt động' ||
+        !(await verifyAdminPassword(member.id, fields.password || ''))
+      )
+        throw Error('Tên đăng nhập hoặc mật khẩu không chính xác.')
+      sessionStorage.setItem('admin-preview', member.id)
+      return { identity: { id: member.id, name: member.name, email: member.email, role: 'admin' } }
+    }
+    if (alias || fields.password !== 'Badmilux123')
       throw new Error('Tên đăng nhập hoặc mật khẩu không chính xác.')
-    if (email === 'admin' || email === 'admin@badmilux.demo')
-      return {
-        identity: {
-          id: 'admin-demo',
-          name: 'Quản trị viên',
-          email: 'admin@badmilux.demo',
-          role: 'admin',
-        },
-      }
     if (email === 'minhanh' || email === 'minhanh@example.com')
       return {
         identity: {

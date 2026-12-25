@@ -5756,3 +5756,4 @@ td {
   .look-modal > .overlay-heading { top: 12px; right: 12px; }
 }
 
+.offer-price{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:.35em .6em}.offer-price small{color:#146342;font-weight:650;flex-basis:100%}.offer-price del{font-size:.84em;opacity:.7}

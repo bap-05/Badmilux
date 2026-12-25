@@ -1,18 +1,19 @@
+import {useAdminData} from './adminData'
+import {cardSetting} from './AdminPaymentMethods'
+import {usePromotion} from '../utils/promotions'
+import {OfferPrice} from '../components/OfferPrice'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, CheckCircle2, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
 import { Badge, Breadcrumb, Button, EmptyState, Input } from '../components/ui'
-import { cartTotal, useShop } from '../stores/shop'
+import { cartTotal, unitPrice,useShop } from '../stores/shop'
 import { money, shortDate } from '../utils/format'
 
 export function CartPage() {
-  const { cart, updateQuantity, removeFromCart, notify } = useShop()
-  const [code, setCode] = useState(''),
-    [discount, setDiscount] = useState(false)
-  const total = cartTotal(cart),
-    savings = discount ? Math.min(total * 0.1, 300000) : 0
+  const { cart, updateQuantity, removeFromCart } = useShop()
+  usePromotion();const total=cartTotal(cart)
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Giỏ hàng' }]} />
@@ -39,7 +40,7 @@ export function CartPage() {
                       <Link to={`/san-pham/${product.id}`}>{product.name}</Link>
                     </h2>
                     <p>{line.variant}</p>
-                    <strong>{money(product.price + line.extraPrice)}</strong>
+                    <OfferPrice product={product} extra={line.extraPrice} variant={line.variant}/>
                   </div>
                   <div className="cart-line-actions">
                     <div className="quantity">
@@ -58,7 +59,7 @@ export function CartPage() {
                         <Plus size={15} />
                       </button>
                     </div>
-                    <strong>{money((product.price + line.extraPrice) * line.quantity)}</strong>
+                    <strong>{money(unitPrice(line) * line.quantity)}</strong>
                     <button className="text-link remove" onClick={() => removeFromCart(line.key)}>
                       <Trash2 size={14} /> Xóa
                     </button>
@@ -80,41 +81,13 @@ export function CartPage() {
               <span>Giao hàng dự kiến</span>
               <span>{money(total >= 2000000 ? 0 : 30000)}</span>
             </div>
-            {discount && (
-              <div className="summary-row discount">
-                <span>Ưu đãi</span>
-                <span>−{money(savings)}</span>
-              </div>
-            )}
-            <form
-              className="coupon-form"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (code.toUpperCase() === 'COURT10') {
-                  setDiscount(true)
-                  notify('Đã áp dụng ưu đãi COURT10')
-                } else {
-                  setDiscount(false)
-                  notify('Mã chưa hợp lệ. Dùng COURT10 để thử.')
-                }
-              }}
-            >
-              <input
-                aria-label="Mã ưu đãi"
-                placeholder="Mã ưu đãi"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-              <button type="submit">Áp dụng</button>
-            </form>
-            <small>Thử COURT10: giảm 10%, tối đa 300.000 ₫.</small>
             <div className="summary-row total">
               <span>Tổng dự kiến</span>
-              <strong>{money(total - savings + (total >= 2000000 ? 0 : 30000))}</strong>
+              <strong>{money(total + (total >= 2000000 ? 0 : 30000))}</strong>
             </div>
             <Link
               className="btn btn-primary full-width"
-              to={`/thanh-toan${discount ? '?coupon=COURT10' : ''}`}
+              to='/thanh-toan'
             >
               <ShoppingBag size={18} /> Thanh toán
             </Link>
@@ -132,20 +105,18 @@ export function CheckoutPage() {
   const [paymentError, setPaymentError] = useState('')
   const { cart, profile, addresses, placeDemoOrder } = useShop(),
     navigate = useNavigate()
-  const [payment, setPayment] = useState('cod'),
+  const [cardPublished]=useAdminData(cardSetting,true);const [requestedPayment, setPayment] = useState('cod'),
     [addressId, setAddressId] = useState(addresses.find((item) => item.isDefault)?.id ?? 'new')
+  const payment=cardPublished?requestedPayment:"cod";
   const address = addresses.find((item) => item.id === addressId)
-  const subtotal = cartTotal(cart),
+  usePromotion();const subtotal = cartTotal(cart),
     shipping = subtotal >= 2000000 ? 0 : 30000,
-    discount =
-      new URLSearchParams(window.location.search).get('coupon') === 'COURT10'
-        ? Math.min(subtotal * 0.1, 300000)
-        : 0,
-    total = subtotal + shipping - discount
+    total=subtotal+shipping
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setPaymentError('')
     if (import.meta.env.PROD) { setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.'); return }
+    if(payment==='card'&&localStorage.getItem(cardSetting)==='false'){setPayment('cod');setPaymentError('Thẻ đang tạm dừng. Vui lòng xác nhận thanh toán COD.');return}
     if (payment === 'card' && paymentResult !== 'success') {
       setPaymentError(
         paymentResult === 'cancel'
@@ -161,7 +132,7 @@ export function CheckoutPage() {
       date: new Date().toISOString(),
       status: 'Chờ xác nhận',
       total,
-      items: [...cart],
+      items: cart.map(line=>({...line,unitPrice:unitPrice(line)})),
       name: String(data.get('name')),
       address: String(data.get('address')),
       phone: String(data.get('phone')),
@@ -257,7 +228,7 @@ export function CheckoutPage() {
                 "Thẻ ngân hàng · Stripe",
                 "giao diện, không nhập thông tin thẻ",
               ],
-            ].map(([value, title, description]) => (
+            ].filter(([value])=>value==='cod'||cardPublished).map(([value, title, description]) => (
               <label
                 className={`payment-option ${payment === value ? 'selected' : ''}`}
                 key={value}
@@ -308,7 +279,7 @@ export function CheckoutPage() {
                 <div>
                   <strong>{product.name}</strong>
                   <small>
-                    {line.quantity} × {money(product.price + line.extraPrice)}
+                    {line.quantity} × {money(unitPrice(line))}
                   </small>
                   <small>{line.variant}</small>
                 </div>
@@ -323,12 +294,7 @@ export function CheckoutPage() {
             <span>Vận chuyển</span>
             <span>{money(shipping)}</span>
           </div>
-          {discount > 0 && (
-            <div className="summary-row">
-              <span>Ưu đãi COURT10</span>
-              <span>−{money(discount)}</span>
-            </div>
-          )}
+
           <div className="summary-row total">
             <span>Tổng cộng</span>
             <strong>{money(total)}</strong>
@@ -443,7 +409,7 @@ export function OrderDetailPage() {
                 <p>{line.variant}</p>
                 <span>Số lượng: {line.quantity}</span>
               </div>
-              <strong>{money((product.price + line.extraPrice) * line.quantity)}</strong>
+              <strong>{money((line.unitPrice??(product.price + line.extraPrice)) * line.quantity)}</strong>
             </div>
           )
         })}

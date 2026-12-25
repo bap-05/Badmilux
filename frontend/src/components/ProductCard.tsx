@@ -1,6 +1,7 @@
 import { Heart, Plus, Eye, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Product } from '../types/shop'
+import { OfferPrice } from './OfferPrice'
 import { ProductArt } from './ProductArt'
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
@@ -22,6 +23,7 @@ export type CardProduct = Pick<
   image?: string
   browseOnly?: boolean
   canQuickAdd?: boolean
+  priceFromApi?: boolean
 }
 
 export function ProductCard({ product }: { product: CardProduct }) {
@@ -67,7 +69,7 @@ export function ProductCard({ product }: { product: CardProduct }) {
       </div>
       <div className="product-meta">
         <span>{product.brand}</span>
-        {product.originalPrice > product.price && (
+        {product.priceFromApi && product.originalPrice > product.price && (
           <span className="discount">
             −{Math.round((1 - product.price / product.originalPrice) * 100)}%
           </span>
@@ -83,8 +85,14 @@ export function ProductCard({ product }: { product: CardProduct }) {
       )}
       <div className="product-price">
         <div>
-          <strong>{money(product.price)}</strong>
-          {product.originalPrice > product.price && <del>{money(product.originalPrice)}</del>}
+          {product.priceFromApi ? (
+            <>
+              <strong>{money(product.price)}</strong>
+              {product.originalPrice > product.price && <del>{money(product.originalPrice)}</del>}
+            </>
+          ) : (
+            <OfferPrice product={product} />
+          )}
         </div>
         {!product.browseOnly && product.canQuickAdd !== false && (
           <button
