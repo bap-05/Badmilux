@@ -4,7 +4,7 @@ Badmilux là dự án website thương mại điện tử chuyên về dụng c�
 
 ## Trạng thái dự án
 
-- **Frontend:** React, TypeScript và Vite. Khi đặt `VITE_API_BASE_URL`, danh mục, tìm kiếm và trang chi tiết lấy sản phẩm, ảnh và tồn khả dụng từ API. Giỏ, tài khoản, đơn hàng và quản trị vẫn sử dụng giao diện demo.
+- **Frontend:** React, TypeScript và Vite. Khi đặt `VITE_API_BASE_URL`, trang chủ, danh mục, tìm kiếm, chi tiết sản phẩm và danh sách thương hiệu trong Admin đọc dữ liệu từ API. Giỏ, tài khoản, đơn hàng và các thao tác quản trị vẫn dùng giao diện demo.
 - **Backend:** FastAPI có API kiểm tra tình trạng, danh mục, chi tiết sản phẩm và lượt xem. Alembic quản lý schema MySQL từ catalog đến tài khoản, giỏ, đơn, thanh toán, khuyến mãi và hội thoại.
 - **Tài khoản và thanh toán:** Chưa có xác thực, OAuth, gửi email/OTP hoặc thanh toán thật. Khi chạy Vite để phát triển, giao diện có dữ liệu thử; bản build chưa kết nối dịch vụ sẽ báo tài khoản chưa sẵn sàng.
 
@@ -88,12 +88,19 @@ docker compose build backend
 docker compose run --rm backend alembic upgrade head
 docker compose run --rm backend python -m app.db.seed_catalog /seed/catalog.json
 docker compose run --rm backend python -m app.db.seed_demo /seed/demo.json
+docker compose run --rm backend python -m app.db.seed_home /seed/home.json
 docker compose up -d --build backend frontend
 ```
 
-Seed catalog dùng tên và ảnh kho mẫu sẵn trong nhánh `Admin_UI` cùng các SKU và lượng tồn minh họa. Chạy lại theo đường dẫn và mã SKU sẽ giữ giá, tồn, lượt xem và bộ ảnh đã có. Với sản phẩm cũ chưa có ảnh hoặc thiếu thông số SKU, seed bổ sung phần còn thiếu. Seed nghiệp vụ dùng tài khoản `.example`, mã thanh toán giả và email đã mô phỏng gửi. Những bản ghi này dùng để phát triển chức năng, chưa được kết nối với đăng nhập, Stripe hay Mailtrap.
+Seed catalog dùng dữ liệu kho mẫu cùng các SKU và lượng tồn minh họa. Chạy lại theo đường dẫn và mã SKU sẽ giữ giá, tồn, lượt xem và bộ ảnh đã có. Với sản phẩm cũ chưa có ảnh hoặc thiếu thông số SKU, seed bổ sung phần còn thiếu. Seed nghiệp vụ dùng tài khoản `.example`, mã thanh toán giả và email đã mô phỏng gửi. Những bản ghi này dùng để phát triển chức năng, chưa được kết nối với đăng nhập, Stripe hay Mailtrap.
 
 Mở [danh mục](http://localhost:5173/san-pham) để duyệt ảnh hoặc [Astrox 100 ZZ](http://localhost:5173/san-pham/astrox-100) để thử SKU `4U / G5` còn một chiếc và `3U / G5` hết hàng. API danh mục là `GET /api/v1/products`. API chi tiết cung cấp tồn khả dụng bằng tồn thực trừ phần đang giữ và trả bộ đếm lượt xem. Tải lại cùng lượt mở, đổi ảnh hoặc đổi SKU giữ nguyên bộ đếm.
+
+Tab [Thương hiệu trong Admin](http://localhost:5173/admin/thuong-hieu) đọc `GET /api/v1/brands` khi bật API. Cột `thuong_hieu.duong_dan_logo` lưu URL logo. Seed điền logo có sẵn vào các dòng chưa có URL và giữ lại URL đã lưu. Tab kết nối MySQL hiện hỗ trợ xem và tìm kiếm. Ghi dữ liệu từ giao diện cần xác thực Admin ở backend.
+
+Trang chủ đọc `GET /api/v1/home`. Migration `0004_home_banner` tạo `banner`, `banner_slide` và `banner_slide_san_pham`. Seed thêm năm Look vào banner `trang-chu` và bỏ qua khi banner đã có. Giá và ảnh sản phẩm trong Lookbook đọc từ catalog hiện hành. Khi bật API, Admin Banner chỉ lưu nháp trên trình duyệt cho đến khi có API xuất bản được phân quyền.
+
+Ảnh Lookbook ở frontend/public/campaign, còn database lưu đường dẫn.
 
 Frontend mặc định tại [http://localhost:5173](http://localhost:5173), tài liệu Backend tại [http://localhost:8000/docs](http://localhost:8000/docs). Dữ liệu MySQL nằm trong volume `mysql_data`; thay biến khởi tạo không tự thay đổi tài khoản hay database đã có trong volume. Lệnh `docker compose down` dừng các dịch vụ và giữ lại volume.
 

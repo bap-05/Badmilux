@@ -38,6 +38,7 @@ import {
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
 import { offer, productOptions, usePromotion } from '../utils/promotions'
+import { toCatalogCard } from '../utils/catalogCards'
 
 function normalize(value: string) {
   return value
@@ -45,23 +46,6 @@ function normalize(value: string) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
-}
-
-function toCatalogCard(product: ProductDetail): CardProduct {
-  const variant = product.variants.find((item) => item.stock > 0) ?? product.variants[0]
-  const mock = products.find((item) => item.id === product.id)
-  return {
-    ...product,
-    price: variant.price,
-    originalPrice: variant.originalPrice,
-    style: product.specifications.style ?? '',
-    weight: variant.weight ?? product.specifications.weight ?? '',
-    image: product.images?.[0],
-    tag: product.tag ?? undefined,
-    browseOnly: !mock,
-    canQuickAdd: variant.price === mock?.price && variant.stock > 0,
-    priceFromApi: true,
-  }
 }
 
 export function CatalogPage({ search = false }: { search?: boolean }) {

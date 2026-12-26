@@ -1,4 +1,11 @@
 {
+  "brands": [
+    { "name": "Kawasaki", "logo_url": "/admin/Kawasaki.png" },
+    { "name": "Li-Ning", "logo_url": "/admin/Li-Ning.svg" },
+    { "name": "Mizuno", "logo_url": "/admin/Mizuno.svg" },
+    { "name": "Victor", "logo_url": "/admin/Victor.svg" },
+    { "name": "Yonex", "logo_url": "/admin/Yonex.svg" }
+  ],
   "categories": [
     {
       "slug": "vot-cau-long",

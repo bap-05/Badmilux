@@ -29,6 +29,7 @@ class Brand(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column("ten_thuong_hieu", String(150), unique=True)
     description: Mapped[str | None] = mapped_column("mo_ta", Text)
+    logo_url: Mapped[str | None] = mapped_column("duong_dan_logo", String(500))
     active: Mapped[bool] = mapped_column("trang_thai", server_default=text("1"))
 
 

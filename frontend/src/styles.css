@@ -2196,6 +2196,11 @@ hr {
   height: 100%;
   object-fit: contain;
 }
+.brand-word > img {
+  width: min(100%, 112px);
+  height: 38px;
+  object-fit: contain;
+}
 .detail-main-art > small {
   position: absolute;
   bottom: 18px;

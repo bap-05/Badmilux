@@ -1,6 +1,19 @@
 import { api } from './api'
 import type { Category } from '../types/shop'
 
+export type CatalogBrand = {
+  id: number
+  name: string
+  description: string | null
+  logoUrl: string | null
+  active: boolean
+}
+
+export async function fetchBrands(signal: AbortSignal) {
+  const { data } = await api.get<CatalogBrand[]>('/brands', { signal })
+  return data
+}
+
 export type CatalogVariant = {
   id: number
   sku: string
@@ -28,13 +41,20 @@ export type ProductDetail = {
   views?: number
 }
 
+export type CatalogProduct = ProductDetail & {
+  productId: number
+  views: number
+  featured: boolean
+  createdAt: string
+}
+
 export async function fetchProduct(slug: string, signal: AbortSignal) {
   const { data } = await api.get<ProductDetail>(`/products/${encodeURIComponent(slug)}`, { signal })
   return data
 }
 
 export async function fetchCatalog(signal: AbortSignal) {
-  const { data } = await api.get<ProductDetail[]>('/products', { signal })
+  const { data } = await api.get<CatalogProduct[]>('/products', { signal })
   return data
 }
 

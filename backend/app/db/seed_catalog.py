@@ -19,6 +19,15 @@ def seed_catalog(path: Path) -> int:
             select(Product).options(selectinload(Product.images), selectinload(Product.variants))
         )}
 
+        for item in data.get("brands", []):
+            brand = brands.get(item["name"])
+            if brand is None:
+                brand = Brand(**item)
+                brands[brand.name] = brand
+                session.add(brand)
+            elif brand.logo_url is None:
+                brand.logo_url = item.get("logo_url")
+
         for item in data["categories"]:
             if item["slug"] not in categories:
                 category = Category(**item)

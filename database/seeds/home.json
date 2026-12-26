@@ -1,0 +1,17 @@
+{
+  "title": "ELEVATE YOUR GAME.",
+  "description": "Nâng tầm cuộc chơi. Khẳng định phong cách.",
+  "eyebrow": "BADMILUX / THE COURT CLUB",
+  "buttons": [
+    { "label": "Khám phá ngay", "url": "/san-pham" },
+    { "label": "Tìm vợt phù hợp", "url": "/tu-van" }
+  ],
+  "seconds": 0,
+  "slides": [
+    { "name": "Lối chơi mạnh mẽ", "subtitle": "POWER IN EVERY SHOT", "imageUrl": "/campaign/athlete-green-cutout.png", "productSlugs": ["astrox-100", "court-shirt", "power-cushion"] },
+    { "name": "Lối chơi linh hoạt", "subtitle": "MOVE YOUR OWN WAY", "imageUrl": "/campaign/athlete-cream.png", "productSlugs": ["nanoflare-800", "court-shirt", "wave-claw"] },
+    { "name": "Lối chơi toàn diện", "subtitle": "READY FOR EVERY RALLY", "imageUrl": "/campaign/athlete-sage.png", "productSlugs": ["aeronaut-9000", "court-shirt", "power-cushion"] },
+    { "name": "Lối chơi tốc độ", "subtitle": "FIND YOUR MOMENT", "imageUrl": "/campaign/athlete-olive.png", "productSlugs": ["nanoflare-800", "court-shirt", "power-cushion"] },
+    { "name": "Khởi đầu tự tin", "subtitle": "YOUR GAME STARTS HERE", "imageUrl": "/campaign/athlete-ivory.png", "productSlugs": ["arcsaber-7", "court-shirt", "wave-claw"] }
+  ]
+}

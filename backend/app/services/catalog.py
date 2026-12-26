@@ -40,6 +40,8 @@ def product_response(product: Product, reserved: dict[int, int]) -> ProductRespo
         ],
         images=[image.url for image in product.images],
         views=product.views,
+        featured=product.featured,
+        created_at=product.created_at,
     )
 
 

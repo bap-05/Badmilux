@@ -6,6 +6,7 @@ import { TicketPercent, CalendarDays } from 'lucide-react'
 import { ImageEditor, AdminImage } from './AdminImages'
 import { AdminVariants } from './AdminVariants'
 import { AdminBanner } from './AdminBanner'
+import { AdminBrands } from './AdminBrands'
 import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from './AdminInbox'
 import { useCatalog, useAdminData, variants, imageFile, images } from './adminData'
 import { useSearchParams } from 'react-router-dom'
@@ -683,6 +684,7 @@ function ResourceTable({
 export function AdminResourcePage() {
   const { resource } = useParams()
   const location = useLocation()
+  if (resource === 'thuong-hieu' && import.meta.env.VITE_API_BASE_URL) return <AdminBrands />
   if (resource === 'banner') return <AdminBanner />
   if (resource === 'email') return <Emails />
   if (resource === 'thong-bao') return <Alerts page />

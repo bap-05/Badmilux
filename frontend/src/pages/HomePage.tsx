@@ -1,8 +1,8 @@
-import {published,bannerKey,validUrl} from '../components/bannerConfig'
-import { useEffect,useState } from 'react'
+import { athletes, bannerKey, published, validUrl } from '../components/bannerConfig'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CampaignCarousel } from '../components/CampaignCarousel'
+import { CampaignCarousel, type CampaignLook } from '../components/CampaignCarousel'
 import editorialImage from '../assets/racket-editorial.png'
 import {
   ShieldCheck,
@@ -13,43 +13,244 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { ProductArt, Shuttlecock } from '../components/ProductArt'
-import { ProductCard } from '../components/ProductCard'
+import { ProductCard, type CardProduct } from '../components/ProductCard'
 import { CategoryCard } from '../components/CategoryCard'
-import { Reveal, SectionHeading, Tabs } from '../components/ui'
-import { brands, categories, products, playStyles } from '../mocks/catalog'
+import { Reveal, SectionHeading, Skeleton, Tabs } from '../components/ui'
+import {
+  brands as demoBrands,
+  categories as demoCategories,
+  products as demoProducts,
+  playStyles,
+} from '../mocks/catalog'
+import { fetchHome, type HomeBanner, type HomeData } from '../services/home'
+import { toCatalogCard } from '../utils/catalogCards'
+
+type HomeProduct = CardProduct & {
+  views?: number
+  featured?: boolean
+  createdAt?: string
+  productId?: number
+}
+
+type HomeContentProps = {
+  banner: Omit<HomeBanner, 'slides'> | null
+  slides: CampaignLook[]
+  products: HomeProduct[]
+  categories: string[]
+  brands: { name: string; logoUrl?: string | null }[]
+  live?: boolean
+}
 
 export default function HomePage() {
-  const [banner,setBanner]=useState(published)
-  useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===bannerKey)setBanner(published())};window.addEventListener('storage',sync);return ()=>window.removeEventListener('storage',sync)},[])
+  return import.meta.env.VITE_API_BASE_URL ? <DatabaseHomePage /> : <DemoHomePage />
+}
+
+function DatabaseHomePage() {
+  const [home, setHome] = useState<HomeData | 'error' | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchHome(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setHome(data)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHome('error')
+      })
+    return () => controller.abort()
+  }, [])
+
+  if (home === null)
+    return (
+      <div className="container page-space">
+        <Skeleton />
+      </div>
+    )
+  if (home === 'error')
+    return (
+      <div className="container page-space" role="alert">
+        Chưa tải được trang chủ. Hãy tải lại trang để thử lại.
+      </div>
+    )
+
+  const products = home.products.map((product) => ({
+    ...toCatalogCard(product),
+    views: product.views,
+    featured: product.featured,
+    createdAt: product.createdAt,
+    productId: product.productId,
+  }))
+  const bySlug = new Map(products.map((product) => [product.id, product]))
+  const slides = (home.banner?.slides ?? []).map((slide): CampaignLook => ({
+    id: slide.id,
+    name: slide.name,
+    subtitle: slide.subtitle,
+    image: slide.imageUrl,
+    items: slide.productSlugs.flatMap((slug) => {
+      const product = bySlug.get(slug)
+      return product
+        ? [
+            {
+              id: slug,
+              name: product.name,
+              brand: product.brand,
+              price: product.price,
+              image: product.image ?? '',
+              href: `/san-pham/${encodeURIComponent(slug)}`,
+              artwork: product,
+            },
+          ]
+        : []
+    }),
+  }))
+  return (
+    <HomeContent
+      banner={home.banner}
+      slides={slides}
+      products={products}
+      categories={home.categories}
+      brands={home.brands}
+      live
+    />
+  )
+}
+
+function DemoHomePage() {
+  const [banner, setBanner] = useState(published)
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === bannerKey) setBanner(published())
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+
+  const slides = banner.slides.flatMap((slide): CampaignLook[] => {
+    const athlete = athletes[slide.index]
+    if (!athlete) return []
+    const items =
+      slide.items ??
+      athlete.products.flatMap((slug) => {
+        const product = demoProducts.find((item) => item.id === slug)
+        return product ? [{ ...product, image: '' }] : []
+      })
+    return [
+      {
+        id: slide.index,
+        name: athlete.name,
+        subtitle: athlete.subtitle,
+        image: slide.custom || athlete.image,
+        items: items.map((item) => {
+          const demoProduct = demoProducts.find((product) => product.id === item.id)
+          return {
+            ...item,
+            demoProduct,
+            artwork: demoProduct,
+            href: demoProduct ? `/san-pham/${item.id}` : undefined,
+          }
+        }),
+      },
+    ]
+  })
+  return (
+    <HomeContent
+      banner={banner}
+      slides={slides}
+      products={demoProducts}
+      categories={demoCategories}
+      brands={demoBrands.map((name) => ({ name }))}
+    />
+  )
+}
+
+function HomeContent({
+  banner,
+  slides,
+  products,
+  categories,
+  brands,
+  live = false,
+}: HomeContentProps) {
   const reducedMotion = useReducedMotion()
   const [tab, setTab] = useState('Được yêu thích')
-  const featured =
-    tab === 'Mới ra mắt'
-      ? [products[2], products[3], products[5], products[7]]
+  const featured = live
+    ? [...products]
+        .sort((first, second) => {
+          if (tab === 'Mới ra mắt') {
+            return (
+              (second.createdAt ?? '').localeCompare(first.createdAt ?? '') ||
+              (second.productId ?? 0) - (first.productId ?? 0)
+            )
+          }
+          if (tab === 'Giá tốt') return first.price - second.price
+          return (
+            (second.views ?? 0) - (first.views ?? 0) ||
+            Number(second.featured) - Number(first.featured)
+          )
+        })
+        .slice(0, 4)
+    : tab === 'Mới ra mắt'
+      ? [demoProducts[2], demoProducts[3], demoProducts[5], demoProducts[7]]
       : tab === 'Giá tốt'
-        ? [products[4], products[11], products[8], products[10]]
-        : products.slice(0, 4)
+        ? [demoProducts[4], demoProducts[11], demoProducts[8], demoProducts[10]]
+        : demoProducts.slice(0, 4)
+  const studioProduct = live
+    ? (products.find((product) => product.id === 'aeronaut-9000') ??
+      products.find((product) => product.category === 'Vợt cầu lông'))
+    : demoProducts[2]
   return (
     <>
-      <section className="campaign-hero" aria-label="Chiến dịch Badmilux">
-        <CampaignCarousel banner={banner}/>
-        <motion.div className="campaign-intro" initial={reducedMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.7 }}>
-          <p className="campaign-eyebrow">{banner.eyebrow}</p>
-          <h1>{banner.title}</h1>
-          <p>{banner.description}</p>
-        </motion.div>
-        <div className="campaign-side campaign-side-left" aria-hidden="true">THE COURT CLUB</div>
-        <div className="campaign-side campaign-side-right" aria-hidden="true">ELEVATE YOUR GAME</div>
-        <div className="campaign-bottom">
-          <div className="campaign-caption"><span>BEYOND THE COURT</span><strong>Mỗi cuộc chơi<br />bắt đầu từ bạn.</strong></div>
-          <div className="campaign-actions">{banner.buttons.map((b,i)=><Link key={i} className={"campaign-button "+(i?"campaign-button-outline":"campaign-button-primary")} to={validUrl(b.url)?b.url:"/"}>{b.label}</Link>)}</div>
-          <div className="campaign-index"><span>THE BADMINTON EDIT</span><strong>COURT CLUB</strong></div>
-        </div>
-      </section>
+      {banner && (
+        <section className="campaign-hero" aria-label="Chiến dịch Badmilux">
+          <CampaignCarousel slides={slides} seconds={banner.seconds} />
+          <motion.div
+            className="campaign-intro"
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.7 }}
+          >
+            <p className="campaign-eyebrow">{banner.eyebrow}</p>
+            <h1>{banner.title}</h1>
+            <p>{banner.description}</p>
+          </motion.div>
+          <div className="campaign-side campaign-side-left" aria-hidden="true">
+            THE COURT CLUB
+          </div>
+          <div className="campaign-side campaign-side-right" aria-hidden="true">
+            ELEVATE YOUR GAME
+          </div>
+          <div className="campaign-bottom">
+            <div className="campaign-caption">
+              <span>BEYOND THE COURT</span>
+              <strong>
+                Mỗi cuộc chơi
+                <br />
+                bắt đầu từ bạn.
+              </strong>
+            </div>
+            <div className="campaign-actions">
+              {banner.buttons.map((b, i) => (
+                <Link
+                  key={i}
+                  className={
+                    'campaign-button ' + (i ? 'campaign-button-outline' : 'campaign-button-primary')
+                  }
+                  to={validUrl(b.url) ? b.url : '/'}
+                >
+                  {b.label}
+                </Link>
+              ))}
+            </div>
+            <div className="campaign-index">
+              <span>THE BADMINTON EDIT</span>
+              <strong>COURT CLUB</strong>
+            </div>
+          </div>
+        </section>
+      )}
       <div className="benefits container">
         {[
           { icon: ShieldCheck, title: 'Lựa chọn có chủ đích', text: 'Dụng cụ cho từng lối chơi' },
-          { icon: Truck, title: 'Sẵn sàng đồng hành', text: "Trải nghiệm giao hàng" },
+          { icon: Truck, title: 'Sẵn sàng đồng hành', text: 'Trải nghiệm giao hàng' },
           { icon: RefreshCw, title: 'An tâm lựa chọn', text: 'Chính sách đổi trả minh bạch' },
           { icon: Headphones, title: 'Hiểu bạn trên sân', text: 'Tư vấn đúng nhu cầu' },
         ].map((item) => (
@@ -83,12 +284,34 @@ export default function HomePage() {
         </div>
       </section>
       <section className="racket-editorial" aria-label="Bộ sưu tập vợt">
-        <img src={editorialImage} alt="Ảnh minh họa hai cây vợt và quả cầu trên nền sân xanh" loading="lazy" />
-        <motion.div className="racket-editorial-content container" initial={reducedMotion ? false : { opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: reducedMotion ? 0 : 0.65 }}>
+        <img
+          src={editorialImage}
+          alt="Ảnh minh họa hai cây vợt và quả cầu trên nền sân xanh"
+          loading="lazy"
+        />
+        <motion.div
+          className="racket-editorial-content container"
+          initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: reducedMotion ? 0 : 0.65 }}
+        >
           <p className="eyebrow">THE RACKET EDIT / BADMILUX</p>
-          <h2>Chạm cầu.<br /><span>Chạm đến bản sắc.</span></h2>
-          <p>Có những khác biệt bạn cảm nhận được ngay từ cú đánh đầu tiên. Tìm cây vợt phù hợp với nhịp chơi của riêng mình.</p>
-          <Link className="editorial-link" to="/san-pham?category=V%E1%BB%A3t%20c%E1%BA%A7u%20l%C3%B4ng">Khám phá bộ sưu tập vợt <span aria-hidden="true">↗</span></Link>
+          <h2>
+            Chạm cầu.
+            <br />
+            <span>Chạm đến bản sắc.</span>
+          </h2>
+          <p>
+            Có những khác biệt bạn cảm nhận được ngay từ cú đánh đầu tiên. Tìm cây vợt phù hợp với
+            nhịp chơi của riêng mình.
+          </p>
+          <Link
+            className="editorial-link"
+            to="/san-pham?category=V%E1%BB%A3t%20c%E1%BA%A7u%20l%C3%B4ng"
+          >
+            Khám phá bộ sưu tập vợt <span aria-hidden="true">↗</span>
+          </Link>
           <small>THE RACKET EDIT · Chọn cây vợt mang dấu ấn của bạn</small>
         </motion.div>
       </section>
@@ -96,23 +319,52 @@ export default function HomePage() {
         <div className="container">
           <Reveal>
             <div className="curated-heading">
-              <div><p className="eyebrow">THE CURATED SELECTION / 01</p><h2>Xứng đáng có trong<br /><em>túi vợt của bạn.</em></h2></div>
-              <div className="curated-intro"><span aria-hidden="true">↗</span><p>Mỗi cây vợt, một cá tính.<br />Tìm lựa chọn dành cho nhịp chơi của bạn.</p><Link to="/san-pham" className="text-link">Khám phá tất cả →</Link></div>
+              <div>
+                <p className="eyebrow">THE CURATED SELECTION / 01</p>
+                <h2>
+                  Xứng đáng có trong
+                  <br />
+                  <em>túi vợt của bạn.</em>
+                </h2>
+              </div>
+              <div className="curated-intro">
+                <span aria-hidden="true">↗</span>
+                <p>
+                  Mỗi cây vợt, một cá tính.
+                  <br />
+                  Tìm lựa chọn dành cho nhịp chơi của bạn.
+                </p>
+                <Link to="/san-pham" className="text-link">
+                  Khám phá tất cả →
+                </Link>
+              </div>
             </div>
-            <div className="curated-toolbar"><span className="curated-label">CHỌN NHỊP CHƠI CỦA BẠN</span><Tabs options={['Được yêu thích', 'Mới ra mắt', 'Giá tốt']} value={tab} onChange={setTab} /></div>
+            <div className="curated-toolbar">
+              <span className="curated-label">CHỌN NHỊP CHƠI CỦA BẠN</span>
+              <Tabs
+                options={['Được yêu thích', 'Mới ra mắt', 'Giá tốt']}
+                value={tab}
+                onChange={setTab}
+              />
+            </div>
           </Reveal>
           <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={tab} className="product-grid" initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
-            {featured.map((product, index) => (
-              <Reveal key={`${tab}-${product.id}`} delay={index * 0.06}>
-                <ProductCard product={product} />
-              </Reveal>
-            ))}
-          </motion.div>
+            <motion.div
+              key={tab}
+              className="product-grid"
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.2 }}
+            >
+              {featured.map((product, index) => (
+                <Reveal key={`${tab}-${product.id}`} delay={index * 0.06}>
+                  <ProductCard product={product} />
+                </Reveal>
+              ))}
+            </motion.div>
           </AnimatePresence>
-          <p className="section-caption">
-            Chọn theo cá tính. Chơi theo cách của bạn.
-          </p>
+          <p className="section-caption">Chọn theo cá tính. Chơi theo cách của bạn.</p>
         </div>
       </section>
       <section className="section container play-section">
@@ -134,7 +386,13 @@ export default function HomePage() {
               >
                 <span className="play-kicker">{style.name}</span>
                 <div className="play-art">
-                  <ProductArt product={style.product} />
+                  <ProductArt
+                    product={
+                      live
+                        ? products.find((product) => product.style === style.name)
+                        : style.product
+                    }
+                  />
                 </div>
                 <div className="play-copy">
                   <h3>{style.title}</h3>
@@ -177,7 +435,7 @@ export default function HomePage() {
       <section className="section container studio-teaser">
         <Reveal className="studio-visual">
           <div className="studio-grid-lines" />
-          <ProductArt product={products[2]} stringColor="#acbf7a" gripColor="#b5a888" />
+          <ProductArt product={studioProduct} stringColor="#acbf7a" gripColor="#b5a888" />
           <span className="studio-stamp">
             BUILT BY YOU.
             <br />
@@ -212,13 +470,13 @@ export default function HomePage() {
       <section className="brand-section container">
         <p className="eyebrow">NHỮNG CÁI TÊN LÀM NÊN CUỘC CHƠI</p>
         <div className="brand-row">
-          {brands.map((brand) => (
+          {brands.map(({ name, logoUrl }) => (
             <Link
-              key={brand}
-              to={`/san-pham?brand=${encodeURIComponent(brand)}`}
-              className={`brand-word brand-${brand.toLowerCase()}`}
+              key={name}
+              to={`/san-pham?brand=${encodeURIComponent(name)}`}
+              className={`brand-word brand-${name.toLowerCase()}`}
             >
-              {brand.toUpperCase()}
+              {logoUrl ? <img src={logoUrl} alt={name} loading="lazy" /> : name.toUpperCase()}
             </Link>
           ))}
         </div>

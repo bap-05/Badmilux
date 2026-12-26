@@ -1,45 +1,49 @@
-import {OfferPrice} from './OfferPrice'
+import { OfferPrice } from './OfferPrice'
 import { LookImage } from './LookImage'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { athletes as defaults, initialBanner, type Banner } from './bannerConfig'
-import { products } from '../mocks/catalog'
+import type { LookProduct } from './bannerConfig'
+import type { Product } from '../types/shop'
 import { ProductArt } from './ProductArt'
 import { money } from '../utils/format'
 import { Modal } from './ui'
 
-export function CampaignCarousel({ banner = initialBanner }: { banner?: Banner }) {
-  const athletes = banner.slides.map((s) => ({
-    ...defaults[s.index],
-    items: s.items,
-    image: s.custom || defaults[s.index].image,
-  }))
+export type CampaignLook = {
+  id: number
+  name: string
+  subtitle: string
+  image: string
+  items: (LookProduct & {
+    href?: string
+    artwork?: Pick<Product, 'name' | 'category' | 'color' | 'accent'>
+    demoProduct?: Product
+  })[]
+}
+
+export function CampaignCarousel({ slides, seconds }: { slides: CampaignLook[]; seconds: number }) {
   const [active, setActive] = useState(0)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const pointerStart = useRef<number | null>(null)
   const moved = useRef(false)
+  const count = slides.length
   useEffect(() => {
     if (
-      !banner.seconds ||
+      !seconds ||
+      count < 2 ||
       detailsOpen ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     )
       return
-    const timer = setInterval(
-      () => setActive((i) => (i + 1) % defaults.length),
-      banner.seconds * 1000,
-    )
+    const timer = setInterval(() => setActive((i) => (i + 1) % count), seconds * 1000)
     return () => clearInterval(timer)
-  }, [banner.seconds, detailsOpen])
-  const athlete = athletes[active]
-  const lookProducts =
-    athlete.items ??
-    athlete.products.flatMap((id) =>
-      products.filter((p) => p.id === id).map((p) => ({ ...p, image: '' })),
-    )
-  const rotate = (direction: number) =>
-    setActive((index) => (index + direction + athletes.length) % athletes.length)
+  }, [seconds, count, detailsOpen])
+  if (count === 0) return null
+
+  const current = active % count
+  const athlete = slides[current]
+  const lookProducts = athlete.items
+  const rotate = (direction: number) => setActive((index) => (index + direction + count) % count)
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     pointerStart.current = event.clientX
     moved.current = false
@@ -70,12 +74,14 @@ export function CampaignCarousel({ banner = initialBanner }: { banner?: Banner }
         }}
       >
         <div className="carousel-orbit" aria-hidden="true" />
-        {athletes.map((item, index) => {
-          const offset = (index - active + athletes.length) % athletes.length
-          const position = ['front', 'right', 'far-right', 'far-left', 'left'][offset]
+        {slides.map((item, index) => {
+          const offset = (index - current + count) % count
+          const direction = offset > count / 2 ? offset - count : offset
+          const position = ['far-left', 'left', 'front', 'right', 'far-right'][direction + 2]
+          if (!position) return null
           return (
             <button
-              key={item.name}
+              key={item.id}
               type="button"
               className={`carousel-athlete ${position}`}
               onClick={() => {
@@ -86,23 +92,29 @@ export function CampaignCarousel({ banner = initialBanner }: { banner?: Banner }
                 moved.current = false
               }}
               aria-label={`Xem chi tiết ${item.name}`}
-              aria-pressed={active === index}
+              aria-pressed={current === index}
             >
               <img src={item.image} alt="" draggable={false} />
             </button>
           )
         })}
-        <div className="carousel-controls">
-          <button type="button" onClick={() => rotate(-1)} aria-label="Xoay về nhân vật trước">
-            <ChevronLeft size={19} />
-          </button>
-          <span aria-live="polite">
-            {String(active + 1).padStart(2, '0')} / {String(athletes.length).padStart(2, '0')}
-          </span>
-          <button type="button" onClick={() => rotate(1)} aria-label="Xoay đến nhân vật tiếp theo">
-            <ChevronRight size={19} />
-          </button>
-        </div>
+        {count > 1 && (
+          <div className="carousel-controls">
+            <button type="button" onClick={() => rotate(-1)} aria-label="Xoay về nhân vật trước">
+              <ChevronLeft size={19} />
+            </button>
+            <span aria-live="polite">
+              {String(current + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            </span>
+            <button
+              type="button"
+              onClick={() => rotate(1)}
+              aria-label="Xoay đến nhân vật tiếp theo"
+            >
+              <ChevronRight size={19} />
+            </button>
+          </div>
+        )}
         <span className="carousel-hint">KÉO ĐỂ XOAY · CHẠM NHÂN VẬT ĐỂ XEM</span>
       </div>
       <Modal
@@ -116,7 +128,7 @@ export function CampaignCarousel({ banner = initialBanner }: { banner?: Banner }
             <div className="look-title">
               <span>BADMILUX / THE COURT CLUB</span>
               <h2>
-                {String(active + 1).padStart(2, '0')}. {athlete.name}
+                {String(current + 1).padStart(2, '0')}. {athlete.name}
               </h2>
               <p>{athlete.subtitle}</p>
             </div>
@@ -129,49 +141,51 @@ export function CampaignCarousel({ banner = initialBanner }: { banner?: Banner }
               <span className="look-wordmark">
                 badmilux<span>.</span>
               </span>
-              <p>THE COURT CLUB · LOOK {String(active + 1).padStart(2, '0')}</p>
+              <p>THE COURT CLUB · LOOK {String(current + 1).padStart(2, '0')}</p>
               <h3>{athlete.name}</h3>
               <small>{lookProducts.length} sản phẩm trong bộ</small>
             </div>
             <div className="look-products" style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
-              {lookProducts.map((item) => {
-                const existing = products.find((p) => p.id === item.id)
-                return (
-                  <div key={item.id} className="look-product">
-                    <div
-                      style={{
-                        width: 56,
-                        height: 60,
-                        background: 'white',
-                        borderRadius: 10,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {item.image ? (
-                        <LookImage
-                          src={item.image}
-                          alt={item.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                        />
-                      ) : (
-                        <ProductArt product={existing} />
-                      )}
-                    </div>
-                    <div className="look-product-info">
-                      {existing ? (
-                        <Link to={'/san-pham/' + item.id} onClick={() => setDetailsOpen(false)}>
-                          {item.name}
-                        </Link>
-                      ) : (
-                        <strong>{item.name}</strong>
-                      )}
-                      <span>
-                        {item.brand} · {existing?<OfferPrice product={existing}/>:money(item.price)}
-                      </span>
-                    </div>
+              {lookProducts.map((item) => (
+                <div key={item.id} className="look-product">
+                  <div
+                    style={{
+                      width: 56,
+                      height: 60,
+                      background: 'white',
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {item.image ? (
+                      <LookImage
+                        src={item.image}
+                        alt={item.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    ) : (
+                      <ProductArt product={item.artwork} />
+                    )}
                   </div>
-                )
-              })}
+                  <div className="look-product-info">
+                    {item.href ? (
+                      <Link to={item.href} onClick={() => setDetailsOpen(false)}>
+                        {item.name}
+                      </Link>
+                    ) : (
+                      <strong>{item.name}</strong>
+                    )}
+                    <span>
+                      {item.brand} ·{' '}
+                      {item.demoProduct ? (
+                        <OfferPrice product={item.demoProduct} />
+                      ) : (
+                        money(item.price)
+                      )}
+                    </span>
+                  </div>
+                </div>
+              ))}
               {!lookProducts.length && <p>Chưa có sản phẩm được gắn.</p>}
             </div>
           </aside>

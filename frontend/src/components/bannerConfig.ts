@@ -1,35 +1,30 @@
-import greenAthlete from '../assets/athlete-green-cutout.png'
-import creamAthlete from '../assets/athlete-cream.png'
-import sageAthlete from '../assets/athlete-sage.png'
-import oliveAthlete from '../assets/athlete-olive.png'
-import ivoryAthlete from '../assets/athlete-ivory.png'
 export const athletes = [
   {
-    image: greenAthlete,
+    image: '/campaign/athlete-green-cutout.png',
     name: 'Lối chơi mạnh mẽ',
     subtitle: 'POWER IN EVERY SHOT',
     products: ['astrox-100', 'court-shirt', 'power-cushion'],
   },
   {
-    image: creamAthlete,
+    image: '/campaign/athlete-cream.png',
     name: 'Lối chơi linh hoạt',
     subtitle: 'MOVE YOUR OWN WAY',
     products: ['nanoflare-800', 'court-shirt', 'wave-claw'],
   },
   {
-    image: sageAthlete,
+    image: '/campaign/athlete-sage.png',
     name: 'Lối chơi toàn diện',
     subtitle: 'READY FOR EVERY RALLY',
     products: ['aeronaut-9000', 'court-shirt', 'power-cushion'],
   },
   {
-    image: oliveAthlete,
+    image: '/campaign/athlete-olive.png',
     name: 'Lối chơi tốc độ',
     subtitle: 'FIND YOUR MOMENT',
     products: ['nanoflare-800', 'court-shirt', 'power-cushion'],
   },
   {
-    image: ivoryAthlete,
+    image: '/campaign/athlete-ivory.png',
     name: 'Khởi đầu tự tin',
     subtitle: 'YOUR GAME STARTS HERE',
     products: ['arcsaber-7', 'court-shirt', 'wave-claw'],

@@ -15,6 +15,7 @@ import { imageFile, persist } from './adminData'
 import { ArrowUp, ArrowDown, Plus, Check, X } from 'lucide-react'
 const draft = 'badmilux-admin-banner-draft'
 export function AdminBanner() {
+  const liveHome = Boolean(import.meta.env.VITE_API_BASE_URL)
   const [b, set] = useState<Banner>(
       () => JSON.parse(localStorage.getItem(draft) || 'null') || published(),
     ),
@@ -79,7 +80,7 @@ export function AdminBanner() {
         </button>
         <button
           className="solid"
-          disabled={busy}
+          disabled={busy || liveHome}
           onClick={() => {
             if (
               !b.title.trim() ||
@@ -104,6 +105,7 @@ export function AdminBanner() {
           Xuất bản
         </button>
       </div>
+      {liveHome && <p className="demo-note">Trang chủ dùng banner từ MySQL. Bản nháp lưu trên trình duyệt. Xuất bản cần API quản trị có xác thực.</p>}
       {active && (
         <dialog
           className="look-editor"
