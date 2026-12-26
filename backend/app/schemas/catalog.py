@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, UUID4
+from pydantic import BaseModel, ConfigDict, Field, UUID4
 from pydantic.alias_generators import to_camel
 
 
@@ -26,6 +26,7 @@ class VariantResponse(CatalogResponse):
     weight: str | None
     size: str | None
     specifications: dict[str, str] | None
+    images: list[str] = Field(default_factory=list)
 
 
 class ProductResponse(CatalogResponse):

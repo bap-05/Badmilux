@@ -21,6 +21,7 @@ export type CatalogVariant = {
   price: number
   originalPrice: number
   stock: number
+  images?: string[]
   weight?: string | null
   size?: string | null
   specifications?: Record<string, string> | null

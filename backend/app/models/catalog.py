@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
-    JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text,
+    JSON, BigInteger, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text,
     UniqueConstraint, Uuid, func, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -63,6 +63,7 @@ class ProductVariant(Base):
     __tablename__ = "bien_the_san_pham"
     __table_args__ = (
         UniqueConstraint("san_pham_id", "ten_bien_the", name="uq_bien_the_san_pham_ten"),
+        UniqueConstraint("id", "san_pham_id", name="uq_bien_the_san_pham_id_san_pham"),
         CheckConstraint("gia_ban >= 0", name="ck_bien_the_gia_ban"),
         CheckConstraint("gia_goc >= gia_ban", name="ck_bien_the_gia_goc"),
         CheckConstraint("so_luong_ton >= 0", name="ck_bien_the_so_luong_ton"),
@@ -84,10 +85,18 @@ class ProductVariant(Base):
 
 class ProductImage(Base):
     __tablename__ = "hinh_anh_san_pham"
-    __table_args__ = (UniqueConstraint("san_pham_id", "thu_tu", name="uq_hinh_anh_san_pham_thu_tu"),)
+    __table_args__ = (
+        UniqueConstraint("san_pham_id", "thu_tu", name="uq_hinh_anh_san_pham_thu_tu"),
+        Index("ix_hinh_anh_san_pham_bien_the", "bien_the_id", "san_pham_id"),
+        ForeignKeyConstraint(
+            ["bien_the_id", "san_pham_id"], ["bien_the_san_pham.id", "bien_the_san_pham.san_pham_id"],
+            name="fk_hinh_anh_san_pham_bien_the", ondelete="CASCADE",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     product_id: Mapped[int] = mapped_column("san_pham_id", ForeignKey("san_pham.id", ondelete="CASCADE"))
+    variant_id: Mapped[int | None] = mapped_column("bien_the_id", BigInteger)
     url: Mapped[str] = mapped_column("duong_dan", String(500))
     position: Mapped[int] = mapped_column("thu_tu", Integer)
 

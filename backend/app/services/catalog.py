@@ -1,3 +1,4 @@
+from collections import defaultdict
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -22,6 +23,10 @@ def list_products(session: Session) -> list[ProductResponse]:
 
 
 def product_response(product: Product, reserved: dict[int, int]) -> ProductResponse:
+    images_by_variant: dict[int | None, list[str]] = defaultdict(list)
+    for image in product.images:
+        images_by_variant[image.variant_id].append(image.url)
+
     return ProductResponse(
         id=product.slug,
         product_id=product.id,
@@ -35,10 +40,15 @@ def product_response(product: Product, reserved: dict[int, int]) -> ProductRespo
         tag=product.tag,
         variants=[
             VariantResponse.model_validate(variant).model_copy(
-                update={"stock": max(variant.stock - reserved.get(variant.id, 0), 0)}
+                update={
+                    "stock": max(variant.stock - reserved.get(variant.id, 0), 0),
+                    "images": images_by_variant[variant.id],
+                },
             ) for variant in product.variants
         ],
-        images=[image.url for image in product.images],
+        images=images_by_variant[None] or next(
+            (images_by_variant[variant.id] for variant in product.variants if images_by_variant[variant.id]), []
+        ),
         views=product.views,
         featured=product.featured,
         created_at=product.created_at,

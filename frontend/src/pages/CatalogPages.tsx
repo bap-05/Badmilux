@@ -367,6 +367,7 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
   const selected = product.variants.find((item) => item.id === variant) ?? product.variants[0]
+  const gallery = selected.images?.length ? selected.images : product.images
   const { style, balance, flex } = product.specifications
   const weight = selected.weight ?? product.specifications.weight
   const demoProduct = products.find((item) => item.id === product.id)
@@ -378,16 +379,16 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
         <div className="detail-gallery">
           <div className="detail-main-art">
             <Badge>{product.tag || 'COURT ESSENTIAL'}</Badge>
-            {product.images?.[image] ? (
-              <img className="product-art" src={product.images[image]} alt={product.name} />
+            {gallery?.[image] ? (
+              <img className="product-art" src={gallery[image]} alt={product.name} />
             ) : (
               <ProductArt product={product} />
             )}
             <small>Khám phá thiết kế và màu sắc</small>
           </div>
-          {product.images && product.images.length > 1 && (
+          {gallery && gallery.length > 1 && (
             <div className="detail-thumbnails" aria-label="Ảnh sản phẩm">
-              {product.images.map((url, index) => (
+              {gallery.map((url, index) => (
                 <button
                   key={url}
                   type="button"
@@ -454,6 +455,7 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
                   onClick={() => {
                     setVariant(item.id)
                     setQuantity(1)
+                    setImage(0)
                   }}
                   className={selected.id === item.id ? 'selected' : ''}
                   aria-pressed={selected.id === item.id}
