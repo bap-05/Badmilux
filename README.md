@@ -4,8 +4,8 @@ Badmilux là dự án website thương mại điện tử chuyên về dụng c�
 
 ## Trạng thái dự án
 
-- **Frontend:** React, TypeScript và Vite; có giao diện cửa hàng, tài khoản khách hàng và trang quản trị. Danh mục, giỏ hàng, đơn hàng và các tương tác hiện sử dụng dữ liệu mẫu trên trình duyệt.
-- **Backend:** Khung FastAPI hiện có hai endpoint kiểm tra tình trạng ứng dụng và kết nối cơ sở dữ liệu. Các nghiệp vụ mua hàng và tài khoản chưa được kết nối với giao diện.
+- **Frontend:** React, TypeScript và Vite. Khi đặt `VITE_API_BASE_URL`, trang chủ, danh mục, tìm kiếm, chi tiết sản phẩm và danh sách thương hiệu trong Admin đọc dữ liệu từ API. Giỏ, tài khoản, đơn hàng và các thao tác quản trị vẫn dùng giao diện demo.
+- **Backend:** FastAPI có API kiểm tra tình trạng, danh mục, chi tiết sản phẩm và lượt xem. Alembic quản lý schema MySQL từ catalog đến tài khoản, giỏ, đơn, thanh toán, khuyến mãi và hội thoại.
 - **Tài khoản và thanh toán:** Chưa có xác thực, OAuth, gửi email/OTP hoặc thanh toán thật. Khi chạy Vite để phát triển, giao diện có dữ liệu thử; bản build chưa kết nối dịch vụ sẽ báo tài khoản chưa sẵn sàng.
 
 Chi tiết về giao diện và dữ liệu phát triển có tại [README Frontend](frontend/README.md).
@@ -83,8 +83,28 @@ Copy-Item frontend/.env.example frontend/.env
 Chỉnh thông tin database và mật khẩu trong `.env` và `backend/.env` cho khớp nhau. Trong `backend/.env`, đổi host của `DATABASE_URL` từ `localhost` thành `mysql`, là tên dịch vụ trong Compose. `VITE_API_BASE_URL` trong `frontend/.env` là địa chỉ trình duyệt truy cập được, thường dùng `http://localhost:8000/api/v1`.
 
 ```powershell
-docker compose up --build
+docker compose up -d --wait mysql
+docker compose build backend
+docker compose run --rm backend alembic upgrade head
+docker compose run --rm backend python -m app.db.seed_catalog /seed/catalog.json
+docker compose run --rm backend python -m app.db.seed_demo /seed/demo.json
+docker compose run --rm backend python -m app.db.seed_home /seed/home.json
+docker compose up -d --build backend frontend
 ```
+
+Seed catalog dùng dữ liệu kho mẫu cùng các SKU và lượng tồn minh họa. Chạy lại theo đường dẫn và mã SKU sẽ giữ giá, tồn, lượt xem và bộ ảnh đã có. Với sản phẩm cũ chưa có ảnh hoặc thiếu thông số SKU, seed bổ sung phần còn thiếu. Seed nghiệp vụ dùng tài khoản `.example`, mã thanh toán giả và email đã mô phỏng gửi. Những bản ghi này dùng để phát triển chức năng, chưa được kết nối với đăng nhập, Stripe hay Mailtrap.
+
+Mở [danh mục](http://localhost:5173/san-pham) để duyệt ảnh hoặc [Astrox 100 ZZ](http://localhost:5173/san-pham/astrox-100) để thử SKU `4U / G5` còn một chiếc và `3U / G5` hết hàng. API danh mục là `GET /api/v1/products`. API chi tiết cung cấp tồn khả dụng bằng tồn thực trừ phần đang giữ và trả bộ đếm lượt xem. Tải lại cùng lượt mở, đổi ảnh hoặc đổi SKU giữ nguyên bộ đếm.
+
+Tab [Thương hiệu trong Admin](http://localhost:5173/admin/thuong-hieu) đọc `GET /api/v1/brands` khi bật API. Cột `thuong_hieu.duong_dan_logo` lưu URL logo. Seed điền logo có sẵn vào các dòng chưa có URL và giữ lại URL đã lưu. Tab kết nối MySQL hiện hỗ trợ xem và tìm kiếm. Ghi dữ liệu từ giao diện cần xác thực Admin ở backend.
+
+Trang chủ đọc `GET /api/v1/home`. Migration `0004_home_banner` tạo `banner`, `banner_slide` và `banner_slide_san_pham`. Seed thêm năm Look vào banner `trang-chu` và bỏ qua khi banner đã có. Giá và ảnh sản phẩm trong Lookbook đọc từ catalog hiện hành. Khi bật API, Admin Banner chỉ lưu nháp trên trình duyệt cho đến khi có API xuất bản được phân quyền.
+
+### Ảnh Cloudinary
+
+Thư mục `badmilux` có các nhóm `products`, `brands`, `campaigns` và `site`. Tên ảnh sản phẩm giữ tên mẫu và số thứ tự ảnh. MySQL lưu URL trong `hinh_anh_san_pham.duong_dan`, `thuong_hieu.duong_dan_logo` và `banner_slide.duong_dan_anh`. React giữ favicon và dùng URL cho ảnh giao diện dung lượng lớn. Trình duyệt tải ảnh công khai từ CDN bằng HTTPS.
+
+Migration `0005_cloudinary_image_urls` đổi các đường dẫn cũ trong MySQL sang CDN. Seed dùng URL CDN khi tạo database mới. Migration `0006_variant_gallery` cho phép nhiều ảnh gắn cùng một biến thể qua `hinh_anh_san_pham.bien_the_id`. Ảnh có `bien_the_id` trống dùng chung cho sản phẩm. API trả ảnh riêng qua `variants[].images` và React ưu tiên bộ ảnh của biến thể đang chọn. Đơn hàng có thể dùng lại ảnh catalog thông qua biến thể đã mua.
 
 Frontend mặc định tại [http://localhost:5173](http://localhost:5173), tài liệu Backend tại [http://localhost:8000/docs](http://localhost:8000/docs). Dữ liệu MySQL nằm trong volume `mysql_data`; thay biến khởi tạo không tự thay đổi tài khoản hay database đã có trong volume. Lệnh `docker compose down` dừng các dịch vụ và giữ lại volume.
 
@@ -97,4 +117,4 @@ Từ thư mục `backend/` sau khi cài các gói:
 .\.venv\Scripts\python.exe -m alembic history
 ```
 
-Các kiểm thử hiện có mô phỏng kết nối database; chúng không thay thế kiểm thử với MySQL thật. Alembic đã được cấu hình nhưng chưa có migration nghiệp vụ.
+Các kiểm thử health mô phỏng kết nối database. Để kiểm schema thực tế, chạy `alembic upgrade head` trên MySQL và kiểm trạng thái bằng `alembic current`.

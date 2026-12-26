@@ -1,0 +1,17 @@
+{
+  "title": "ELEVATE YOUR GAME.",
+  "description": "Nâng tầm cuộc chơi. Khẳng định phong cách.",
+  "eyebrow": "BADMILUX / THE COURT CLUB",
+  "buttons": [
+    { "label": "Khám phá ngay", "url": "/san-pham" },
+    { "label": "Tìm vợt phù hợp", "url": "/tu-van" }
+  ],
+  "seconds": 0,
+  "slides": [
+    { "name": "Lối chơi mạnh mẽ", "subtitle": "POWER IN EVERY SHOT", "imageUrl": "https://res.cloudinary.com/ir29waa7/image/upload/look-01-loi-choi-manh-me.png", "productSlugs": ["astrox-100", "court-shirt", "power-cushion"] },
+    { "name": "Lối chơi linh hoạt", "subtitle": "MOVE YOUR OWN WAY", "imageUrl": "https://res.cloudinary.com/ir29waa7/image/upload/look-02-loi-choi-linh-hoat.png", "productSlugs": ["nanoflare-800", "court-shirt", "wave-claw"] },
+    { "name": "Lối chơi toàn diện", "subtitle": "READY FOR EVERY RALLY", "imageUrl": "https://res.cloudinary.com/ir29waa7/image/upload/look-03-loi-choi-toan-dien.png", "productSlugs": ["aeronaut-9000", "court-shirt", "power-cushion"] },
+    { "name": "Lối chơi tốc độ", "subtitle": "FIND YOUR MOMENT", "imageUrl": "https://res.cloudinary.com/ir29waa7/image/upload/look-04-loi-choi-toc-do.png", "productSlugs": ["nanoflare-800", "court-shirt", "power-cushion"] },
+    { "name": "Khởi đầu tự tin", "subtitle": "YOUR GAME STARTS HERE", "imageUrl": "https://res.cloudinary.com/ir29waa7/image/upload/look-05-khoi-dau-tu-tin.png", "productSlugs": ["arcsaber-7", "court-shirt", "wave-claw"] }
+  ]
+}

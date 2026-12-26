@@ -1,7 +1,6 @@
-import {offer,usePromotion,productOptions} from '../utils/promotions'
-import {OfferPrice} from '../components/OfferPrice'
-import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { isAxiosError } from 'axios'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   GitCompareArrows,
   Heart,
@@ -13,8 +12,9 @@ import {
   Check,
 } from 'lucide-react'
 import { brands, categories, products } from '../mocks/catalog'
-import { ProductCard } from '../components/ProductCard'
+import { ProductCard, type CardProduct } from '../components/ProductCard'
 import { ProductArt } from '../components/ProductArt'
+import { OfferPrice } from '../components/OfferPrice'
 import {
   Badge,
   Breadcrumb,
@@ -24,11 +24,21 @@ import {
   Input,
   Pagination,
   Select,
+  Skeleton,
   Tabs,
 } from '../components/ui'
 import { FilterButton } from '../layouts/StoreLayout'
+import {
+  fetchCatalog,
+  fetchProduct,
+  productVisitId,
+  recordProductView,
+  type ProductDetail,
+} from '../services/catalog'
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
+import { offer, productOptions, usePromotion } from '../utils/promotions'
+import { toCatalogCard } from '../utils/catalogCards'
 
 function normalize(value: string) {
   return value
@@ -37,17 +47,41 @@ function normalize(value: string) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
 }
+
 export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
-  const campaign=usePromotion(); const displayPrice=(product:typeof products[number])=>offer(product,undefined,campaign).price
+  const campaign = usePromotion()
+  const displayPrice = (product: CardProduct) =>
+    product.priceFromApi ? product.price : offer(product, undefined, campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
+  const live = Boolean(import.meta.env.VITE_API_BASE_URL)
+  const [catalog, setCatalog] = useState<CardProduct[] | 'unavailable' | null>(null)
+  useEffect(() => {
+    if (!live) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setCatalog(data.map(toCatalogCard))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalog('unavailable')
+      })
+    return () => controller.abort()
+  }, [live])
+  const entries = live ? (Array.isArray(catalog) ? catalog : []) : products
+  const categoryOptions = live ? [...new Set(entries.map((item) => item.category))] : categories
+  const brandOptions = live ? [...new Set(entries.map((item) => item.brand))] : brands
+  const budgetMax = Math.max(
+    6_000_000,
+    ...entries.map((item) => Math.ceil(item.price / 100_000) * 100_000),
+  )
   const query = params.get('q') ?? '',
     category = params.get('category') ?? '',
     brand = params.get('brand') ?? '',
     collection = params.get('collection') ?? '',
     sort = params.get('sort') ?? 'featured',
-    budget = Number(params.get('budget') ?? 6000000)
+    budget = Number(params.get('budget') ?? budgetMax)
   const setFilter = (key: string, value: string) => {
     // Read the current URL so consecutive filter changes do not revive stale values.
     const next = new URLSearchParams(window.location.search)
@@ -56,7 +90,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
     next.delete('page')
     setParams(next)
   }
-  const filtered = products.filter(
+  const filtered = entries.filter(
     (product) =>
       (!category || category === product.category) &&
       (!brand || brand === product.brand) &&
@@ -66,9 +100,9 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   )
   filtered.sort((a, b) =>
     sort === 'price-asc'
-      ? displayPrice(a)-displayPrice(b)
+      ? displayPrice(a) - displayPrice(b)
       : sort === 'price-desc'
-        ? displayPrice(b)-displayPrice(a)
+        ? displayPrice(b) - displayPrice(a)
         : sort === 'name'
           ? a.name.localeCompare(b.name)
           : 0,
@@ -87,7 +121,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       </div>
       <fieldset>
         <legend>Danh mục sản phẩm</legend>
-        {['', ...categories].map((item) => (
+        {['', ...categoryOptions].map((item) => (
           <label className="check-field" key={item}>
             <input
               type="radio"
@@ -101,7 +135,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       </fieldset>
       <fieldset>
         <legend>Thương hiệu</legend>
-        {['', ...brands].map((item) => (
+        {['', ...brandOptions].map((item) => (
           <label className="check-field" key={item}>
             <input
               type="radio"
@@ -119,7 +153,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
         <input
           type="range"
           min="200000"
-          max="6000000"
+          max={budgetMax}
           step="100000"
           value={budget}
           onChange={(event) => setFilter('budget', event.target.value)}
@@ -195,7 +229,14 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
                 </button>
               ))}
           </div>
-          {filtered.length ? (
+          {live && catalog === null ? (
+            <Skeleton />
+          ) : catalog === 'unavailable' ? (
+            <EmptyState
+              title="Chưa tải được danh mục"
+              description="Hãy tải lại trang để thử lại."
+            />
+          ) : filtered.length ? (
             <div className="product-grid catalog-products">
               {filtered.slice((page - 1) * 9, page * 9).map((product) => (
                 <ProductCard key={product.id} product={product} />
@@ -239,15 +280,98 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
 }
 
 export function ProductPage() {
-  const { id } = useParams(),
-    product = products.find((item) => item.id === id)
-  const [variant, setVariant] = useState(''),
+  const { id } = useParams()
+  const { key } = useLocation()
+  if (!id) return <NotFoundPage />
+  if (import.meta.env.VITE_API_BASE_URL) return <ApiProductPage key={`${id}:${key}`} slug={id} />
+
+  const product = products.find((item) => item.id === id)
+  if (!product) return <NotFoundPage />
+  const labels = productOptions(product.category)
+  const { style, weight, balance, flex } = product
+  return (
+    <ProductDetails
+      product={{
+        ...product,
+        specifications: { style, weight, balance, flex },
+        variants: labels.map((label, index) => ({
+          id: index,
+          sku: '',
+          label,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          stock: product.stock,
+        })),
+      }}
+    />
+  )
+}
+
+function ApiProductPage({ slug }: { slug: string }) {
+  const [result, setResult] = useState<ProductDetail | 'not-found' | 'unavailable' | null>(null)
+  const [viewFailed, setViewFailed] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const visitId = productVisitId(slug)
+
+    async function load() {
+      let product: ProductDetail
+      try {
+        product = await fetchProduct(slug, signal)
+      } catch (error) {
+        if (!signal.aborted) {
+          setResult(
+            isAxiosError(error) && error.response?.status === 404 ? 'not-found' : 'unavailable',
+          )
+        }
+        return
+      }
+      if (signal.aborted) return
+      setResult(product)
+
+      try {
+        const views = await recordProductView(slug, visitId, signal)
+        if (!signal.aborted) setResult({ ...product, views })
+      } catch {
+        if (!signal.aborted) setViewFailed(true)
+      }
+    }
+
+    void load()
+    return () => controller.abort()
+  }, [slug])
+
+  if (result === 'not-found') return <NotFoundPage />
+  if (result === 'unavailable') {
+    return (
+      <div className="container page-space">
+        <EmptyState title="Chưa tải được sản phẩm" description="Hãy tải lại trang để thử lại." />
+      </div>
+    )
+  }
+  if (!result)
+    return (
+      <div className="container page-space">
+        <Skeleton />
+      </div>
+    )
+  return <ProductDetails product={result} viewFailed={viewFailed} />
+}
+
+function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewFailed?: boolean }) {
+  const [variant, setVariant] = useState<number>(),
     [quantity, setQuantity] = useState(1),
+    [image, setImage] = useState(0),
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
-  if (!product) return <NotFoundPage />
-  const variants=productOptions(product.category)
-  const selected = variants.includes(variant) ? variant : variants[0]
+  const selected = product.variants.find((item) => item.id === variant) ?? product.variants[0]
+  const gallery = selected.images?.length ? selected.images : product.images
+  const { style, balance, flex } = product.specifications
+  const weight = selected.weight ?? product.specifications.weight
+  const demoProduct = products.find((item) => item.id === product.id)
+  const canAddToCart = demoProduct && selected.price >= demoProduct.price
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Sản phẩm', to: '/san-pham' }, { label: product.name }]} />
@@ -255,9 +379,28 @@ export function ProductPage() {
         <div className="detail-gallery">
           <div className="detail-main-art">
             <Badge>{product.tag || 'COURT ESSENTIAL'}</Badge>
-            <ProductArt product={product} />
+            {gallery?.[image] ? (
+              <img className="product-art" src={gallery[image]} alt={product.name} />
+            ) : (
+              <ProductArt product={product} />
+            )}
             <small>Khám phá thiết kế và màu sắc</small>
           </div>
+          {gallery && gallery.length > 1 && (
+            <div className="detail-thumbnails" aria-label="Ảnh sản phẩm">
+              {gallery.map((url, index) => (
+                <button
+                  key={url}
+                  type="button"
+                  aria-label={`Xem ảnh ${index + 1}`}
+                  aria-pressed={index === image}
+                  onClick={() => setImage(index)}
+                >
+                  <img src={url} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
           <div className="gallery-caption">
             <span>BADMILUX / PRODUCT STUDY</span>
             <span>{product.brand}</span>
@@ -268,12 +411,36 @@ export function ProductPage() {
             {product.brand} / {product.category}
           </p>
           <h1>{product.name}</h1>
+          {product.views !== undefined && (
+            <p aria-live="polite">{product.views.toLocaleString('vi-VN')} lượt xem</p>
+          )}
+          {viewFailed && <p role="status">Chưa cập nhật lượt xem. Hãy tải lại trang để thử lại.</p>}
           <p>{product.description}</p>
           <div className="detail-price">
-            <OfferPrice product={product} variant={selected}/>
+            {product.views === undefined && demoProduct ? (
+              <OfferPrice product={demoProduct} variant={selected.label} />
+            ) : (
+              <>
+                <strong>{money(selected.price)}</strong>
+                {selected.originalPrice > selected.price && (
+                  <>
+                    <del>{money(selected.originalPrice)}</del>
+                    <Badge tone="lime">
+                      −{Math.round((1 - selected.price / selected.originalPrice) * 100)}%
+                    </Badge>
+                  </>
+                )}
+              </>
+            )}
           </div>
           <p className="stock">
-            <Check size={15} /> {product.stock} sản phẩm trong kho
+            {selected.stock > 0 ? (
+              <>
+                <Check size={15} /> {selected.stock} sản phẩm trong kho
+              </>
+            ) : (
+              'Hết hàng'
+            )}
           </p>
           <div className="variant-picker">
             <span>
@@ -282,71 +449,90 @@ export function ProductPage() {
                 : 'Phiên bản'}
             </span>
             <div>
-              {variants.map((item) => (
+              {product.variants.map((item) => (
                 <button
-                  key={item}
-                  onClick={() => setVariant(item)}
-                  className={selected === item ? 'selected' : ''}
-                  aria-pressed={selected === item}
+                  key={item.id}
+                  onClick={() => {
+                    setVariant(item.id)
+                    setQuantity(1)
+                    setImage(0)
+                  }}
+                  className={selected.id === item.id ? 'selected' : ''}
+                  aria-pressed={selected.id === item.id}
                 >
-                  {item}
+                  {item.label}
                 </button>
               ))}
             </div>
           </div>
-          <div className="detail-buy">
-            <div className="quantity">
-              <button
-                aria-label="Giảm số lượng"
-                disabled={quantity === 1}
-                onClick={() => setQuantity(quantity - 1)}
+          {demoProduct && (
+            <div className="detail-buy">
+              <div className="quantity">
+                <button
+                  aria-label="Giảm số lượng"
+                  disabled={quantity === 1}
+                  onClick={() => setQuantity(quantity - 1)}
+                >
+                  <Minus size={16} />
+                </button>
+                <span>{quantity}</span>
+                <button
+                  aria-label="Tăng số lượng"
+                  disabled={quantity >= selected.stock}
+                  onClick={() => setQuantity(quantity + 1)}
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+              <Button
+                disabled={!canAddToCart || selected.stock < quantity}
+                onClick={() => {
+                  if (canAddToCart)
+                    addToCart(
+                      product.id,
+                      selected.label,
+                      selected.price - demoProduct.price,
+                      quantity,
+                    )
+                }}
               >
-                <Minus size={16} />
+                <ShoppingBag size={18} /> Thêm vào giỏ hàng
+              </Button>
+            </div>
+          )}
+          {demoProduct && (
+            <div className="detail-actions">
+              <button
+                aria-pressed={favorites.includes(product.id)}
+                onClick={() => toggleFavorite(product.id)}
+              >
+                <Heart size={18} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} />{' '}
+                {favorites.includes(product.id) ? 'Đã yêu thích' : 'Yêu thích'}
               </button>
-              <span>{quantity}</span>
               <button
-                aria-label="Tăng số lượng"
-                disabled={quantity >= product.stock}
-                onClick={() => setQuantity(quantity + 1)}
+                aria-pressed={compare.includes(product.id)}
+                onClick={() => toggleCompare(product.id)}
               >
-                <Plus size={16} />
+                <GitCompareArrows size={18} />{' '}
+                {compare.includes(product.id) ? 'Bỏ so sánh' : 'So sánh sản phẩm'}
               </button>
             </div>
-            <Button onClick={() => addToCart(product.id, selected, 0, quantity)}>
-              <ShoppingBag size={18} /> Thêm vào giỏ hàng
-            </Button>
-          </div>
-          <div className="detail-actions">
-            <button
-              aria-pressed={favorites.includes(product.id)}
-              onClick={() => toggleFavorite(product.id)}
-            >
-              <Heart size={18} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} />{' '}
-              {favorites.includes(product.id) ? 'Đã yêu thích' : 'Yêu thích'}
-            </button>
-            <button
-              aria-pressed={compare.includes(product.id)}
-              onClick={() => toggleCompare(product.id)}
-            >
-              <GitCompareArrows size={18} />{' '}
-              {compare.includes(product.id) ? 'Bỏ so sánh' : 'So sánh sản phẩm'}
-            </button>
-          </div>
+          )}
           <div className="detail-specs">
             {[
-              ['Trọng lượng', product.weight],
-              ['Cân bằng', product.balance],
-              ['Độ linh hoạt', product.flex],
-            ].map(([key, value]) => (
-              <div key={key}>
-                <span>{key}</span>
-                <strong>{value}</strong>
-              </div>
-            ))}
+              ['Trọng lượng', weight],
+              ['Cân bằng', balance],
+              ['Độ linh hoạt', flex],
+            ]
+              .filter(([, value]) => value)
+              .map(([key, value]) => (
+                <div key={key}>
+                  <span>{key}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
           </div>
-          <p className="demo-note">
-            Chọn biến thể phù hợp với phong cách và sức tay của bạn.
-          </p>
+          <p className="demo-note">Chọn biến thể phù hợp với phong cách và sức tay của bạn.</p>
         </div>
       </div>
       <section className="detail-description">
@@ -368,16 +554,18 @@ export function ProductPage() {
             {Object.entries({
               'Thương hiệu': product.brand,
               'Danh mục': product.category,
-              'Phong cách': product.style,
-              'Trọng lượng': product.weight,
-              'Cân bằng': product.balance,
-              'Độ linh hoạt': product.flex,
-            }).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
+              'Phong cách': style,
+              'Trọng lượng': weight,
+              'Cân bằng': balance,
+              'Độ linh hoạt': flex,
+            })
+              .filter(([, value]) => value)
+              .map(([key, value]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
           </dl>
         ) : (
           <p>
@@ -456,7 +644,7 @@ export function ComparePage() {
               <ProductArt product={product} />
               <p className="eyebrow">{product.brand}</p>
               <h2>{product.name}</h2>
-              <OfferPrice product={product}/>
+              <OfferPrice product={product} />
               <svg
                 className="radar"
                 viewBox="0 0 240 210"

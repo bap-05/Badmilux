@@ -6,7 +6,7 @@ export function OfferPrice({
   variant,
   extra = 0,
 }: {
-  product: Product
+  product: Pick<Product, 'id' | 'price' | 'category'>
   variant?: string
   extra?: number
 }) {

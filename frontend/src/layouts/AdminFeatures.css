@@ -62,6 +62,11 @@
   width: 82px;
   padding: 8px;
 }
+.studio .brand-logo-url {
+  max-width: 300px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .studio .inventory {
   margin-top: 20px;
 }

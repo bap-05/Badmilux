@@ -2171,6 +2171,36 @@ hr {
 .detail-main-art:hover > .product-art {
   transform: scale(1.06);
 }
+.detail-main-art > img.product-art,
+.product-image img.product-art {
+  object-fit: contain;
+}
+.detail-thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.detail-thumbnails > button {
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  border: 1px solid transparent;
+  background: #e6eadd;
+}
+.detail-thumbnails > button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.detail-thumbnails img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.brand-word > img {
+  width: min(100%, 112px);
+  height: 38px;
+  object-fit: contain;
+}
 .detail-main-art > small {
   position: absolute;
   bottom: 18px;

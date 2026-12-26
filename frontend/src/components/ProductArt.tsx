@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { Product } from '../types/shop'
 
 type ArtProps = {
-  product?: Product
+  product?: Pick<Product, 'name' | 'category' | 'color' | 'accent'>
   category?: string
   color?: string
   accent?: string

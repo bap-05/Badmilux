@@ -1,0 +1,34 @@
+{
+  "customers": [
+    {"username": "demo-lan", "name": "Lan Demo", "phone": "0000000001", "address": "Lô thử nghiệm 01, Hải Châu, Đà Nẵng"},
+    {"username": "demo-quang", "name": "Quang Demo", "phone": "0000000002", "address": "Lô thử nghiệm 02, Ninh Kiều, Cần Thơ"},
+    {"username": "demo-mai", "name": "Mai Demo", "phone": "0000000003", "address": "Lô thử nghiệm 03, Hoàn Kiếm, Hà Nội"}
+  ],
+  "orders": [
+    {
+      "code": "BL-DEMO-0001", "customer": "demo-lan", "method": "COD", "days_ago": 8,
+      "history": ["CHO_XAC_NHAN", "DANG_DONG_GOI", "DANG_GIAO", "DA_GIAO"],
+      "items": [{"sku": "ARCSABER-7-4U-G5", "quantity": 1}, {"sku": "SUPER-GRAP-STD", "quantity": 2}]
+    },
+    {
+      "code": "BL-DEMO-0002", "customer": "demo-quang", "method": "STRIPE", "days_ago": 3,
+      "history": ["CHO_THANH_TOAN", "DA_THANH_TOAN", "DANG_DONG_GOI", "DANG_GIAO"],
+      "items": [{"sku": "POWER-CUSHION-40", "quantity": 1, "discount": 100000}]
+    },
+    {
+      "code": "BL-DEMO-0003", "customer": "demo-lan", "method": "STRIPE", "days_ago": 0,
+      "history": ["CHO_THANH_TOAN"],
+      "items": [{"sku": "ARCSABER-7-4U-G5", "quantity": 2}]
+    },
+    {
+      "code": "BL-DEMO-0004", "customer": "demo-mai", "method": "COD", "days_ago": 0,
+      "history": ["CHO_XAC_NHAN"],
+      "items": [{"sku": "COURT-SHIRT-M", "quantity": 2}]
+    }
+  ],
+  "cart": {
+    "customer": "demo-quang",
+    "items": [{"sku": "EXBOLT-65-STD", "quantity": 2}, {"sku": "WAVE-CLAW-41", "quantity": 1}]
+  },
+  "promotion": {"code": "BML-DEMO-05", "name": "Ưu đãi thử nghiệm cuối tuần", "percent": 5, "product": "arcsaber-7"}
+}

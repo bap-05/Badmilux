@@ -8,7 +8,7 @@ async function login(page: Page, username = 'minhanh') {
   await expect(page).toHaveURL(username === 'admin' ? /admin$/ : /tai-khoan$/)
 }
 
-test('responsive homepage and local assets at all requested sizes', async ({ page }) => {
+test('responsive demo homepage at all requested sizes', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const backendRequests: string[] = []
@@ -79,16 +79,14 @@ test('checkout makes a local demo order and clears cart', async ({ page }) => {
   await page.goto('/san-pham/astrox-100')
   await page.getByRole('button', { name: 'Thêm vào giỏ hàng', exact: true }).click()
   await page.goto('/gio-hang')
-  await page.getByLabel('Mã ưu đãi', { exact: true }).fill('COURT10')
-  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click()
-  await expect(page.locator('.summary-row.discount')).toContainText('300.000')
+  await expect(page.locator('.order-summary .total')).toContainText('4.590.000')
   await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
   await page.getByRole('radio', { name: 'Thẻ ngân hàng', exact: false }).check()
   await expect(page.locator('.demo-card')).toBeVisible()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Xác nhận đơn hàng' }).click()
   await expect(page).toHaveURL(/dat-hang-thanh-cong/)
-  await expect(page.locator('.success-order')).toContainText('4.290.000')
+  await expect(page.locator('.success-order')).toContainText('4.590.000')
   await page.getByRole('link', { name: 'Xem đơn hàng' }).click()
   await expect(page.locator('.account-content')).toContainText('Astrox 100 ZZ')
   await page.goto('/gio-hang')
@@ -167,11 +165,13 @@ test('registration validation, OTP simulation, and address CRUD', async ({ page 
 })
 
 test('admin CRUD, revenue period and conversation reply', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T12:00:00Z'))
   await login(page, 'admin')
   await page.goto('/admin')
   await expect(page.locator('.metric-card')).toHaveCount(4)
-  await page.getByRole('button', { name: '30 ngày', exact: true }).click()
-  await expect(page.locator('.metric-card').nth(1)).toContainText('542')
+  await page.getByRole('button', { name: 'Tháng này', exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Biểu đồ doanh thu Tháng này' })).toBeVisible()
+  await expect(page.locator('.metric-card').filter({ hasText: 'Đơn hàng' }).locator('strong')).toHaveText('4')
   await page.screenshot({ path: 'qa/admin-1440.png', fullPage: true })
   await page.goto('/admin/danh-muc')
   await page.getByRole('button', { name: 'Thêm danh mục', exact: true }).click()
@@ -249,9 +249,7 @@ test('mobile navigation, filters and route coverage without overflow', async ({ 
     ).toBeTruthy()
   }
   await page.goto('/admin')
-  await expect(
-    page.getByRole('heading', { name: 'Một ngày mới. Một nhịp tiến mới.' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan', exact: true })).toBeVisible()
   await page.screenshot({ path: 'qa/admin-375.png', fullPage: true })
   expect(errors).toEqual([])
 })

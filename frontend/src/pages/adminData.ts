@@ -2,10 +2,12 @@
 import { adminResources, type AdminRow as Row } from '../mocks/admin'
 import { categories } from '../mocks/catalog'
 import metadata from '../mocks/adminCatalog.json'
+import { catalogMediaUrl } from '../utils/catalogMedia'
 
 const media: Record<string, { images?: string[]; source: string }> = metadata
 export function images(r: Row) {
-  return r.photos === undefined ? media[r.id]?.images || [] : r.photos.split('\n').filter(Boolean)
+  const urls = r.photos === undefined ? media[r.id]?.images ?? [] : r.photos.split('\n').filter(Boolean)
+  return urls.map(catalogMediaUrl)
 }
 export const catalogKey = 'badmilux-admin-san-pham'
 const seeds = adminResources['san-pham'].rows
@@ -45,7 +47,14 @@ export type Variant = {
   history: { date: string; delta: number; note: string }[]
 }
 export function variants(r: Row): Variant[] {
-  if (r.options) return JSON.parse(r.options)
+  if (r.options) {
+    const stored: Variant[] = JSON.parse(r.options)
+    return stored.map((variant) => ({
+      ...variant,
+      photo: catalogMediaUrl(variant.photo),
+      gallery: variant.gallery?.map(catalogMediaUrl),
+    }))
+  }
   const i = categories.findIndex((c) => c === r.category)
   const options = [['4U', 'G5'], ['40'], ['M'], ['0.65 mm'], ['6 vợt'], ['Tiêu chuẩn']][i] || [
     'Tiêu chuẩn',
