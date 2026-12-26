@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ProductArt } from './ProductArt'
-import editorialImage from '../assets/racket-editorial.png'
+import { editorialImage } from '../utils/catalogMedia'
 export function CategoryCard({ category, index }: { category: string; index: number }) {
   return (
     <Link

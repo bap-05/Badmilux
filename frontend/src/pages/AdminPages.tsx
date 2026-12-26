@@ -7,6 +7,7 @@ import { ImageEditor, AdminImage } from './AdminImages'
 import { AdminVariants } from './AdminVariants'
 import { AdminBanner } from './AdminBanner'
 import { AdminBrands } from './AdminBrands'
+import { catalogMediaUrl } from '../utils/catalogMedia'
 import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from './AdminInbox'
 import { useCatalog, useAdminData, variants, imageFile, images } from './adminData'
 import { useSearchParams } from 'react-router-dom'
@@ -422,9 +423,11 @@ function ResourceTable({
   usePromotion()
   const promo = resourceKey === 'khuyen-mai'
   const brandLogo = (r: AdminRow) =>
-    r.logo ??
-    (r.name === 'Kawasaki' ? '/admin/Kawasaki.png' : undefined) ??
-    (['Yonex', 'Mizuno', 'Li-Ning', 'Victor'].includes(r.name) ? '/admin/' + r.name + '.svg' : '')
+    catalogMediaUrl(
+      r.logo ??
+        (r.name === 'Kawasaki' ? '/admin/Kawasaki.png' : undefined) ??
+        (['Yonex', 'Mizuno', 'Li-Ning', 'Victor'].includes(r.name) ? '/admin/' + r.name + '.svg' : ''),
+    )
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget),

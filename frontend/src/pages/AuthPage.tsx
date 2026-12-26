@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, Eye, EyeOff, LoaderCircle, ArrowLeft } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Input } from '../components/ui'
+import { athletes } from '../components/bannerConfig'
 import { authService, type AuthMode, type AuthResult } from '../services/auth'
 import { safeReturn } from '../routes/RequireSession'
 import { useShop } from '../stores/shop'
@@ -118,7 +119,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         </p>
         <div className="auth-orbit" aria-hidden="true" />
         <motion.img
-          src="/campaign/athlete-green-cutout.png"
+          src={athletes[0].image}
           alt="Vận động viên cầu lông trong trang phục xanh"
           className="auth-athlete"
           initial={reduced ? false : { opacity: 0, y: 28 }}

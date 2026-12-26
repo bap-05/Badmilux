@@ -94,7 +94,7 @@ export function CampaignCarousel({ slides, seconds }: { slides: CampaignLook[]; 
               aria-label={`Xem chi tiết ${item.name}`}
               aria-pressed={current === index}
             >
-              <img src={item.image} alt="" draggable={false} />
+              <LookImage src={item.image} alt="" draggable={false} />
             </button>
           )
         })}
@@ -133,7 +133,7 @@ export function CampaignCarousel({ slides, seconds }: { slides: CampaignLook[]; 
               <p>{athlete.subtitle}</p>
             </div>
             <div className="look-model">
-              <img src={athlete.image} alt={athlete.name} />
+              <LookImage src={athlete.image} alt={athlete.name} />
             </div>
           </div>
           <aside className="look-receipt">

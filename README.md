@@ -100,7 +100,11 @@ Tab [Thương hiệu trong Admin](http://localhost:5173/admin/thuong-hieu) đọ
 
 Trang chủ đọc `GET /api/v1/home`. Migration `0004_home_banner` tạo `banner`, `banner_slide` và `banner_slide_san_pham`. Seed thêm năm Look vào banner `trang-chu` và bỏ qua khi banner đã có. Giá và ảnh sản phẩm trong Lookbook đọc từ catalog hiện hành. Khi bật API, Admin Banner chỉ lưu nháp trên trình duyệt cho đến khi có API xuất bản được phân quyền.
 
-Ảnh Lookbook ở frontend/public/campaign, còn database lưu đường dẫn.
+### Ảnh Cloudinary
+
+Thư mục `badmilux` có các nhóm `products`, `brands`, `campaigns` và `site`. Tên ảnh sản phẩm giữ tên mẫu và số thứ tự ảnh. MySQL lưu URL trong `hinh_anh_san_pham.duong_dan`, `thuong_hieu.duong_dan_logo` và `banner_slide.duong_dan_anh`. React giữ favicon và dùng URL cho ảnh giao diện dung lượng lớn. Trình duyệt tải ảnh công khai từ CDN bằng HTTPS.
+
+Migration `0005_cloudinary_image_urls` đổi các đường dẫn cũ trong MySQL sang CDN. Seed dùng URL CDN khi tạo database mới.
 
 Frontend mặc định tại [http://localhost:5173](http://localhost:5173), tài liệu Backend tại [http://localhost:8000/docs](http://localhost:8000/docs). Dữ liệu MySQL nằm trong volume `mysql_data`; thay biến khởi tạo không tự thay đổi tài khoản hay database đã có trong volume. Lệnh `docker compose down` dừng các dịch vụ và giữ lại volume.
 

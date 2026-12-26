@@ -1,30 +1,32 @@
+import { catalogMediaUrl } from '../utils/catalogMedia'
+
 export const athletes = [
   {
-    image: '/campaign/athlete-green-cutout.png',
+    image: catalogMediaUrl('/campaign/athlete-green-cutout.png'),
     name: 'Lối chơi mạnh mẽ',
     subtitle: 'POWER IN EVERY SHOT',
     products: ['astrox-100', 'court-shirt', 'power-cushion'],
   },
   {
-    image: '/campaign/athlete-cream.png',
+    image: catalogMediaUrl('/campaign/athlete-cream.png'),
     name: 'Lối chơi linh hoạt',
     subtitle: 'MOVE YOUR OWN WAY',
     products: ['nanoflare-800', 'court-shirt', 'wave-claw'],
   },
   {
-    image: '/campaign/athlete-sage.png',
+    image: catalogMediaUrl('/campaign/athlete-sage.png'),
     name: 'Lối chơi toàn diện',
     subtitle: 'READY FOR EVERY RALLY',
     products: ['aeronaut-9000', 'court-shirt', 'power-cushion'],
   },
   {
-    image: '/campaign/athlete-olive.png',
+    image: catalogMediaUrl('/campaign/athlete-olive.png'),
     name: 'Lối chơi tốc độ',
     subtitle: 'FIND YOUR MOMENT',
     products: ['nanoflare-800', 'court-shirt', 'power-cushion'],
   },
   {
-    image: '/campaign/athlete-ivory.png',
+    image: catalogMediaUrl('/campaign/athlete-ivory.png'),
     name: 'Khởi đầu tự tin',
     subtitle: 'YOUR GAME STARTS HERE',
     products: ['arcsaber-7', 'court-shirt', 'wave-claw'],

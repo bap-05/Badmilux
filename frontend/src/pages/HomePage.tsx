@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CampaignCarousel, type CampaignLook } from '../components/CampaignCarousel'
-import editorialImage from '../assets/racket-editorial.png'
+import { editorialImage } from '../utils/catalogMedia'
 import {
   ShieldCheck,
   Truck,
