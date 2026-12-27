@@ -1,7 +1,6 @@
 .env
 .env.*
 !.env.example
-!/backend/.env.aiven.example
 /backend/certs/aiven-ca.pem
 node_modules/
 dist/
