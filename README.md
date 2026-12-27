@@ -70,7 +70,34 @@ Invoke-RestMethod http://localhost:8000/api/v1/health/db
 
 Backend đọc `.env` từ thư mục làm việc, vì vậy hãy chạy lệnh Uvicorn trong `backend/`.
 
-## Chạy bằng Docker Compose
+## Chạy React và FastAPI trong Docker với MySQL Aiven
+
+Từ thư mục gốc, sao chép cấu hình khi chưa có các tệp đích.
+
+```powershell
+Copy-Item backend/.env.aiven.example backend/.env.aiven
+Copy-Item frontend/.env.example frontend/.env
+New-Item -ItemType Directory -Force backend/certs | Out-Null
+```
+
+Trong Aiven, vào **MySQL service → Overview → Connection information**. Điền host, port và tài khoản MySQL được nhóm cấp vào `DATABASE_URL` trong `backend/.env.aiven`. Dự án dùng schema `badmilux_shop`. Nếu tên người dùng hoặc mật khẩu có ký tự đặc biệt, hãy mã hóa các ký tự đó cho URL, ví dụ `@` thành `%40`. Lưu chứng chỉ CA của Aiven tại `backend/certs/aiven-ca.pem`. Compose gắn CA ở chế độ chỉ đọc và PyMySQL xác minh chứng chỉ cùng tên máy chủ.
+
+```powershell
+docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.aiven.yml up -d --build backend frontend
+Invoke-RestMethod http://localhost:8000/api/v1/health/db
+```
+
+Mở [web local](http://localhost:5173). Lệnh trên dùng `backend/.env.aiven` cho FastAPI và chạy hai dịch vụ `backend`, `frontend`. Tệp `.env.example` ở thư mục gốc cung cấp giá trị mẫu cho lúc Compose đọc cấu hình MySQL local. Nếu nhóm cần nâng schema Aiven dùng chung, người phụ trách database chạy migration một lần.
+
+```powershell
+docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.aiven.yml exec backend alembic upgrade head
+```
+
+Migration `0007_danh_sach_yeu_thich` lưu sản phẩm yêu thích theo từng cặp người dùng và biến thể. URL ảnh đại diện dùng cột `nguoi_dung.anh_dai_dien` đã có sẵn.
+
+Các tệp mẫu để trống `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` cho phần upload ảnh sau này. Web đọc ảnh bằng URL CDN công khai ngay khi kết nối được database. Nếu làm API upload, lưu giá trị thật trong `backend/.env.aiven` hoặc `backend/.env` theo cách đang chạy. Chỉ chia sẻ thông tin đăng nhập qua kênh riêng của nhóm.
+
+## Chạy bằng Docker Compose với MySQL local
 
 Cần Docker Desktop và Docker Compose. Từ thư mục gốc, tạo các tệp cấu hình nếu chưa có:
 
