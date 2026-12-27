@@ -26,3 +26,26 @@ export function OfferPrice({
     </span>
   )
 }
+
+export function CartPrices({
+  line,
+}: {
+  line: { quantity: number; discounted: number; unitPrice: number; base: number }
+}) {
+  const regular = line.quantity - line.discounted
+  return (
+    <span className="offer-price">
+      {line.discounted > 0 && (
+        <strong>
+          {line.discounted} × {money(line.unitPrice)} (ưu đãi)
+        </strong>
+      )}
+      {regular > 0 && (
+        <span>
+          {regular} × {money(line.base)}
+          {line.discounted > 0 ? ' (giá gốc)' : ''}
+        </span>
+      )}
+    </span>
+  )
+}

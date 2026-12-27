@@ -1,3 +1,4 @@
+import { usePromotion } from '../utils/promotions'
 import { Heart, Plus, Eye, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Product } from '../types/shop'
@@ -24,9 +25,11 @@ export type CardProduct = Pick<
   browseOnly?: boolean
   canQuickAdd?: boolean
   priceFromApi?: boolean
+  variantLabel?: string
 }
 
 export function ProductCard({ product }: { product: CardProduct }) {
+  const campaign = usePromotion()
   const { favorites, toggleFavorite, setQuickView, addToCart, toggleCompare, compare } = useShop()
   return (
     <article className="product-card">
@@ -69,7 +72,7 @@ export function ProductCard({ product }: { product: CardProduct }) {
       </div>
       <div className="product-meta">
         <span>{product.brand}</span>
-        {product.priceFromApi && product.originalPrice > product.price && (
+        {product.priceFromApi && !campaign && product.originalPrice > product.price && (
           <span className="discount">
             −{Math.round((1 - product.price / product.originalPrice) * 100)}%
           </span>
@@ -85,20 +88,20 @@ export function ProductCard({ product }: { product: CardProduct }) {
       )}
       <div className="product-price">
         <div>
-          {product.priceFromApi ? (
+          {product.priceFromApi && !campaign ? (
             <>
               <strong>{money(product.price)}</strong>
               {product.originalPrice > product.price && <del>{money(product.originalPrice)}</del>}
             </>
           ) : (
-            <OfferPrice product={product} />
+            <OfferPrice product={product} variant={product.variantLabel} />
           )}
         </div>
         {!product.browseOnly && product.canQuickAdd !== false && (
           <button
             className="add-button"
             aria-label={`Thêm ${product.name} vào giỏ`}
-            onClick={() => addToCart(product.id)}
+            onClick={() => addToCart(product.id, product.variantLabel)}
           >
             <Plus size={21} />
           </button>

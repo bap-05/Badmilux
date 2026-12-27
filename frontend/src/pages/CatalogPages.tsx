@@ -52,7 +52,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
   const campaign = usePromotion()
   const displayPrice = (product: CardProduct) =>
-    product.priceFromApi ? product.price : offer(product, undefined, campaign).price
+    offer(product, product.variantLabel, campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
   const live = Boolean(import.meta.env.VITE_API_BASE_URL)
@@ -367,6 +367,7 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
   const selected = product.variants.find((item) => item.id === variant) ?? product.variants[0]
+  const campaign = usePromotion()
   const gallery = selected.images?.length ? selected.images : product.images
   const { style, balance, flex } = product.specifications
   const weight = selected.weight ?? product.specifications.weight
@@ -417,7 +418,12 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
           {viewFailed && <p role="status">Chưa cập nhật lượt xem. Hãy tải lại trang để thử lại.</p>}
           <p>{product.description}</p>
           <div className="detail-price">
-            {product.views === undefined && demoProduct ? (
+            {campaign ? (
+              <OfferPrice
+                product={{ ...product, price: selected.price }}
+                variant={selected.label}
+              />
+            ) : product.views === undefined && demoProduct ? (
               <OfferPrice product={demoProduct} variant={selected.label} />
             ) : (
               <>
@@ -595,14 +601,14 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
     </div>
   )
 }
-export function FavoritesPage() {
+export function FavoritesPage({ inAccount = false }: { inAccount?: boolean }) {
   const favorites = useShop((state) => state.favorites)
   return (
-    <div className="container page-space">
-      <Breadcrumb items={[{ label: 'Yêu thích' }]} />
+    <div className={inAccount ? 'account-favorites' : 'container page-space'}>
+      {!inAccount && <Breadcrumb items={[{ label: 'Yêu thích' }]} />}
       <div className="page-heading">
         <p className="eyebrow">YOUR PERSONAL SELECTION</p>
-        <h1>Những lựa chọn dành riêng.</h1>
+        <h1>{inAccount ? 'Sản phẩm yêu thích' : 'Những lựa chọn dành riêng.'}</h1>
         <p>Lưu lại cảm hứng cho lần ra sân tiếp theo.</p>
       </div>
       {favorites.length ? (

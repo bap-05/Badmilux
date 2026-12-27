@@ -1,0 +1,147 @@
+﻿.studio .order-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.studio .commerce .order-products {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 10px;
+  max-height: 68dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.studio .commerce .order-products button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 112px auto 1fr auto;
+  min-height: 220px;
+  overflow-wrap: anywhere;
+  justify-items: start;
+  align-content: start;
+  gap: 6px;
+  text-align: left;
+  padding: 10px;
+  white-space: normal;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.studio .commerce .order-products button:hover {
+  border-color: var(--ink-focus);
+}
+.studio .commerce .order-products button span {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+.studio .order-products img {
+  width: 100%;
+  height: 112px;
+  object-fit: contain;
+  background: white;
+  border-radius: 8px;
+}
+.studio .order-products span,
+.studio .order-editor b {
+  color: var(--ink-focus);
+}
+.studio .order-columns section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.studio .order-editor .linebar,
+.studio .commerce .order-segments {
+  flex-wrap: wrap;
+}
+.studio .recipient,
+.studio .order-line {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+}
+.studio .order-line {
+  grid-template-columns: minmax(0, 1fr) 80px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.studio .order-line span {
+  grid-column: 1/-1;
+  text-align: right;
+}
+.studio .recipient label {
+  display: grid;
+  gap: 5px;
+}
+.studio .order-editor :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.studio .order-columns p,
+.studio .order-columns h2 {
+  display: flex;
+  justify-content: space-between;
+}
+.studio .commerce select.order-state {
+  max-width: 230px;
+  font-weight: 600;
+  border-radius: 9px;
+  --tone: #d7950c;
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 50%, var(--border));
+  color: var(--text);
+  opacity: 1;
+}
+.studio .commerce select.order-state[data-state='Đã xác nhận'] {
+  --tone: #388aff;
+}
+.studio .commerce select.order-state[data-state='Đang chuẩn bị'] {
+  --tone: #9151ef;
+}
+.studio .commerce select.order-state[data-state='Đang giao'] {
+  --tone: #ed7813;
+}
+.studio .commerce select.order-state:is([data-state='Hoàn thành'], [data-state='Đã giao']) {
+  --tone: #17ae72;
+}
+.studio
+  .commerce
+  select.order-state:is(
+    [data-state='Đã hủy'],
+    [data-state='Giao thất bại'],
+    [data-state='Hoàn hàng']
+  ) {
+  --tone: #e04655;
+}
+.studio .commerce .steps.order-progress {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
+@media (max-width: 1100px) {
+  .studio .order-columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .studio .commerce .order-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.studio .order-editor label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.studio .order-editor label select {
+  width: 100%;
+}
+
+.studio .recipient label:has(input[type='email']) {
+  grid-column: 1/-1;
+}

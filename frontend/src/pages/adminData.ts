@@ -1,4 +1,5 @@
-﻿import { useSyncExternalStore } from 'react'
+import {notify} from '../components/feedback'
+import { useSyncExternalStore } from 'react'
 import { adminResources, type AdminRow as Row } from '../mocks/admin'
 import { categories } from '../mocks/catalog'
 import metadata from '../mocks/adminCatalog.json'
@@ -77,7 +78,7 @@ export function persist(key: string, data: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(data))
   } catch {
-    alert('Không đủ bộ nhớ trình duyệt. Hãy giảm số lượng ảnh.')
+    notify('Không đủ bộ nhớ trình duyệt. Hãy giảm số lượng ảnh.')
     return false
   }
   window.dispatchEvent(new Event('admin-data'))

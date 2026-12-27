@@ -1,0 +1,102 @@
+.delivery-fields,
+.delivery-fields label,
+.region-picker {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.delivery-fields {
+  gap: 16px;
+  --region-bg: var(--surface, #fff);
+  --region-border: var(--border, #d7dfda);
+  --region-green: var(--ink-focus, #146848);
+}
+.delivery-fields label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.region-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.region-picker,
+.region-control {
+  position: relative;
+}
+.delivery-fields input:not([type='hidden']) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--region-border);
+  background: var(--region-bg);
+  border-radius: 10px;
+  color: inherit;
+  padding: 11px 12px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+.delivery-fields .region-control input[role='combobox'] {
+  padding-right: 35px;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+.delivery-fields input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.delivery-fields input:focus {
+  outline: 2px solid var(--region-green);
+  outline-offset: 1px;
+}
+.region-control > svg {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.region-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  z-index: 25;
+  max-height: min(215px, 33dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--region-border);
+  background: var(--region-bg);
+  box-shadow: 0 12px 28px #0d2a1e22;
+  border-radius: 12px;
+  padding: 5px;
+  font-size: 14px;
+}
+.region-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 38px;
+  border-radius: 7px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.region-list > div:is([data-active='true'], :hover) {
+  background: color-mix(in srgb, var(--region-green) 13%, var(--region-bg));
+  color: var(--region-green);
+}
+.region-list svg {
+  flex: none;
+}
+.studio .order-editor .region-pair {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 560px) {
+  .region-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

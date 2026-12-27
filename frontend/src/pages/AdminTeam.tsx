@@ -1,3 +1,4 @@
+import { ask } from '../components/feedback'
 import { verifyAdminPassword, storeAdminPassword } from '../mocks/adminPassword'
 import { useSearchParams } from 'react-router-dom'
 import { useState, useEffect, type FormEvent } from 'react'
@@ -97,8 +98,8 @@ export function ExitChoice({
   end: number
   count: number
 }) {
-  function finish(action: string) {
-    if (action === 'Xóa' && !confirm('Xóa tài khoản mô phỏng này khỏi danh sách?')) return
+  async function finish(action: string) {
+    if (action === 'Xóa' && !(await ask('Xóa tài khoản mô phỏng này khỏi danh sách?'))) return
     update(id, (t) => {
       if (t.exit?.id !== id || Date.now() >= end) return
       if (action === 'Quản lý') {
@@ -136,6 +137,7 @@ export function TeamPage({ actor }: { actor: string }) {
   const [filter, setFilter] = useState('')
   const owner = actor === t.owner
   const person = (id?: string) => t.people.find((p) => p.id === id)
+  const [issue, error] = useState('')
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
@@ -157,7 +159,7 @@ export function TeamPage({ actor }: { actor: string }) {
           !val('name') ||
           s.people.some((x) => x.id !== id && x.email.toLowerCase() === val('email').toLowerCase())
         ) {
-          alert('Kiểm tra họ tên và email trùng.')
+          error('Kiểm tra họ tên và email trùng.')
           return
         }
         if (action === 'Thêm') {
@@ -188,7 +190,7 @@ export function TeamPage({ actor }: { actor: string }) {
           const start = Date.parse(val('start')),
             end = Date.parse(val('end'))
           if (!(end > Math.max(start, Date.now()))) {
-            alert('Thời điểm kết thúc phải sau hiện tại và thời điểm bắt đầu.')
+            error('Thời điểm kết thúc phải sau hiện tại và thời điểm bắt đầu.')
             return
           }
           s.temp = { id, start, end }
@@ -215,6 +217,7 @@ export function TeamPage({ actor }: { actor: string }) {
       <button
         key={a}
         onClick={() => {
+          error('')
           pick(p)
           choose(a)
         }}
@@ -350,14 +353,19 @@ export function TeamPage({ actor }: { actor: string }) {
                       <td>{role(id)}</td>
                       <td>
                         {id === t.owner || id === t.exit?.id || m || tmp || next ? (
-                          <span className="state-chip" data-tone="green">
+                          <span
+                            className="state-chip"
+                            data-tone={p.status === 'Hoạt động' ? 'green' : 'red'}
+                          >
                             {p.status}
                           </span>
                         ) : (
                           <select
+                            data-account-state={p.status}
                             aria-label={'Trạng thái tài khoản ' + p.name}
                             value=""
                             onChange={(e) => {
+                              error('')
                               pick(p)
                               choose(e.target.value)
                             }}
@@ -384,6 +392,7 @@ export function TeamPage({ actor }: { actor: string }) {
                             aria-label={'Bổ nhiệm ' + p.name}
                             value=""
                             onChange={(e) => {
+                              error('')
                               pick(p)
                               choose(e.target.value)
                             }}
@@ -429,7 +438,12 @@ export function TeamPage({ actor }: { actor: string }) {
           }}
           onCancel={() => pick(undefined)}
         >
-          <form onSubmit={save}>
+          <form onSubmit={save} onInput={() => error('')}>
+            {issue && (
+              <p role="alert" className="form-issue">
+                {issue}
+              </p>
+            )}
             <h2>
               {action} · {target.name || 'Tài khoản'}
             </h2>

@@ -21,5 +21,6 @@ export function toCatalogCard(product: ProductDetail): CardProduct {
     browseOnly: !mock,
     canQuickAdd: variant.price === mock?.price && variant.stock > 0,
     priceFromApi: true,
+    variantLabel: variant.label,
   }
 }

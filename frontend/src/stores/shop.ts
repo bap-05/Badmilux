@@ -1,10 +1,11 @@
-import {offer} from '../utils/promotions'
+import { offer } from '../utils/promotions'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { initialAddresses, initialOrders, products } from '../mocks/catalog'
 import type { Address, CartLine, DemoOrder } from '../types/shop'
 
 type ShopStore = {
+  promoUsage: Record<string, number>
   userId: string | null
   role: 'customer' | 'admin' | null
   authRequired: boolean
@@ -48,6 +49,7 @@ export const useShop = create<ShopStore>()(
     (set, get) => ({
       userId: null,
       role: null,
+      promoUsage: {},
       accounts: {},
       authRequired: false,
       requestAuth: () => set({ authRequired: true, quickView: null, cartOpen: false }),
@@ -89,7 +91,7 @@ export const useShop = create<ShopStore>()(
           .cart.filter((item) => item.productId === productId)
           .reduce((sum, item) => sum + item.quantity, 0)
         const amount = Math.min(quantity, product.stock - total)
-        if (amount <= 0) return get().notify("Đã đạt số lượng tồn kho.")
+        if (amount <= 0) return get().notify('Đã đạt số lượng tồn kho.')
         set({
           cart: line
             ? get().cart.map((item) =>
@@ -108,7 +110,7 @@ export const useShop = create<ShopStore>()(
           .cart.filter((item) => item.productId === line.productId && item.key !== key)
           .reduce((sum, item) => sum + item.quantity, 0)
         if (quantity < 1 || quantity > product.stock - others)
-          return get().notify("Số lượng nằm ngoài tồn kho.")
+          return get().notify('Số lượng nằm ngoài tồn kho.')
         set({ cart: get().cart.map((item) => (item.key === key ? { ...item, quantity } : item)) })
       },
       removeFromCart: (key) => {
@@ -148,7 +150,7 @@ export const useShop = create<ShopStore>()(
       saveProfile: (profile) => {
         if (!get().demoSignedIn) return get().requestAuth()
         set({ profile: { ...get().profile, ...profile } })
-        get().notify("Đã lưu hồ sơ")
+        get().notify('Đã lưu hồ sơ')
       },
       setAvatar: (avatar) => {
         if (!get().demoSignedIn || !get().userId) return get().requestAuth()
@@ -217,7 +219,10 @@ export const useShop = create<ShopStore>()(
       },
       placeDemoOrder: (order) => {
         if (!get().demoSignedIn || !get().userId || !get().cart.length) return get().requestAuth()
-        set({ orders: [{ ...order, userId: get().userId! }, ...get().orders], cart: [] })
+        set({
+          orders: [{ ...order, userId: get().userId! }, ...get().orders],
+          cart: [],
+        })
       },
     }),
     {
@@ -227,6 +232,7 @@ export const useShop = create<ShopStore>()(
       partialize: (state) => ({
         userId: state.userId,
         role: state.role,
+        promoUsage: state.promoUsage,
         accounts: state.accounts,
         cart: state.cart,
         favorites: state.favorites,
@@ -240,5 +246,31 @@ export const useShop = create<ShopStore>()(
   ),
 )
 
-export function unitPrice(line:CartLine){const product=products.find(p=>p.id===line.productId);return (product?offer(product,line.variant).price:0)+line.extraPrice}
-export const cartTotal=(cart:CartLine[])=>cart.reduce((sum,line)=>sum+unitPrice(line)*line.quantity,0)
+export function priceCart(cart: CartLine[]) {
+  const usage: Record<string, number> = {}
+  const items = cart.map((line) => {
+    const product = products.find((p) => p.id === line.productId)
+    const base = (product?.price ?? 0) + line.extraPrice
+    const deal =
+      product &&
+      offer(
+        { ...product, price: line.variant.includes(' · ') ? product.price : base },
+        line.variant,
+        undefined,
+        usage,
+      )
+    const keys = deal?.keys ?? []
+
+    const quantity = deal?.rate ? Math.min(line.quantity, deal.remaining) : 0
+    for (const key of keys) usage[key] = (usage[key] ?? 0) + quantity
+    const unitPrice = base - (deal?.saving ?? 0)
+    return {
+      ...line,
+      unitPrice,
+      discounted: quantity,
+      base,
+      lineTotal: unitPrice * quantity + base * (line.quantity - quantity),
+    }
+  })
+  return { items, usage, total: items.reduce((sum, line) => sum + line.lineTotal, 0) }
+}

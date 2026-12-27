@@ -1,5 +1,11 @@
-import {usePromotion} from '../utils/promotions'
-import {OfferPrice} from '../components/OfferPrice'
+import { ChatComposer } from '../components/ChatComposer'
+import { LookImage } from '../components/LookImage'
+import { useAdminData } from '../pages/adminData'
+import { conversationSeeds } from '../mocks/admin'
+import type { Chat } from '../pages/AdminInbox'
+import { useLayoutEffect, useRef } from 'react'
+import { usePromotion } from '../utils/promotions'
+import { OfferPrice, CartPrices } from '../components/OfferPrice'
 import { useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -22,7 +28,7 @@ import {
   MessageCircle,
 } from 'lucide-react'
 import { categories, products } from '../mocks/catalog'
-import { useShop, cartTotal } from '../stores/shop'
+import { useShop, priceCart } from '../stores/shop'
 import { Button, Drawer, EmptyState, Input, Modal } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
@@ -232,7 +238,7 @@ function Header() {
                   {product.name}
                   <small>{product.brand}</small>
                 </span>
-                <OfferPrice product={product}/>
+                <OfferPrice product={product} />
               </Link>
             ))}
         </div>
@@ -340,6 +346,7 @@ function Footer() {
 }
 function CartDrawer() {
   const { cart, cartOpen, setCartOpen, updateQuantity, removeFromCart } = useShop()
+  const { items, total } = priceCart(cart)
   return (
     <Drawer open={cartOpen} onClose={() => setCartOpen(false)} title="Giỏ hàng của bạn">
       {!cart.length ? (
@@ -349,7 +356,7 @@ function CartDrawer() {
       ) : (
         <>
           <div className="drawer-items">
-            {cart.map((line) => {
+            {items.map((line) => {
               const product = products.find((p) => p.id === line.productId)!
               return (
                 <div className="mini-cart-line" key={line.key}>
@@ -359,7 +366,7 @@ function CartDrawer() {
                       {product.name}
                     </Link>
                     <small>{line.variant}</small>
-                    <OfferPrice product={product} extra={line.extraPrice} variant={line.variant}/>
+                    <CartPrices line={line} />
                     <div className="quantity">
                       <button
                         aria-label={`Giảm ${product.name}`}
@@ -390,7 +397,7 @@ function CartDrawer() {
           <div className="drawer-summary">
             <div>
               <span>Tạm tính</span>
-              <strong>{money(cartTotal(cart))}</strong>
+              <strong>{money(total)}</strong>
             </div>
             <Link className="btn btn-primary" to="/gio-hang" onClick={() => setCartOpen(false)}>
               Xem giỏ hàng
@@ -419,7 +426,7 @@ function QuickView() {
             <p className="eyebrow">{product.brand}</p>
             <h2>{product.name}</h2>
             <p>{product.description}</p>
-            <OfferPrice product={product}/>
+            <OfferPrice product={product} />
             <p className="muted">
               {product.weight} · {product.balance}
             </p>
@@ -441,25 +448,31 @@ function QuickView() {
   )
 }
 function ChatWidget() {
-  const { demoSignedIn, requestAuth, userId } = useShop()
-  const [open, setOpen] = useState(false),
-    [messages, setMessages] = useState<{ text: string; own: boolean }[]>([
-      {
-        text: 'Chào bạn! Tôi có thể giúp bạn chọn dụng cụ cầu lông. Bạn muốn tìm vợt, tìm hiểu giao hàng hay cá nhân hóa vợt?',
-        own: false,
-      },
-    ]),
-    [text, setText] = useState('')
-  const send = (value: string) => {
-    if (!demoSignedIn || !userId) return requestAuth()
-    if (!value.trim()) return
+  const { demoSignedIn, requestAuth, userId, profile } = useShop()
+  const [open, setOpen] = useState(false)
+  const [chats, save] = useAdminData<Chat[]>('badmilux-admin-conversations', conversationSeeds)
+  const id = userId === 'customer-demo' ? 'chat-1' : 'customer-' + userId
+  const thread = chats.find((c) => c.id === id)
+  const messages = thread?.messages ?? []
+  const log = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [open, messages.length])
+  const send = (value: string, image?: string) => {
+    if (!demoSignedIn || !userId) return false
     const answer = /giao|đổi|trả/.test(value.toLowerCase())
       ? 'Bạn có thể tìm thông tin giao hàng và đổi trả ở trang Liên hệ.'
       : /dây|căng|cá nhân/.test(value.toLowerCase())
         ? 'Hãy ghé Racket Studio để chọn mẫu vợt, màu dây và mức căng. Bản xem trước sẽ cập nhật theo lựa chọn của bạn.'
         : 'Khảo sát “Tìm vợt của bạn” sẽ gợi ý từ danh mục theo trình độ, lối chơi và ngân sách. Bạn cũng có thể lọc sản phẩm trong danh mục.'
-    setMessages((items) => [...items, { text: value, own: true }, { text: answer, own: false }])
-    setText('')
+    const next: Chat = {
+      id,
+      name: profile.name || profile.email,
+      subject: thread?.subject || 'Hỗ trợ mua hàng',
+      messages: [...messages, { text: value, own: false, image }],
+    }
+    if (!image) next.messages.push({ text: answer, own: true, ai: true })
+    return save(thread ? chats.map((c) => (c.id === id ? next : c)) : [next, ...chats])
   }
   return (
     <>
@@ -478,9 +491,16 @@ function ChatWidget() {
               <strong>Badmilux Companion</strong>
               <small>Cùng bạn tìm lựa chọn phù hợp</small>
             </div>
-            <div className="chat-messages" aria-live="polite">
+            <div ref={log} className="chat-messages" aria-live="polite">
+              {!messages.length && (
+                <p>
+                  Chào bạn! Tôi có thể giúp bạn chọn dụng cụ cầu lông. Bạn muốn tìm vợt, tìm hiểu
+                  giao hàng hay cá nhân hóa vợt?
+                </p>
+              )}
               {messages.map((message, i) => (
-                <p key={i} className={message.own ? 'own' : ''}>
+                <p key={i} className={message.own ? '' : 'own'}>
+                  {message.image && <LookImage src={message.image} alt="Ảnh đính kèm" />}
                   {message.text}
                 </p>
               ))}
@@ -499,22 +519,7 @@ function ChatWidget() {
                 <Button onClick={requestAuth}>Đăng nhập để trò chuyện</Button>
               </div>
             ) : (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  send(text)
-                }}
-              >
-                <input
-                  aria-label="Tin nhắn"
-                  placeholder="Nhập lời nhắn…"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                />
-                <button className="icon-btn" aria-label="Gửi tin nhắn">
-                  <Send size={18} />
-                </button>
-              </form>
+              <ChatComposer send={send} />
             )}
           </motion.aside>
         )}
@@ -523,7 +528,7 @@ function ChatWidget() {
   )
 }
 export function StoreLayout() {
-usePromotion()
+  usePromotion()
   const { authRequired, dismissAuth, userId } = useShop()
   const location = useLocation()
   const loginUrl = `/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`

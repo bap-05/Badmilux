@@ -1,0 +1,77 @@
+dialog.decision-box {
+  width: min(440px, 92vw);
+  margin: auto;
+  padding: 24px;
+  border-radius: 20px;
+  border: 1px solid #83968e44;
+  background: white;
+  color: #15251e;
+  box-shadow: 0 25px 85px #00190f42;
+  font: inherit;
+}
+dialog.decision-box[data-dark='true'] {
+  background: #132a22;
+  color: #f5fbf8;
+}
+.decision-box::backdrop {
+  background: #07181280;
+  backdrop-filter: blur(4px);
+}
+.decision-box header,
+.decision-box footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.decision-box header {
+  font-size: 18px;
+}
+.decision-box header > svg {
+  color: #e69b25;
+}
+.decision-box p {
+  margin: 16px 0 22px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.decision-box footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.decision-box button {
+  display: grid;
+  place-items: center;
+  padding: 10px 15px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid #81968b60;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.decision-box button:hover {
+  box-shadow: 0 0 0 2px #669d8466;
+}
+.decision-box header button {
+  margin-left: auto;
+  padding: 7px;
+  border: none;
+}
+.decision-box button.accept {
+  background: #106648;
+  color: white;
+}
+.decision-box button.discard {
+  color: #c63737;
+}
+.decision-box[data-dark='true'] button.discard {
+  color: #ff9999;
+}
+.studio .form-issue {
+  color: #b32727;
+  font-size: 14px;
+}
+.studio[data-dark='true'] .form-issue {
+  color: #ffa7a7;
+}

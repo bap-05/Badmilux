@@ -8,6 +8,17 @@ async function login(page: Page, username = 'minhanh') {
   await expect(page).toHaveURL(username === 'admin' ? /admin$/ : /tai-khoan$/)
 }
 
+async function selectLocation(page:Page){
+  const city = page.getByRole('combobox',{name:'Tỉnh/Thành phố'})
+  await city.fill('hue')
+  await city.press('Enter')
+  await expect(city).toHaveValue('Thành phố Huế')
+  const ward = page.getByRole('combobox',{name:'Phường/Xã'})
+  await ward.fill('an cuu')
+  await page.getByRole('option',{name:'Phường An Cựu'}).click()
+  await expect(ward).toHaveValue('Phường An Cựu')
+}
+
 test('responsive demo homepage at all requested sizes', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -93,6 +104,77 @@ test('checkout makes a local demo order and clears cart', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Giỏ hàng của bạn đang trống' })).toBeVisible()
 })
 
+test('admin delivery waits for customer receipt and cancellation restores stock', async ({ page }) => {
+  await login(page, 'admin')
+  const confirm = () => page.locator('.decision-box .accept').click()
+  const create = async () => {
+    await page.goto('/admin/don-hang')
+    await page.getByRole('button', { name: 'Thêm đơn hàng' }).click()
+    const cards = page.locator('.order-products button')
+    await cards.first().click()
+    await cards.nth(1).click()
+    await page.getByLabel('Họ tên', { exact: true }).fill('Nguyễn An')
+    await page.getByLabel('Điện thoại', { exact: true }).fill('0912345678')
+    await selectLocation(page)
+    await page.getByLabel('Địa chỉ chi tiết').fill('12 Đường Số 5')
+    await page.getByRole('button', { name: 'Tạo đơn hàng' }).click()
+    await expect(page).toHaveURL(/\?id=/)
+  }
+  const stock = () => page.evaluate(() => Number(JSON.parse(localStorage['badmilux-admin-san-pham'])[0].stock))
+  const state = page.locator('.order-state').first()
+  await create()
+  for (const status of ['Đã xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Đã giao']) {
+    await state.selectOption(status)
+    await confirm()
+    await expect(state).toHaveValue(status)
+  }
+  await expect(state.locator('option[value="Hoàn thành"]')).toHaveCount(0)
+  const token = await page.evaluate(() => JSON.parse(localStorage['badmilux-admin-don-hang'])[0].token)
+  await page.goto('/nhan-hang/' + token)
+  await page.getByRole('button', { name: 'Đã nhận được hàng' }).click()
+  await confirm()
+  await expect(page.getByRole('button', { name: 'Đã nhận được hàng' })).toHaveCount(0)
+  const before = await stock()
+  await create()
+  await page.goto('/admin/don-hang')
+  await state.selectOption('Đã xác nhận')
+  await confirm()
+  await expect.poll(stock).toBe(before - 1)
+  await state.selectOption('Đã hủy')
+  await confirm()
+  await expect.poll(stock).toBe(before)
+})
+
+test('admin tabs preserve the shell and support a single banner model', async ({ page }) => {
+  await login(page, 'admin')
+  const sidebar = await page.locator('.admin-sidebar').elementHandle()
+  await page.locator('a[href="/admin/email"]').first().click()
+  await expect(page.locator('.letter')).toBeVisible()
+  expect(await sidebar?.evaluate((el) => el.isConnected)).toBe(true)
+  const top = await page.locator('.mail-list, .letter').evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().top),
+  )
+  expect(top[0]).toBeCloseTo(top[1], 0)
+  await page.locator('a[href="/admin/thanh-toan"]').first().click()
+  await expect(page.locator('.pay-list > div')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tạm dừng' }).click()
+  await page.getByRole('button', { name: 'Bật lại' }).click()
+  await page.locator('a[href="/admin/banner"]').first().click()
+  const remove = page.locator('.model-grid').getByRole('button', { name: 'Xóa mẫu ảnh' }).first()
+  for (let i = 0; i < 4; i++) {
+    await remove.click()
+    await page.locator('.decision-box .accept').click()
+  }
+  await expect(remove).toBeDisabled()
+  const publish = page.getByRole('button', { name: 'Xuất bản' })
+  if (await publish.isEnabled()) {
+    await publish.click()
+    await page.goto('/')
+    await expect(page.locator('.carousel-athlete')).toHaveCount(1)
+    await expect(page.locator('.carousel-controls')).toHaveCount(0)
+  }
+})
+
 test('advisor uses answers and builder carries customization to cart', async ({ page }) => {
   await login(page)
   await page.goto('/tu-van')
@@ -148,11 +230,13 @@ test('registration validation, OTP simulation, and address CRUD', async ({ page 
   await page.getByRole('button', { name: 'Thêm địa chỉ', exact: true }).click()
   await page.getByLabel('Tên người nhận').fill('Địa chỉ kiểm thử')
   await page.getByLabel('Số điện thoại', { exact: true }).fill('0900123456')
-  await page.getByLabel('Địa chỉ chi tiết').fill('123 Đường Sân Cầu, TP. Hồ Chí Minh')
+  await selectLocation(page)
+  await page.getByLabel('Địa chỉ chi tiết').fill('123 Đường Sân Cầu')
   await page.getByRole('button', { name: 'Lưu địa chỉ', exact: true }).click()
   const card = page.locator('.address-card').filter({ hasText: 'Địa chỉ kiểm thử' })
-  await expect(card).toBeVisible()
+  await expect(card).toContainText('123 Đường Sân Cầu, Phường An Cựu, Thành phố Huế')
   await card.getByRole('button', { name: 'Chỉnh sửa' }).click()
+  await expect(page.getByRole('combobox', { name: 'Phường/Xã' })).toHaveValue('Phường An Cựu')
   await page.getByLabel('Tên người nhận').fill('Địa chỉ đã sửa')
   await page.getByRole('button', { name: 'Lưu địa chỉ', exact: true }).click()
   await page

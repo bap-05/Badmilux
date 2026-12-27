@@ -64,6 +64,7 @@ export function CampaignCarousel({ slides, seconds }: { slides: CampaignLook[]; 
     <>
       <div
         className="campaign-carousel"
+        data-count={count}
         role="region"
         aria-roledescription="vòng xoay"
         aria-label="Các phong cách cầu lông"
@@ -77,7 +78,12 @@ export function CampaignCarousel({ slides, seconds }: { slides: CampaignLook[]; 
         {slides.map((item, index) => {
           const offset = (index - current + count) % count
           const direction = offset > count / 2 ? offset - count : offset
-          const position = ['far-left', 'left', 'front', 'right', 'far-right'][direction + 2]
+          const position =
+            count === 2
+              ? ['front', 'right'][offset]
+              : count === 4
+                ? ['front', 'right', 'far-right', 'left'][offset]
+                : ['far-left', 'left', 'front', 'right', 'far-right'][direction + 2]
           if (!position) return null
           return (
             <button

@@ -202,9 +202,9 @@ export function Alerts({ page = false }: { page?: boolean }) {
     ...mails.filter((m) => m.error).map((m) => ['Email lỗi · ' + m.to, 'email?id=' + m.id]),
     ...team.logs.slice(0, 10).map((l) => ['Phân quyền · ' + l, 'nguoi-dung']),
     ...catalog
-      .filter((r) => variants(r).some((v) => v.stock - v.held < 15))
+      .filter((r) => variants(r).some((v) => v.stock < 15))
       .map((r) => [
-        (variants(r).every((v) => v.stock <= v.held) ? 'Hết hàng · ' : 'Sắp hết · ') + r.name,
+        (variants(r).every((v) => v.stock <= 0) ? 'Hết hàng · ' : 'Sắp hết · ') + r.name,
         'kho?q=' + r.id,
       ]),
   ]

@@ -1,0 +1,95 @@
+.studio .banner-settings {
+  display: grid;
+  grid-template-columns: minmax(290px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.studio .model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.studio .model-grid article {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: grab;
+}
+.studio .model-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.studio .model-tools strong {
+  margin-right: auto;
+}
+.studio .commerce .model-tools button {
+  padding: 5px;
+  min-height: 30px;
+  width: 30px;
+}
+.studio .model-tools button:last-child:not(:disabled) {
+  color: #e35d55;
+}
+.studio .commerce .models button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.studio .commerce button.model-photo {
+  display: grid;
+  background: #172920;
+  padding: 6px;
+  min-height: 220px;
+  border-radius: 12px;
+}
+.studio .model-photo img {
+  height: 210px;
+  width: 100%;
+  object-fit: contain;
+}
+.studio .record .model-upload {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  padding: 9px;
+  gap: 6px;
+  border: 1px dashed var(--ink-focus);
+  color: var(--ink-focus);
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 0;
+  overflow: hidden;
+}
+.studio .record .model-upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.studio .model-upload:focus-within {
+  outline: 2px solid var(--ink-focus);
+}
+.studio .commerce .banner-preview .look-open {
+  min-height: 230px;
+}
+.studio .commerce .banner-preview .look-open[data-main='false'] img {
+  opacity: 0.65;
+  transform: none;
+}
+.studio .commerce .banner-preview .look-open[data-main='true'] img {
+  opacity: 1;
+  transform: scale(1.1);
+}
+@media (max-width: 1100px) {
+  .studio .banner-settings {
+    grid-template-columns: 1fr;
+  }
+}

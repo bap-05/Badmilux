@@ -19,6 +19,7 @@ export function AdminVariants({
   const [q, search] = useState(params.get('q') || ''),
     [filter, setFilter] = useState(''),
     [draft, choose] = useState<{ r: Row; v: Variant } | null>(null)
+  const [issue, error] = useState('')
   const [busy, wait] = useState(false)
   const r = draft?.r,
     v = draft?.v
@@ -29,8 +30,12 @@ export function AdminVariants({
         .join(' ')
         .toLowerCase()
         .includes(q.toLowerCase()) &&
-      (!filter || (filter === 'low' ? v.stock - v.held < 15 : r.category === filter)),
+      (!filter || (filter === 'low' ? v.stock < 15 : r.category === filter)),
   )
+  function closeForm() {
+    error('')
+    choose(null)
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!v || !r || busy) return
@@ -40,14 +45,14 @@ export function AdminVariants({
     const updated = { ...v, history: [...v.history] }
     if (warehouse) {
       const qty = Number(val('qty'))
-      if (!Number.isSafeInteger(qty) || qty < 0) return alert('Số lượng không hợp lệ.')
+      if (!Number.isSafeInteger(qty) || qty < 0) return error('Số lượng không hợp lệ.')
       const delta =
         val('type') === 'Đặt số lượng'
           ? qty - v.stock
           : +val('qty') * (val('type') === 'Nhập' ? 1 : -1)
-      if (!delta) return alert('Số lượng chưa thay đổi.')
-      if (!Number.isSafeInteger(delta + v.stock) || delta + v.stock < v.held)
-        return alert('Không thể xuất vượt tồn khả dụng.')
+      if (!delta) return error('Số lượng chưa thay đổi.')
+      if (!Number.isSafeInteger(delta + v.stock) || delta + v.stock < 0)
+        return error('Không thể xuất vượt số lượng trong kho.')
       updated.stock += delta
       updated.history.unshift({
         date: new Date().toLocaleString('vi-VN'),
@@ -59,7 +64,7 @@ export function AdminVariants({
       updated.attrs = data.getAll('attrs').map((x) => String(x).trim())
       updated.price = +val('price')
       if (!updated.sku || updated.attrs.some((x) => !x))
-        return alert('Điền đầy đủ thuộc tính và SKU.')
+        return error('Điền đầy đủ thuộc tính và SKU.')
       if (
         catalog.some((x) =>
           variants(x).some(
@@ -67,19 +72,19 @@ export function AdminVariants({
           ),
         )
       )
-        return alert('SKU đã tồn tại.')
+        return error('SKU đã tồn tại.')
       if (
         options.some(
           (x) =>
             x.id !== v.id && x.attrs.join().toLowerCase() === updated.attrs.join().toLowerCase(),
         )
       )
-        return alert('Đã có biến thể này.')
+        return error('Đã có biến thể này.')
     }
     const next = v.id
       ? options.map((x) => (x.id === v.id ? updated : x))
       : [...options, { ...updated, id: crypto.randomUUID() }]
-    const available = next.reduce((sum, item) => sum + item.stock - item.held, 0)
+    const available = next.reduce((sum, item) => sum + item.stock, 0)
     const status =
       r.status === 'Đang bán' && available === 0
         ? 'Hết hàng'
@@ -100,7 +105,7 @@ export function AdminVariants({
         ),
       )
     )
-      choose(null)
+      closeForm()
   }
   return (
     <section className={'inventory ' + (product ? '' : 'admin-panel')}>
@@ -159,11 +164,9 @@ export function AdminVariants({
         <table>
           <thead>
             <tr>
-              {['Sản phẩm', 'Biến thể', 'Giá', 'Thực tế', 'Đang giữ', 'Khả dụng', 'Thao tác'].map(
-                (k) => (
-                  <th key={k}>{k}</th>
-                ),
-              )}
+              {['Sản phẩm', 'Biến thể', 'Giá', 'Tồn kho', 'Thao tác'].map((k) => (
+                <th key={k}>{k}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -184,17 +187,13 @@ export function AdminVariants({
                 </td>
                 <td>{v.attrs.join(' · ')}</td>
                 <td>{money(v.price)}</td>
-                <td>{v.stock}</td>
-                <td>{v.held}</td>
                 <td>
                   <span
                     className="state-chip"
-                    data-tone={
-                      v.stock === v.held ? 'red' : v.stock - v.held < 15 ? 'amber' : 'green'
-                    }
+                    data-tone={v.stock === 0 ? 'red' : v.stock < 15 ? 'amber' : 'green'}
                   >
-                    {v.stock - v.held}
-                    {v.stock - v.held < 15 ? ' · Thấp' : ''}
+                    {v.stock}
+                    {!v.stock ? ' · Hết hàng' : v.stock < 15 ? ' · Thấp' : ''}
                   </span>
                 </td>
                 <td>
@@ -213,16 +212,16 @@ export function AdminVariants({
       </div>
       {v && r && (
         <dialog
-          className={warehouse ? 'side-form' : 'side-form variant-dialog'}
+          className={warehouse ? 'side-form stock-dialog' : 'side-form variant-dialog'}
           ref={(el) => {
             if (el && !el.open) el.showModal()
           }}
           onCancel={(e) => {
             if (busy) e.preventDefault()
-            else choose(null)
+            else closeForm()
           }}
         >
-          <form onSubmit={submit}>
+          <form onSubmit={submit} onInput={() => error('')}>
             <header>
               <div>
                 <small>
@@ -230,7 +229,7 @@ export function AdminVariants({
                 </small>
                 <h2>{r.name}</h2>
               </div>
-              <button type="button" disabled={busy} aria-label="Đóng" onClick={() => choose(null)}>
+              <button type="button" disabled={busy} aria-label="Đóng" onClick={() => closeForm()}>
                 <X />
               </button>
             </header>
@@ -239,7 +238,7 @@ export function AdminVariants({
             {warehouse ? (
               <>
                 <p>
-                  Thực tế {v.stock} · Đang giữ {v.held} · Khả dụng {v.stock - v.held}
+                  {v.attrs.join(' · ')} · Tồn kho: <strong>{v.stock}</strong>
                 </p>
                 <label>
                   Loại giao dịch
@@ -285,6 +284,11 @@ export function AdminVariants({
                   <p>Thay đổi số lượng trong mục Kho hàng.</p>
                 </div>
               </div>
+            )}
+            {issue && (
+              <p className="form-issue" role="alert">
+                {issue}
+              </p>
             )}
             <button className="solid" disabled={busy}>
               Lưu thay đổi

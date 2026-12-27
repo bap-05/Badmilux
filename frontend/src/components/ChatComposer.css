@@ -1,0 +1,143 @@
+.chat-panel form.chat-composer,
+.studio .admin-conversations section > form.chat-composer {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-top: auto;
+  padding: 12px;
+}
+.studio .admin-conversations section > form.chat-composer {
+  padding: 16px 20px;
+}
+.chat-composer .chat-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.chat-composer .chat-controls input[hidden] {
+  display: none;
+}
+.chat-composer .chat-controls button,
+.studio .admin-conversations .chat-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  margin: 0;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--contrast, white);
+  background: var(--action, #126448);
+  transition:
+    filter 0.15s,
+    opacity 0.15s;
+}
+.chat-composer .chat-controls button.chat-attach,
+.studio .admin-conversations .chat-controls button.chat-attach {
+  background: var(--wash, #e1f4e9);
+  color: var(--ink, #075339);
+  border-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+.chat-composer button:not(:disabled):hover {
+  filter: brightness(0.92);
+}
+.chat-composer .chat-controls button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.chat-composer .chat-controls input[type='text'],
+.studio .admin-conversations .chat-controls input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 42px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 14px;
+  border-radius: 11px;
+  background: var(--surface, #fff);
+  color: var(--text, #172920);
+  border: 1px solid var(--border, #d8e2dd);
+}
+.chat-composer .chat-controls input[type='text']:focus,
+.studio .admin-conversations .chat-controls input[type='text']:focus {
+  outline: 0;
+  border-color: var(--action, #126448);
+  box-shadow: 0 0 0 3px var(--wash, #e1f4e9);
+}
+.chat-composer .chat-preview {
+  position: relative;
+  width: 68px;
+}
+.chat-preview img {
+  height: 62px;
+  width: 68px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.chat-preview button {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: white;
+  background: #14392e;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+.chat-composer > span {
+  font-size: 13px;
+}
+.chat-composer [role='alert'] {
+  color: #c33030;
+}
+.studio[data-dark='true'] .chat-composer [role='alert'] {
+  color: #ffabab;
+}
+.chat-panel {
+  max-height: calc(100dvh - 106px);
+  display: flex;
+  flex-direction: column;
+}
+.chat-panel .chat-messages {
+  min-height: 0;
+}
+.chat-messages p,
+.admin-messages p {
+  overflow-wrap: anywhere;
+}
+.chat-messages p img,
+.admin-messages img {
+  display: block;
+  max-height: 180px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.chat-messages p img {
+  margin: 0 auto 4px;
+}
+.admin-messages .own img {
+  margin-left: auto;
+}
+@media (max-width: 650px) {
+  .chat-controls button span {
+    display: none;
+  }
+  .studio .admin-conversations section > form.chat-composer {
+    padding: 12px;
+  }
+  .chat-panel form.chat-composer {
+    padding: 10px;
+  }
+}

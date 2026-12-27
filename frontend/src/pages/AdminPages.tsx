@@ -1,4 +1,9 @@
-import {PaymentMethods} from './AdminPaymentMethods'
+import { ChatComposer } from '../components/ChatComposer'
+import { useRef, useLayoutEffect } from 'react'
+import { PaymentMethods } from './AdminPaymentMethods'
+import { useEffect } from 'react'
+import { fetchCatalog, type CatalogProduct } from '../services/catalog'
+import './PromotionPicker.css'
 import { ProductArt } from '../components/ProductArt'
 import { products as storeProducts } from '../mocks/catalog'
 import { productOptions, campaignState, usePromotion } from '../utils/promotions'
@@ -9,7 +14,7 @@ import { AdminBanner } from './AdminBanner'
 import { AdminBrands } from './AdminBrands'
 import { catalogMediaUrl } from '../utils/catalogMedia'
 import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from './AdminInbox'
-import { useCatalog, useAdminData, variants, imageFile, images } from './adminData'
+import { useCatalog, useAdminData, variants, images } from './adminData'
 import { useSearchParams } from 'react-router-dom'
 import { AdminCommerce } from './AdminCommerce'
 import { useState, type FormEvent } from 'react'
@@ -25,7 +30,6 @@ import {
   Pencil,
   Trash2,
   Search,
-  Send,
   CheckCheck,
 } from 'lucide-react'
 import { adminResources, conversationSeeds, type AdminRow } from '../mocks/admin'
@@ -58,7 +62,7 @@ export function DashboardPage() {
     [
       'kho',
       'Sắp hết hàng',
-      stock.filter((r) => variants(r).some((v) => v.stock - v.held < 15)).length,
+      stock.filter((r) => variants(r).some((v) => v.stock < 15)).length,
       Package,
     ],
     [
@@ -406,7 +410,8 @@ function ResourceTable({
   const [rows, setRows] =
     resourceKey === 'san-pham' ? ([catalog, writeProducts] as const) : ([stored, write] as const)
   const { confirmOrder } = useMailbox()
-  const currentRole=useOutletContext<string>(); const readonly=resourceKey==='thanh-toan'
+  const currentRole = useOutletContext<string>()
+  const readonly = resourceKey === 'thanh-toan'
   const [search, setSearch] = useState(new URLSearchParams(useLocation().search).get('q') || ''),
     [page, setPage] = useState(1),
     [logo, setLogo] = useState<string[]>([]),
@@ -426,7 +431,9 @@ function ResourceTable({
     catalogMediaUrl(
       r.logo ??
         (r.name === 'Kawasaki' ? '/admin/Kawasaki.png' : undefined) ??
-        (['Yonex', 'Mizuno', 'Li-Ning', 'Victor'].includes(r.name) ? '/admin/' + r.name + '.svg' : ''),
+        (['Yonex', 'Mizuno', 'Li-Ning', 'Victor'].includes(r.name)
+          ? '/admin/' + r.name + '.svg'
+          : ''),
     )
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -439,6 +446,11 @@ function ResourceTable({
     if (resourceKey === 'thuong-hieu') row.logo = logo[0] || ''
     resource.fields.forEach((field) => (row[field.key] = String(data.get(field.key))))
     if (promo) {
+      if (data.get('problem')) return notify(String(data.get('problem')))
+      row.limits = String(data.get('limits') || '{}')
+      row.scope = String(data.get('scope'))
+      row.selected = String(data.get('selected'))
+      row.value = String(data.get('value') ?? '')
       row.start = String(data.get('start'))
       row.overrides = String(data.get('overrides') || '{}')
       if (!(Date.parse(row.start) < Date.parse(row.end)))
@@ -458,20 +470,19 @@ function ResourceTable({
     setOpen(false)
     notify(`Đã ${editing ? 'cập nhật' : 'thêm'} ${resource.singular} trong dữ liệu`)
   }
-  if(resourceKey==='thanh-toan')return <><div className="admin-page-heading"><h1>Thanh toán</h1></div><PaymentMethods canManage={['Admin chính','Admin tạm thời'].includes(currentRole)}/></>
+  if (resourceKey === 'thanh-toan')
+    return (
+      <>
+        <div className="admin-page-heading">
+          <h1>Thanh toán</h1>
+        </div>
+        <PaymentMethods canManage={['Admin chính', 'Admin tạm thời'].includes(currentRole)} />
+      </>
+    )
   return (
     <>
       {resourceKey === 'san-pham' || resourceKey === 'don-hang' ? (
-        <AdminCommerce
-          kind={resourceKey}
-          rows={rows}
-          save={setRows}
-          onOrder={(r) => {
-            setEditing(r)
-            setOpen(true)
-          }}
-          remove={setDeleting}
-        />
+        <AdminCommerce kind={resourceKey} rows={rows} save={setRows} remove={setDeleting} />
       ) : (
         <>
           <div className="admin-page-heading">
@@ -521,7 +532,9 @@ function ResourceTable({
                       {promo && field.key === 'code' ? (
                         <code className="promo-code">{row.code}</code>
                       ) : promo && field.key === 'value' ? (
-                        <strong className="promo-rate">{row.value}%</strong>
+                        <strong className="promo-rate">
+                          {row.value ? row.value + '%' : 'Theo sản phẩm'}
+                        </strong>
                       ) : promo && field.key === 'end' ? (
                         new Date(row.end).toLocaleString('vi-VN')
                       ) : promo && field.key === 'name' ? (
@@ -594,26 +607,6 @@ function ResourceTable({
         <form className="stack-form" onSubmit={submit} key={editing?.id ?? 'new'}>
           {resourceKey === 'thuong-hieu' && (
             <ImageEditor single items={logo} change={setLogo} busy={busy} wait={wait} />
-          )}
-          {resourceKey === 'don-hang' && (
-            <>
-              <Input
-                name="email"
-                label="Email nhận xác nhận"
-                type="email"
-                defaultValue={editing?.email}
-              />
-              <Select name="productId" label="Sản phẩm" defaultValue={editing?.productId || ''}>
-                <option value="">Chưa chọn</option>
-                {catalog.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-              <Input name="phone" label="Điện thoại" defaultValue={editing?.phone} />
-              <Input name="address" label="Địa chỉ giao hàng" defaultValue={editing?.address} />
-            </>
           )}
           {promo ? (
             <PromotionFields row={editing} />
@@ -719,26 +712,20 @@ export function ConversationsPage() {
       conversationSeeds,
     ),
     selected = conversations.find((c) => c.id === params.get('id'))?.id || conversations[0].id,
-    [message, setMessage] = useState(''),
     [query, setQuery] = useState(''),
     [resolved, setResolved] = useLocalData<string[]>('badmilux-admin-resolved', [])
   const current = conversations.find((item) => item.id === selected)!,
     notify = useShop((state) => state.notify)
+  const log = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [selected, current.messages.length])
   function deliver(text: string, image?: string, ai = false) {
-    if (
-      setConversations(
-        conversations.map((c) =>
-          c.id === selected
-            ? { ...c, messages: [...c.messages, { own: true, text, image, ai }] }
-            : c,
-        ),
-      )
+    return setConversations(
+      conversations.map((c) =>
+        c.id === selected ? { ...c, messages: [...c.messages, { own: true, text, image, ai }] } : c,
+      ),
     )
-      setMessage('')
-  }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (message.trim()) deliver(message.trim())
   }
   const suggestion = catalog.find((x) => x.id === product)
   const related = orders.filter((o) => o.name === current.name)
@@ -909,46 +896,18 @@ export function ConversationsPage() {
               )}
             </div>
           </details>
-          <div className="admin-messages" aria-live="polite">
+          <div ref={log} className="admin-messages" aria-live="polite">
             {current.messages.map((item, index) => (
               <div key={index} className={item.own ? 'own' : ''}>
                 {item.image && <AdminImage src={item.image} width="125" alt="Ảnh đính kèm" />}
-                <p>{item.text}</p>
+                {item.text && <p>{item.text}</p>}
                 <small>
                   {item.own ? (item.ai ? 'AI mô phỏng' : 'Nhân viên · Đã đọc (mẫu)') : current.name}
                 </small>
               </div>
             ))}
           </div>
-          <form onSubmit={submit}>
-            <label className="attach">
-              + Ảnh
-              <input
-                hidden
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0]
-                  if (!f) return
-                  try {
-                    deliver('Ảnh đính kèm', await imageFile(f))
-                  } catch {
-                    alert('Ảnh không hợp lệ')
-                  }
-                }}
-              />
-            </label>
-            <input
-              aria-label="Nội dung trả lời"
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              placeholder="Viết phản hồi…"
-              required
-            />
-            <Button type="submit">
-              <Send size={17} /> Gửi
-            </Button>
-          </form>
+          <ChatComposer admin key={selected} send={deliver} />
         </section>
       </div>
     </>
@@ -957,22 +916,129 @@ export function ConversationsPage() {
 
 function PromotionFields({ row }: { row: AdminRow | null }) {
   const [values, setValues] = useState<Record<string, string>>(row ?? {})
-  const [search, find] = useState(''),
-    [id, pick] = useState(''),
-    [variant, choose] = useState('')
+  const [scope, setScope] = useState(row?.scope || 'all')
+  const listOnly = scope === 'list'
+  const [search, find] = useState('')
   const [rules, setRules] = useState<Record<string, number>>(() =>
     JSON.parse(row?.overrides || '{}'),
   )
+  const [limits, setLimits] = useState<Record<string, number>>(() =>
+    JSON.parse(row?.limits || '{}'),
+  )
+  function quantityPicker(key: string, label: string) {
+    const limited = limits[key] !== undefined
+    return (
+      <div className="promo-limit">
+        <select
+          aria-label={'Phạm vi số lượng ' + label}
+          value={limited ? 'limited' : 'all'}
+          onChange={(e) => {
+            const next = { ...limits }
+            if (e.target.value === 'all') delete next[key]
+            else next[key] = 1
+            setLimits(next)
+          }}
+        >
+          <option value="all">Toàn bộ tồn kho</option>
+          <option value="limited">Giới hạn số lượng</option>
+        </select>
+        {limited && (
+          <label>
+            <input
+              aria-label={'Số lượng ' + label}
+              type="number"
+              required
+              min={1}
+              max={999999}
+              value={limits[key] || ''}
+              onChange={(e) => setLimits({ ...limits, [key]: Number(e.target.value) })}
+            />{' '}
+            cái
+          </label>
+        )}
+      </div>
+    )
+  }
+  const [focused, setFocused] = useState('')
+  const [picked, setPicked] = useState<string[]>(
+    () =>
+      JSON.parse(row?.selected || 'null') ?? [
+        ...new Set(Object.keys(rules).map((key) => JSON.parse(key)[0] as string)),
+      ],
+  )
   const [catalog] = useCatalog()
-  const covers = new Map(catalog.map((p) => [p.id, images(p)[0]]))
-  const matches = storeProducts.filter((p) =>
+  const [live, setLive] = useState<CatalogProduct[]>()
+  const [failed, setFailed] = useState(false)
+  const useApi = Boolean(import.meta.env.VITE_API_BASE_URL)
+  useEffect(() => {
+    if (!useApi) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then(setLive)
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true)
+      })
+    return () => controller.abort()
+  }, [useApi])
+  const options = useApi
+    ? (live ?? []).map((p) => ({
+        ...p,
+        photo: p.images?.[0] || p.variants[0]?.images?.[0],
+        price: p.variants[0].price,
+      }))
+    : storeProducts.map((p) => {
+        const item = catalog.find((r) => r.id === p.id)
+        return {
+          ...p,
+          photo: item && images(item)[0],
+          variants: productOptions(p.category).map((label) => ({ label, price: p.price })),
+        }
+      })
+  const matches = options.filter((p) =>
     [p.name, p.brand, p.id, p.category]
       .join(' ')
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   )
-  const product = storeProducts.find((p) => p.id === id),
-    ruleKey = JSON.stringify([id, variant])
+  const common = values.value ?? '10'
+  const keyFor = (id: string, label = '') => JSON.stringify([id, label])
+  function toggle(id: string) {
+    if (!picked.includes(id)) {
+      setFocused('')
+      setPicked([id, ...picked])
+      document.querySelector('.promo-selected')?.scrollTo(0, 0)
+      return
+    }
+    setLimits(
+      Object.fromEntries(Object.entries(limits).filter(([key]) => JSON.parse(key)[0] !== id)),
+    )
+    if (focused === id) setFocused('')
+    setPicked(picked.filter((x) => x !== id))
+    setRules(Object.fromEntries(Object.entries(rules).filter(([key]) => JSON.parse(key)[0] !== id)))
+  }
+  function changeRate(key: string, value: string) {
+    const next = { ...rules }
+    if (value === '') delete next[key]
+    else next[key] = Number(value)
+    setRules(next)
+  }
+  const missing =
+    listOnly &&
+    !common &&
+    picked.some(
+      (id) =>
+        rules[keyFor(id)] === undefined &&
+        options
+          .find((p) => p.id === id)
+          ?.variants.some((v) => rules[keyFor(id, v.label)] === undefined),
+    )
+  const problem = Object.values(limits).some((q) => !Number.isInteger(q) || q < 1 || q > 999999)
+    ? 'Kiểm tra lại số lượng giới hạn.'
+    : listOnly && !picked.length
+      ? 'Chọn ít nhất một sản phẩm.'
+      : missing
+        ? 'Nhập mức chung hoặc đặt mức riêng cho từng sản phẩm.'
+        : ''
   return (
     <div className="promo-fields">
       <div className="promo-ticket">
@@ -989,9 +1055,17 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
           </small>
         </div>
         <div>
-          <b>{values.value ?? '10'}%</b>
+          <b>{common ? common + '%' : 'Theo sản phẩm'}</b>
           <code>{values.code || 'MÃ ƯU ĐÃI'}</code>
         </div>
+      </div>
+      <div className="promo-scope" role="group" aria-label="Phạm vi áp dụng">
+        <button type="button" aria-pressed={!listOnly} onClick={() => setScope('all')}>
+          Toàn cửa hàng
+        </button>
+        <button type="button" aria-pressed={listOnly} onClick={() => setScope('list')}>
+          Chỉ sản phẩm đã chọn
+        </button>
       </div>
       <Input
         label="Bắt đầu"
@@ -1003,8 +1077,13 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
       {adminResources['khuyen-mai'].fields.map((f) => {
         const props = {
           name: f.key,
-          label: f.key === 'value' ? 'Giảm mặc định toàn cửa hàng (%)' : f.label,
-          required: true,
+          label:
+            f.key === 'value'
+              ? listOnly
+                ? 'Giảm chung cho danh sách (%) · Tùy chọn'
+                : 'Giảm toàn cửa hàng (%)'
+              : f.label,
+          required: f.key !== 'value' || !listOnly,
           value:
             f.key === 'end' && values.end?.length === 10
               ? values.end + 'T23:59'
@@ -1031,85 +1110,165 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
                 >
               )[f.key]
             }
-            min={f.key === 'value' ? 0 : undefined}
+            min={f.key === 'value' ? 1 : undefined}
             max={f.key === 'value' ? 100 : undefined}
           />
         )
       })}
       <section className="promo-overrides">
-        <h3>Mức giảm riêng</h3>
-        <Input label="Tìm sản phẩm" value={search} onChange={(e) => find(e.target.value)} />
-        <div className="promo-products" role="group" aria-label="Chọn sản phẩm">
-          {matches.map((p) => {
-            const photo = covers.get(p.id)
-            return (
-              <button
-                type="button"
-                key={p.id}
-                aria-pressed={id === p.id}
-                onClick={() => {
-                  pick(p.id)
-                  choose('')
-                }}
-              >
-                <span className="promo-photo">
-                  {photo ? (
-                    <AdminImage src={photo} alt="" loading="lazy" />
-                  ) : (
-                    <ProductArt product={p} />
-                  )}
-                </span>
-                <small>{p.brand}</small>
-                <strong>{p.name}</strong>
-                <span>{money(p.price)}</span>
-              </button>
-            )
-          })}
-          {!matches.length && <p>Không tìm thấy sản phẩm.</p>}
-        </div>
-        {product && (
-          <>
-            <strong>{product.name}</strong>
-            <Select label="Biến thể" value={variant} onChange={(e) => choose(e.target.value)}>
-              <option value="">Tất cả biến thể</option>
-              {productOptions(product.category).map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </Select>
+        <input type="hidden" name="scope" value={scope} />
+        <input type="hidden" name="selected" value={JSON.stringify(picked)} />
+        <input type="hidden" name="limits" value={JSON.stringify(limits)} />
+        <div className="promo-picker">
+          <div className="promo-library">
+            <h3>
+              {listOnly ? 'Chọn sản phẩm áp dụng' : 'Tùy chỉnh từng sản phẩm'} · {picked.length}
+            </h3>
             <Input
-              label="Giảm riêng (%)"
-              type="number"
-              min={0}
-              max={100}
-              placeholder="Dùng mức mặc định"
-              value={rules[ruleKey] ?? ''}
-              onChange={(e) => {
-                const next = { ...rules }
-                if (e.target.value === '') delete next[ruleKey]
-                else next[ruleKey] = Number(e.target.value)
-                setRules(next)
-              }}
+              label="Tìm sản phẩm"
+              placeholder="Tên, thương hiệu hoặc danh mục"
+              value={search}
+              onChange={(e) => find(e.target.value)}
             />
-          </>
-        )}
-        {Object.entries(rules).map(([key, value]) => {
-          const [pid, v] = JSON.parse(key)
-          return (
-            <p key={key}>
-              {storeProducts.find((p) => p.id === pid)?.name} · {v || 'Tất cả biến thể'} · {value}%{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = { ...rules }
-                  delete next[key]
-                  setRules(next)
-                }}
-              >
-                Gỡ
-              </button>
-            </p>
-          )
-        })}
+            <div className="promo-products" role="group" aria-label="Chọn sản phẩm">
+              {matches.map((p) => (
+                <button
+                  type="button"
+                  key={p.id}
+                  aria-pressed={picked.includes(p.id)}
+                  onClick={() => toggle(p.id)}
+                >
+                  <span className="promo-photo">
+                    {p.photo ? (
+                      <AdminImage src={p.photo} alt="" loading="lazy" />
+                    ) : (
+                      <ProductArt category={p.category} color={p.color} accent={p.accent} />
+                    )}
+                  </span>
+                  <small>{picked.includes(p.id) ? '✓ Đã chọn' : p.brand}</small>
+                  <strong>{p.name}</strong>
+                  <span>{money(p.price)}</span>
+                </button>
+              ))}
+              {!matches.length && (
+                <p>
+                  {failed
+                    ? 'Không tải được danh mục.'
+                    : useApi && !live
+                      ? 'Đang tải…'
+                      : 'Không tìm thấy sản phẩm.'}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="promo-selected">
+            <h3>Đã chọn · {picked.length}</h3>
+            {!picked.length && <p>Chọn ảnh sản phẩm để đặt mức giảm và số lượng.</p>}
+            <small>Để trống để dùng mức chung. Nhập 0 để giữ giá gốc.</small>
+            <div className="picked-products">
+              {picked.map((id, index) => {
+                const p = options.find((x) => x.id === id)
+                const key = keyFor(id)
+                const effective = rules[key] ?? Number(common)
+                const excluded = rules[key] === 0
+                const name = p?.name || id
+                function percent(label: string, k: string, inherited: string) {
+                  return (
+                    <label className="inline-discount">
+                      <span>{label}</span>
+                      <input
+                        aria-label={name + ' · ' + label}
+                        type="number"
+                        min="0"
+                        max="100"
+                        placeholder={inherited}
+                        value={rules[k] ?? ''}
+                        onChange={(event) => changeRate(k, event.target.value)}
+                      />
+                      %
+                    </label>
+                  )
+                }
+                return (
+                  <article key={id} className="discount-card" style={{ order: index * 2 }}>
+                    <div className="promo-photo">
+                      {p?.photo ? (
+                        <AdminImage src={p.photo} alt="" />
+                      ) : (
+                        <ProductArt category={p?.category} />
+                      )}
+                      <button type="button" aria-label={'Gỡ ' + name} onClick={() => toggle(id)}>
+                        ×
+                      </button>
+                    </div>
+                    <strong>{name}</strong>
+                    {percent('Chung', key, common)}
+                    {!excluded &&
+                      p?.variants.map((v) => (
+                        <div key={v.label}>
+                          {percent(v.label, keyFor(id, v.label), String(effective))}
+                        </div>
+                      ))}
+                    {excluded ? (
+                      <small>Không giảm</small>
+                    ) : (
+                      <button
+                        className="limit-toggle"
+                        type="button"
+                        aria-expanded={focused === id}
+                        onClick={() => setFocused(focused === id ? '' : id)}
+                      >
+                        {focused === id ? 'Thu gọn' : 'Số lượng'}
+                      </button>
+                    )}
+                  </article>
+                )
+              })}
+              {picked
+                .filter((id) => id === focused && rules[keyFor(id)] !== 0)
+                .map((id) => {
+                  const p = options.find((x) => x.id === id)
+                  if (!p) return null
+                  const rowEnd = Math.ceil((picked.indexOf(id) + 1) / 4) * 4
+                  return (
+                    <article
+                      key={id + '-limit'}
+                      className="promo-item"
+                      style={{ order: rowEnd * 2 - 1 }}
+                    >
+                      <header>
+                        <strong>{p.name} · Số lượng áp dụng</strong>
+                        <button type="button" onClick={() => setFocused('')}>
+                          Đóng
+                        </button>
+                      </header>
+                      <small>Chung cho mọi biến thể</small>
+                      {quantityPicker(keyFor(id), p.name)}
+                      {p.variants.map((v) => {
+                        const key = keyFor(id, v.label)
+                        const rate = rules[key] ?? rules[keyFor(id)] ?? Number(common)
+                        return (
+                          rate > 0 && (
+                            <div key={key} className="promo-sku">
+                              <div className="promo-choice">
+                                <strong>
+                                  {v.label} · {rate}%
+                                </strong>
+                                <span>{money(v.price - Math.round((v.price * rate) / 100))}</span>
+                              </div>
+                              {quantityPicker(key, v.label)}
+                            </div>
+                          )
+                        )
+                      })}
+                    </article>
+                  )
+                })}
+            </div>
+          </div>
+        </div>{' '}
+        {problem && <p role="alert">{problem}</p>}
+        <input type="hidden" name="problem" value={problem} />
         <input type="hidden" name="overrides" value={JSON.stringify(rules)} />
       </section>
     </div>

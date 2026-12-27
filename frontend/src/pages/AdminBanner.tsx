@@ -1,3 +1,5 @@
+import { ask } from '../components/feedback'
+import './AdminBanner.css'
 import { useCatalog, images } from './adminData'
 import { LookImage } from '../components/LookImage'
 import { money } from '../utils/format'
@@ -12,7 +14,16 @@ import {
   type Banner,
 } from '../components/bannerConfig'
 import { imageFile, persist } from './adminData'
-import { ArrowUp, ArrowDown, Plus, Check, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Trash2,
+  ImagePlus,
+  GripVertical,
+  Plus,
+  Check,
+  X,
+} from 'lucide-react'
 const draft = 'badmilux-admin-banner-draft'
 export function AdminBanner() {
   const liveHome = Boolean(import.meta.env.VITE_API_BASE_URL)
@@ -61,9 +72,55 @@ export function AdminBanner() {
   }
   function move(i: number, j: number) {
     const slides = b.slides.slice()
-    ;[slides[i], slides[j]] = [slides[j], slides[i]]
+    if (busy || i < 0 || i >= slides.length || j < 0 || j >= slides.length) return
+    slides.splice(j, 0, slides.splice(i, 1)[0])
     change({ slides })
   }
+  async function upload(file: File, s?: Slide) {
+    wait(true)
+    try {
+      const custom = await imageFile(file)
+      if (s) {
+        const keep = selected(s).length
+          ? await ask(
+              'Bạn muốn giữ danh sách sản phẩm đang gắn với mẫu ảnh này không?',
+              'Giữ sản phẩm',
+              'Gỡ sản phẩm',
+            )
+          : true
+        if (keep === null) return
+        change({
+          slides: b.slides.map((x) => (x === s ? { ...x, custom, items: keep ? x.items : [] } : x)),
+        })
+      } else {
+        const index = athletes.findIndex((_, i) => !b.slides.some((x) => x.index === i))
+        if (index >= 0) change({ slides: [...b.slides, { index, custom, items: [] }] })
+      }
+    } catch {
+      say('Ảnh không hợp lệ hoặc vượt 5 MB')
+    } finally {
+      wait(false)
+    }
+  }
+  function picker(s?: Slide) {
+    return (
+      <label className="model-upload">
+        <ImagePlus size={16} />
+        {s ? 'Chọn mẫu ảnh khác' : 'Thêm mẫu ảnh'}
+        <input
+          type="file"
+          accept="image/png,image/webp,image/jpeg"
+          disabled={busy}
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) void upload(f, s)
+          }}
+        />
+      </label>
+    )
+  }
+  const preview = b.slides.map((_, i) => (i + Math.ceil(b.slides.length / 2)) % b.slides.length)
   return (
     <div className="commerce">
       <div className="linebar">
@@ -105,7 +162,12 @@ export function AdminBanner() {
           Xuất bản
         </button>
       </div>
-      {liveHome && <p className="demo-note">Trang chủ dùng banner từ MySQL. Bản nháp lưu trên trình duyệt. Xuất bản cần API quản trị có xác thực.</p>}
+      {liveHome && (
+        <p className="demo-note">
+          Trang chủ dùng banner từ MySQL. Bản nháp lưu trên trình duyệt. Xuất bản cần API quản trị
+          có xác thực.
+        </p>
+      )}
       {active && (
         <dialog
           className="look-editor"
@@ -218,9 +280,10 @@ export function AdminBanner() {
           <h1>{b.title}</h1>
           <p>{b.description}</p>
           <div>
-            {[3, 4, 0, 1, 2].map((i) => (
+            {preview.map((i) => (
               <button
                 className="look-open"
+                data-main={i === 0}
                 key={i}
                 onClick={() => open(b.slides[i])}
                 aria-label={athletes[b.slides[i].index].name}
@@ -233,7 +296,7 @@ export function AdminBanner() {
             <span key={i}>{x.label}</span>
           ))}
         </section>
-        <div className="pair">
+        <div className="banner-settings">
           <section>
             <h2>Nội dung</h2>
             {(['eyebrow', 'title', 'description'] as const).map((k, i) => (
@@ -277,59 +340,74 @@ export function AdminBanner() {
               />
             </label>
           </section>
-          <section>
-            <h2>Thứ tự vận động viên</h2>
-            <p>Ảnh đầu tiên ở giữa. Nên dùng PNG nền trong suốt.</p>
-            {b.slides.map((s, i) => (
-              <div className="linebar" key={s.index}>
-                <img
-                  onClick={() => open(s)}
-                  style={{ objectFit: 'contain', height: 60, cursor: 'pointer' }}
-                  width="44"
-                  height="60"
-
-                  src={s.custom || athletes[s.index].image}
-                  alt=""
-                />
-                <button className="look-trigger" onClick={() => open(s)}>
-                  {athletes[s.index].name} · {items(selected(s)).length} sản phẩm
-                </button>
-                <span className="grow" />
-                <button disabled={busy || !i} aria-label="Đưa lên" onClick={() => move(i, i - 1)}>
-                  <ArrowUp />
-                </button>
-                <button
-                  disabled={busy || i === 4}
-                  aria-label="Đưa xuống"
-                  onClick={() => move(i, i + 1)}
-                >
-                  <ArrowDown />
-                </button>
-                <input
-                  type="file"
-                  aria-label={'Ảnh ' + (i + 1)}
-                  accept="image/png,image/webp,image/jpeg"
-                  disabled={busy}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0]
-                    if (!f) return
-                    wait(true)
-                    try {
-                      const custom = await imageFile(f)
-                      set((old) => ({
-                        ...old,
-                        slides: old.slides.map((x) => (x.index === s.index ? { ...x, custom } : x)),
-                      }))
-                      say('Chưa lưu')
-                    } catch {
-                      say('Ảnh không hợp lệ hoặc vượt 5 MB')
-                    } finally {
-                      wait(false)
-                    }
+          <section className="models">
+            <div className="linebar">
+              <h2>Người mẫu · {b.slides.length}/5</h2>
+              <span className="grow" />
+              {b.slides.length < 5 && picker()}
+            </div>
+            <p>Kéo thả để sắp xếp hoặc dùng mũi tên. Nên chọn PNG nền trong suốt.</p>
+            <div className="model-grid">
+              {b.slides.map((s, i) => (
+                <article
+                  key={s.index}
+                  draggable={!busy}
+                  onDragStart={(e) => e.dataTransfer.setData('application/x-model', String(i))}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    const from = e.dataTransfer.getData('application/x-model')
+                    if (from) move(Number(from), i)
                   }}
-                />
-              </div>
-            ))}
+                >
+                  <div className="model-tools">
+                    <GripVertical size={16} />
+                    <strong>0{i + 1}</strong>
+                    <button
+                      aria-label="Di chuyển về trước"
+                      disabled={busy || !i}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      <ArrowLeft />
+                    </button>
+                    <button
+                      aria-label="Di chuyển về sau"
+                      disabled={busy || i === b.slides.length - 1}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      <ArrowRight />
+                    </button>
+                    <button
+                      aria-label="Xóa mẫu ảnh"
+                      disabled={busy || b.slides.length === 1}
+                      onClick={async () => {
+                        if (
+                          await ask(
+                            'Gỡ mẫu ảnh này cùng các liên kết sản phẩm khỏi banner?',
+                            'Xóa mẫu ảnh',
+                          )
+                        )
+                          change({ slides: b.slides.filter((x) => x !== s) })
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                  <button className="model-photo" onClick={() => open(s)}>
+                    <img
+                      draggable={false}
+                      src={s.custom || athletes[s.index].image}
+                      alt={athletes[s.index].name}
+                    />
+                  </button>
+                  <strong>{athletes[s.index].name}</strong>
+                  <button className="solid" onClick={() => open(s)}>
+                    Sản phẩm đã gắn · {items(selected(s)).length}
+                  </button>
+                  {picker(s)}
+                </article>
+              ))}
+            </div>
             <button disabled={busy} onClick={() => change(initialBanner)}>
               Khôi phục mẫu gốc
             </button>

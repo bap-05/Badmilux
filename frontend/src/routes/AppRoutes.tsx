@@ -1,7 +1,6 @@
 import { AuthPage } from '../pages/AuthPage'
 import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { StoreLayout } from '../layouts/StoreLayout'
 import { Skeleton } from '../components/ui'
 import HomePage from '../pages/HomePage'
@@ -46,51 +45,49 @@ export function AppRoutes() {
         </div>
       }
     >
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.22 }}
-      >
-        <Routes>
-          <Route element={<StoreLayout />}>
-            <Route index element={<HomePage />} />
-            <Route path="san-pham" element={<CatalogPage />} />
-            <Route path="san-pham/:id" element={<ProductPage />} />
-            <Route path="tim-kiem" element={<CatalogPage search />} />
-            <Route path="so-sanh" element={<ComparePage />} />
-            <Route path="yeu-thich" element={<FavoritesPage />} />
-            <Route element={<RequireSession />}>
-              <Route path="gio-hang" element={<CartPage />} />
-              <Route path="thanh-toan" element={<CheckoutPage />} />
-              <Route path="dat-hang-thanh-cong/:id" element={<OrderSuccessPage />} />
-            </Route>
-            <Route path="dang-nhap" element={<AuthPage mode="login" />} />
-            <Route path="dang-ky" element={<AuthPage mode="register" />} />
-            <Route path="quen-mat-khau" element={<AuthPage mode="forgot" />} />
-            <Route path="xac-thuc-otp" element={<AuthPage mode="otp" />} />
-            <Route element={<RequireSession />}>
-              <Route path="tai-khoan" element={<AccountLayout />}>
-                <Route index element={<ProfilePage />} />
-                <Route path="dia-chi" element={<AddressesPage />} />
-                <Route path="don-hang" element={<OrdersPage />} />
-                <Route path="don-hang/:id" element={<OrderDetailPage />} />
-              </Route>
-            </Route>
-            <Route path="tu-van" element={<AdvisorPage />} />
-            <Route path="ca-nhan-hoa" element={<BuilderPage />} />
-            <Route path="lien-he" element={<ContactPage />} />
-            <Route path="*" element={<NotFoundPage />} />
+      <Routes>
+        <Route element={<StoreLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="san-pham" element={<CatalogPage />} />
+          <Route path="san-pham/:id" element={<ProductPage key={location.pathname} />} />
+          <Route path="tim-kiem" element={<CatalogPage search />} />
+          <Route path="so-sanh" element={<ComparePage />} />
+          <Route path="yeu-thich" element={<FavoritesPage />} />
+          <Route element={<RequireSession />}>
+            <Route path="gio-hang" element={<CartPage />} />
+            <Route path="thanh-toan" element={<CheckoutPage />} />
+            <Route path="dat-hang-thanh-cong/:id" element={<OrderSuccessPage />} />
           </Route>
-          <Route element={<RequireSession admin />}>
-            <Route path="admin" element={<AdminLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="hoi-thoai" element={<ConversationsPage />} />
-              <Route path=":resource" element={<AdminResourcePage />} />
+          <Route path="nhan-hang/:token" element={<OrderDetailPage />} />
+          <Route path="dang-nhap" element={<AuthPage key={location.pathname} mode="login" />} />
+          <Route path="dang-ky" element={<AuthPage key={location.pathname} mode="register" />} />
+          <Route
+            path="quen-mat-khau"
+            element={<AuthPage key={location.pathname} mode="forgot" />}
+          />
+          <Route path="xac-thuc-otp" element={<AuthPage key={location.pathname} mode="otp" />} />
+          <Route element={<RequireSession />}>
+            <Route path="tai-khoan" element={<AccountLayout />}>
+              <Route index element={<ProfilePage />} />
+              <Route path="dia-chi" element={<AddressesPage />} />
+              <Route path="yeu-thich" element={<FavoritesPage inAccount />} />
+              <Route path="don-hang" element={<OrdersPage />} />
+              <Route path="don-hang/:id" element={<OrderDetailPage />} />
             </Route>
           </Route>
-        </Routes>
-      </motion.div>
+          <Route path="tu-van" element={<AdvisorPage />} />
+          <Route path="ca-nhan-hoa" element={<BuilderPage />} />
+          <Route path="lien-he" element={<ContactPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route element={<RequireSession admin />}>
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="hoi-thoai" element={<ConversationsPage />} />
+            <Route path=":resource" element={<AdminResourcePage />} />
+          </Route>
+        </Route>
+      </Routes>
     </Suspense>
   )
 }

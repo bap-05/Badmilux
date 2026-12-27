@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Alerts } from '../pages/AdminInbox'
 import { initialCatalog } from '../pages/adminData'
 import { useState } from 'react'
@@ -221,7 +222,9 @@ export default function AdminLayout() {
           ) : path === 'nguoi-dung' ? (
             <TeamPage actor={actor} />
           ) : (
-            <Outlet context={role(actor)} />
+            <Suspense fallback={<p role="status">Đang tải…</p>}>
+              <Outlet key={path} context={role(actor)} />
+            </Suspense>
           )}
         </main>
         <footer className="admin-footer">Badmilux · Dữ liệu mô phỏng trên trình duyệt</footer>

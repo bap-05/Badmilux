@@ -21,7 +21,9 @@ export type Product = {
   speed: number
 }
 export type CartLine = {
+ name?:string
  unitPrice?:number
+ lineTotal?:number
   key: string
   productId: string
   quantity: number

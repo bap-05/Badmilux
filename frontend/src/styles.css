@@ -5762,3 +5762,18 @@ td {
 }
 
 .offer-price{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:.35em .6em}.offer-price small{color:#146342;font-weight:650;flex-basis:100%}.offer-price del{font-size:.84em;opacity:.7}
+
+/* Even groups straddle the centre of the banner. */
+.campaign-carousel:is([data-count="2"],[data-count="4"]) .carousel-athlete {
+  transform:translateX(calc(-50% + var(--slot) * min(22vw,300px))) scale(.78);
+  opacity:.72;filter:none;
+}
+.campaign-carousel:is([data-count="2"],[data-count="4"]) .front{--slot:-.5;opacity:1;transform:translateX(calc(-50% - min(11vw,150px))) scale(.95)}
+.campaign-carousel .right{--slot:.5}
+.campaign-carousel .left{--slot:-1.5}
+.campaign-carousel .far-right{--slot:1.5}
+@media(max-width:650px){
+  .campaign-carousel:is([data-count="2"],[data-count="4"]) .carousel-athlete{width:32vw}
+  .campaign-carousel[data-count="2"] .carousel-athlete{width:45vw;left:60%}
+  .campaign-carousel[data-count="2"] .front{left:40%}
+}
