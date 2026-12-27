@@ -42,6 +42,22 @@ users = table(
     CheckConstraint("trang_thai IN ('HOAT_DONG', 'KHOA', 'DA_XOA')", name="ck_nguoi_dung_trang_thai"),
 )
 
+favorites = table(
+    "danh_sach_yeu_thich",
+    Column(
+        "id_nguoi_dung", BigInteger,
+        ForeignKey("nguoi_dung.id", name="fk_danh_sach_yeu_thich_nguoi_dung", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "id_bien_the_san_pham", BigInteger,
+        ForeignKey("bien_the_san_pham.id", name="fk_danh_sach_yeu_thich_bien_the", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    timestamp("ngay_them"),
+    Index("ix_danh_sach_yeu_thich_bien_the", "id_bien_the_san_pham"),
+)
+
 identities = table(
     "tai_khoan_lien_ket", pk(), fk("nguoi_dung_id", "nguoi_dung"),
     Column("nha_cung_cap", String(20), nullable=False),
