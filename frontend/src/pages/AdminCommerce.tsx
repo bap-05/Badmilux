@@ -1,3 +1,5 @@
+import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
+import { editable, states as orderStates, stages, lines, labelStatus } from './orderFlow'
 import { AdminImage, ImageEditor } from './AdminImages'
 import { images as photos, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
@@ -21,8 +23,7 @@ import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
 import { useLocalData } from '../hooks/useLocalData'
 
-const orderStates = adminResources['don-hang'].fields.find((f) => f.key === 'status')!.options!
-const available = (r: Row) => variants(r).reduce((sum, v) => sum + v.stock - v.held, 0)
+const available = (r: Row) => variants(r).reduce((sum, v) => sum + v.stock, 0)
 const canSell = (r: Row) => available(r) > 1 || (r.status === 'Đang bán' && available(r) === 1)
 const status = (r: Row) => (r.status === 'Đang bán' && available(r) <= 0 ? 'Hết hàng' : r.status)
 function State({ value }: { value: string }) {
@@ -79,6 +80,7 @@ function Detail({
   edit: () => void
   remove: () => void
 }) {
+  const [issue, setIssue] = useState('')
   const [catalog, update] = useCatalog()
   const [draftImages, setDraft] = useState(photos(r)),
     [uploading, waitUpload] = useState(false)
@@ -108,7 +110,7 @@ function Detail({
           )}
           <small>{order ? 'Ngày đặt · ' + r.date : r.brand + ' · SKU ' + (r.sku || r.id)}</small>
         </div>
-        <State value={status(r)} />
+        {order ? <StatusPicker row={r} /> : <State value={status(r)} />}
         <span className="grow" />
         {order ? (
           <button onClick={() => window.print()}>
@@ -131,6 +133,7 @@ function Detail({
           </>
         ) : (
           <button
+            disabled={order && !editable(r.status)}
             className="solid"
             onClick={() => (order ? edit() : (setDraft(images), start(true)))}
           >
@@ -144,11 +147,11 @@ function Detail({
           <div>
             <section>
               <h2>Trạng thái giao hàng</h2>
-              {r.status === 'Đã hủy' ? (
-                <p>Đơn đã hủy</p>
+              {!stages.includes(r.status) ? (
+                <p>{r.status}</p>
               ) : (
-                <div className="steps">
-                  {orderStates.slice(0, 4).map((v, j) => (
+                <div className="steps order-progress">
+                  {stages.map((v, j) => (
                     <div key={v} className={j <= orderStates.indexOf(r.status) ? 'reached' : ''}>
                       <i>{j <= orderStates.indexOf(r.status) && <Check />}</i>
                       {v}
@@ -159,7 +162,20 @@ function Detail({
             </section>
             <section>
               <h2>Sản phẩm trong đơn</h2>
-              {item ? (
+              {r.items ? (
+                lines(r).map((line) => (
+                  <div className="linebar" key={line.key}>
+                    <div>
+                      {line.name || line.productId}
+                      <small>
+                        {line.variant} · {line.sku} × {line.quantity}
+                      </small>
+                    </div>
+                    <span className="grow" />
+                    {money(line.lineTotal ?? 0)}
+                  </div>
+                ))
+              ) : item ? (
                 <div className="linebar">
                   <span className="thumb">
                     <Picture r={item} />
@@ -181,9 +197,11 @@ function Detail({
               <h2>Tóm tắt đơn hàng</h2>
               <dl>
                 <dt>Phương thức</dt>
-                <dd>{payment?.method || '—'}</dd>
+                <dd>{r.payment || payment?.method || '—'}</dd>
                 <dt>Thanh toán</dt>
-                <dd>{payment?.status || '—'}</dd>
+                <dd>{r.paymentStatus || payment?.status || '—'}</dd>
+                <dt>Phí giao hàng</dt>
+                <dd>{r.shipping ? money(+r.shipping) : '—'}</dd>
                 <dt>Tổng cộng</dt>
                 <dd>
                   <strong>{money(+r.total)}</strong>
@@ -193,7 +211,7 @@ function Detail({
             <section>
               <h2>Khách hàng</h2>
               <p>{r.name}</p>
-              <p>{r.phone || 'Chưa có điện thoại'}</p>
+              <Contact row={r} />
               <p>{r.address || 'Chưa có địa chỉ giao hàng'}</p>
             </section>
           </div>
@@ -246,6 +264,7 @@ function Detail({
               <form
                 id="inline-product"
                 className="admin-panel"
+                onInput={() => setIssue('')}
                 onSubmit={(e) => {
                   e.preventDefault()
                   const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<
@@ -257,7 +276,7 @@ function Detail({
                     !data.name.trim() ||
                     catalog.some((x) => x.id !== r.id && (x.sku || x.id) === data.sku.trim())
                   )
-                    return alert('Kiểm tra tên và SKU trùng.')
+                    return setIssue('Kiểm tra tên sản phẩm, SKU và điều kiện mở bán.')
                   if (
                     update(
                       catalog.map((x) =>
@@ -315,7 +334,12 @@ function Detail({
                     </label>
                   ))}
                 </div>
-                {!canSell(r) && <p>Cần ít nhất 2 đơn vị khả dụng để mở bán.</p>}
+                {issue && (
+                  <p className="form-issue" role="alert">
+                    {issue}
+                  </p>
+                )}
+                {!canSell(r) && <p>Cần ít nhất 2 sản phẩm trong kho để mở bán.</p>}
                 <label>
                   Mô tả
                   <textarea
@@ -339,7 +363,7 @@ function Detail({
                 <section>
                   <h2>Thông tin sản phẩm</h2>
                   <p>
-                    Khả dụng: {available(r)} ·{' '}
+                    Tồn kho: {available(r)} ·{' '}
                     <Link to={'/admin/kho?q=' + encodeURIComponent(r.name)}>
                       Cập nhật số lượng tại Kho hàng
                     </Link>
@@ -381,8 +405,9 @@ function ProductForm({
 }: {
   row?: Row
   back: () => void
-  submit: (r: Row) => void
+  submit: (r: Row) => string | undefined
 }) {
+  const [skuError, setSkuError] = useState('')
   const [images, set] = useState(row ? photos(row) : []),
     [busy, wait] = useState(false)
   const [cats] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
@@ -391,7 +416,7 @@ function ProductForm({
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
     if (!data.name.trim()) return
-    submit({
+    const problem = submit({
       ...row,
       ...data,
       id: row?.id || 'SP-' + crypto.randomUUID().slice(0, 8),
@@ -406,6 +431,7 @@ function ProductForm({
             ? row.status
             : data.status,
     })
+    if (problem) setSkuError(problem)
   }
   return (
     <form className="record" onSubmit={save}>
@@ -439,7 +465,16 @@ function ProductForm({
             <div className="pair">
               <label>
                 SKU
-                <input name="sku" defaultValue={row?.sku || row?.id} />
+                <input
+                  name="sku"
+                  onChange={() => setSkuError('')}
+                  defaultValue={row?.sku || row?.id}
+                />
+                {skuError && (
+                  <span className="form-issue" role="alert">
+                    {skuError}
+                  </span>
+                )}
               </label>
               <label>
                 Mã vạch
@@ -485,7 +520,7 @@ function ProductForm({
               {row?.status === 'Hết hàng' && <option>Hết hàng</option>}
               {row && <option>Bản nháp</option>}
             </select>
-            <p>Cần ít nhất 2 đơn vị khả dụng để mở bán.</p>
+            <p>Cần ít nhất 2 sản phẩm trong kho để mở bán.</p>
           </section>
           <section>
             <h2>Phân loại</h2>
@@ -517,13 +552,13 @@ export function AdminCommerce({
   kind,
   rows,
   save,
-  onOrder,
+
   remove,
 }: {
   kind: keyof typeof adminResources
   rows: Row[]
   save: (r: Row[]) => boolean
-  onOrder: (r: Row | null) => void
+
   remove: (r: Row) => void
 }) {
   const [catalog] = useCatalog(),
@@ -533,6 +568,9 @@ export function AdminCommerce({
     row = rows.find((r) => r.id === params.get('id')),
     [q, search] = useState(params.get('q') || ''),
     [filter, setFilter] = useState(''),
+    [category, setCategory] = useState(''),
+    [brand, setBrand] = useState(''),
+    [inventory, setInventory] = useState(''),
     [show, setShow] = useState(''),
     [hidden, hide] = useState<string[]>([]),
     [selected, select] = useState<string[]>([]),
@@ -561,6 +599,13 @@ export function AdminCommerce({
       .filter(
         (r) =>
           (!filter || status(r) === filter) &&
+          (order ||
+            ((!category || r.category === category) &&
+              (!brand || r.brand === brand) &&
+              (!inventory ||
+                (inventory === 'empty' && +r.stock === 0) ||
+                (inventory === 'low' && +r.stock > 0 && +r.stock < 15) ||
+                (inventory === 'ready' && +r.stock >= 15)))) &&
           [r.id, r.sku, ...columns.map((k) => value(r, k))]
             .join(' ')
             .toLowerCase()
@@ -582,9 +627,9 @@ export function AdminCommerce({
     go({})
   }
   function edit(r: Row) {
-    if (order) onOrder(r)
-    else go({ id: r.id, edit: '1' })
+    go({ id: r.id, edit: '1' })
   }
+  if (order && params.has('edit')) return <OrderEditor key={row?.id || 'new'} row={row} />
   if (!order && params.has('edit'))
     return (
       <div className="commerce">
@@ -593,7 +638,7 @@ export function AdminCommerce({
           back={back}
           submit={(r) => {
             if (r.sku && rows.some((x) => x.id !== r.id && (x.sku || x.id) === r.sku))
-              return alert('SKU đã tồn tại.')
+              return 'SKU đã tồn tại.'
             if (!row)
               r.options = JSON.stringify([
                 { ...variants(r)[0], stock: 0, held: 0, attrs: ['Mặc định'], history: [] },
@@ -623,7 +668,7 @@ export function AdminCommerce({
       <div className="linebar">
         <h1>{adminResources[kind].title}</h1>
         <span className="grow" />
-        <button className="solid" onClick={() => (order ? onOrder(null) : go({ edit: '1' }))}>
+        <button className="solid" onClick={() => go({ edit: '1' })}>
           <Plus />
           Thêm {adminResources[kind].singular}
         </button>
@@ -638,8 +683,8 @@ export function AdminCommerce({
                 ['Đang giao', count('Đang giao'), 'Trên đường vận chuyển'],
                 [
                   'Doanh thu',
-                  money(rows.reduce((a, r) => (r.status === 'Đã giao' ? a + +r.total : a), 0)),
-                  'Đơn đã giao',
+                  money(rows.reduce((a, r) => (r.status === 'Hoàn thành' ? a + +r.total : a), 0)),
+                  'Đơn hoàn thành',
                 ],
               ]
             : [
@@ -657,7 +702,7 @@ export function AdminCommerce({
       <section className="grid-panel">
         <div className="linebar">
           {order && (
-            <div className="segments">
+            <div className="segments order-segments">
               {['', ...orderStates].map((s) => (
                 <button
                   key={s}
@@ -667,7 +712,7 @@ export function AdminCommerce({
                     jump(1)
                   }}
                 >
-                  {s || 'Tất cả'}
+                  {labelStatus(s) || 'Tất cả'}
                 </button>
               ))}
             </div>
@@ -693,6 +738,55 @@ export function AdminCommerce({
         </div>
         {show === 'filter' && (
           <div className="linebar">
+            {!order && (
+              <>
+                <select
+                  aria-label="Lọc danh mục"
+                  value={category}
+                  onChange={(e) => {
+                    setCategory(e.target.value)
+                    jump(1)
+                  }}
+                >
+                  <option value="">Tất cả danh mục</option>
+                  {[...new Set(rows.map((r) => r.category))]
+                    .filter(Boolean)
+                    .sort()
+                    .map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                </select>
+                <select
+                  aria-label="Lọc thương hiệu"
+                  value={brand}
+                  onChange={(e) => {
+                    setBrand(e.target.value)
+                    jump(1)
+                  }}
+                >
+                  <option value="">Tất cả thương hiệu</option>
+                  {[...new Set(rows.map((r) => r.brand))]
+                    .filter(Boolean)
+                    .sort()
+                    .map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                </select>
+                <select
+                  aria-label="Lọc tồn kho"
+                  value={inventory}
+                  onChange={(e) => {
+                    setInventory(e.target.value)
+                    jump(1)
+                  }}
+                >
+                  <option value="">Tất cả tồn kho</option>
+                  <option value="empty">Hết hàng</option>
+                  <option value="low">Còn 1–14</option>
+                  <option value="ready">Từ 15 trở lên</option>
+                </select>
+              </>
+            )}
             <select
               aria-label="Lọc trạng thái"
               value={filter}
@@ -709,6 +803,9 @@ export function AdminCommerce({
             <button
               onClick={() => {
                 search('')
+                setCategory('')
+                setBrand('')
+                setInventory('')
                 setFilter('')
                 jump(1)
               }}
@@ -801,7 +898,8 @@ export function AdminCommerce({
                   key={r.id}
                   className="click-row"
                   onClick={(e) => {
-                    if (!(e.target as HTMLElement).closest('input,button,a')) go({ id: r.id })
+                    if (!(e.target as HTMLElement).closest('input,button,a,select,option'))
+                      go({ id: r.id })
                   }}
                 >
                   <td>
@@ -837,7 +935,11 @@ export function AdminCommerce({
                           )}
                         </button>
                       ) : k === 'status' ? (
-                        <State value={status(r)} />
+                        order ? (
+                          <StatusPicker row={r} />
+                        ) : (
+                          <State value={status(r)} />
+                        )
                       ) : ['price', 'total'].includes(k) ? (
                         money(+r[k])
                       ) : k === 'product' && summary(r) ? (
@@ -846,6 +948,7 @@ export function AdminCommerce({
                             <Picture r={summary(r)!} />
                           </span>
                           {value(r, k)}
+                          {lines(r).length > 1 ? ' +' + (lines(r).length - 1) : ''}
                         </span>
                       ) : (
                         value(r, k)
@@ -853,18 +956,24 @@ export function AdminCommerce({
                     </td>
                   ))}
                   <td>
-                    <button aria-label={'Sửa ' + r.name} onClick={() => edit(r)}>
+                    <button
+                      disabled={order && !editable(r.status)}
+                      aria-label={'Sửa ' + r.name}
+                      onClick={() => edit(r)}
+                    >
                       <Pencil />
                     </button>
-                    <button
-                      aria-label={'Xóa ' + r.name}
-                      onClick={() => {
-                        select(selected.filter((x) => x !== r.id))
-                        remove(r)
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
+                    {!order && (
+                      <button
+                        aria-label={'Xóa ' + r.name}
+                        onClick={() => {
+                          select(selected.filter((x) => x !== r.id))
+                          remove(r)
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 import { useState, useEffect, type ImgHTMLAttributes } from 'react'
+import { catalogMediaUrl } from '../utils/catalogMedia'
 export const prefix = 'local-photo:'
 export function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -32,7 +33,7 @@ export function LookImage({ src = '', alt = '', ...props }: ImgHTMLAttributes<HT
       {...props}
       referrerPolicy="no-referrer"
       alt={alt}
-      src={local ? (loaded.key === src ? loaded.url : undefined) : src}
+      src={local ? (loaded.key === src ? loaded.url : undefined) : catalogMediaUrl(src)}
     />
   )
 }

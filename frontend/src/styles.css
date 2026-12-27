@@ -2171,6 +2171,36 @@ hr {
 .detail-main-art:hover > .product-art {
   transform: scale(1.06);
 }
+.detail-main-art > img.product-art,
+.product-image img.product-art {
+  object-fit: contain;
+}
+.detail-thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.detail-thumbnails > button {
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  border: 1px solid transparent;
+  background: #e6eadd;
+}
+.detail-thumbnails > button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.detail-thumbnails img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.brand-word > img {
+  width: min(100%, 112px);
+  height: 38px;
+  object-fit: contain;
+}
 .detail-main-art > small {
   position: absolute;
   bottom: 18px;
@@ -5732,3 +5762,18 @@ td {
 }
 
 .offer-price{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:.35em .6em}.offer-price small{color:#146342;font-weight:650;flex-basis:100%}.offer-price del{font-size:.84em;opacity:.7}
+
+/* Even groups straddle the centre of the banner. */
+.campaign-carousel:is([data-count="2"],[data-count="4"]) .carousel-athlete {
+  transform:translateX(calc(-50% + var(--slot) * min(22vw,300px))) scale(.78);
+  opacity:.72;filter:none;
+}
+.campaign-carousel:is([data-count="2"],[data-count="4"]) .front{--slot:-.5;opacity:1;transform:translateX(calc(-50% - min(11vw,150px))) scale(.95)}
+.campaign-carousel .right{--slot:.5}
+.campaign-carousel .left{--slot:-1.5}
+.campaign-carousel .far-right{--slot:1.5}
+@media(max-width:650px){
+  .campaign-carousel:is([data-count="2"],[data-count="4"]) .carousel-athlete{width:32vw}
+  .campaign-carousel[data-count="2"] .carousel-athlete{width:45vw;left:60%}
+  .campaign-carousel[data-count="2"] .front{left:40%}
+}

@@ -8,7 +8,18 @@ async function login(page: Page, username = 'minhanh') {
   await expect(page).toHaveURL(username === 'admin' ? /admin$/ : /tai-khoan$/)
 }
 
-test('responsive homepage and local assets at all requested sizes', async ({ page }) => {
+async function selectLocation(page:Page){
+  const city = page.getByRole('combobox',{name:'Tỉnh/Thành phố'})
+  await city.fill('hue')
+  await city.press('Enter')
+  await expect(city).toHaveValue('Thành phố Huế')
+  const ward = page.getByRole('combobox',{name:'Phường/Xã'})
+  await ward.fill('an cuu')
+  await page.getByRole('option',{name:'Phường An Cựu'}).click()
+  await expect(ward).toHaveValue('Phường An Cựu')
+}
+
+test('responsive demo homepage at all requested sizes', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const backendRequests: string[] = []
@@ -79,20 +90,89 @@ test('checkout makes a local demo order and clears cart', async ({ page }) => {
   await page.goto('/san-pham/astrox-100')
   await page.getByRole('button', { name: 'Thêm vào giỏ hàng', exact: true }).click()
   await page.goto('/gio-hang')
-  await page.getByLabel('Mã ưu đãi', { exact: true }).fill('COURT10')
-  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click()
-  await expect(page.locator('.summary-row.discount')).toContainText('300.000')
+  await expect(page.locator('.order-summary .total')).toContainText('4.590.000')
   await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
   await page.getByRole('radio', { name: 'Thẻ ngân hàng', exact: false }).check()
   await expect(page.locator('.demo-card')).toBeVisible()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Xác nhận đơn hàng' }).click()
   await expect(page).toHaveURL(/dat-hang-thanh-cong/)
-  await expect(page.locator('.success-order')).toContainText('4.290.000')
+  await expect(page.locator('.success-order')).toContainText('4.590.000')
   await page.getByRole('link', { name: 'Xem đơn hàng' }).click()
   await expect(page.locator('.account-content')).toContainText('Astrox 100 ZZ')
   await page.goto('/gio-hang')
   await expect(page.getByRole('heading', { name: 'Giỏ hàng của bạn đang trống' })).toBeVisible()
+})
+
+test('admin delivery waits for customer receipt and cancellation restores stock', async ({ page }) => {
+  await login(page, 'admin')
+  const confirm = () => page.locator('.decision-box .accept').click()
+  const create = async () => {
+    await page.goto('/admin/don-hang')
+    await page.getByRole('button', { name: 'Thêm đơn hàng' }).click()
+    const cards = page.locator('.order-products button')
+    await cards.first().click()
+    await cards.nth(1).click()
+    await page.getByLabel('Họ tên', { exact: true }).fill('Nguyễn An')
+    await page.getByLabel('Điện thoại', { exact: true }).fill('0912345678')
+    await selectLocation(page)
+    await page.getByLabel('Địa chỉ chi tiết').fill('12 Đường Số 5')
+    await page.getByRole('button', { name: 'Tạo đơn hàng' }).click()
+    await expect(page).toHaveURL(/\?id=/)
+  }
+  const stock = () => page.evaluate(() => Number(JSON.parse(localStorage['badmilux-admin-san-pham'])[0].stock))
+  const state = page.locator('.order-state').first()
+  await create()
+  for (const status of ['Đã xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Đã giao']) {
+    await state.selectOption(status)
+    await confirm()
+    await expect(state).toHaveValue(status)
+  }
+  await expect(state.locator('option[value="Hoàn thành"]')).toHaveCount(0)
+  const token = await page.evaluate(() => JSON.parse(localStorage['badmilux-admin-don-hang'])[0].token)
+  await page.goto('/nhan-hang/' + token)
+  await page.getByRole('button', { name: 'Đã nhận được hàng' }).click()
+  await confirm()
+  await expect(page.getByRole('button', { name: 'Đã nhận được hàng' })).toHaveCount(0)
+  const before = await stock()
+  await create()
+  await page.goto('/admin/don-hang')
+  await state.selectOption('Đã xác nhận')
+  await confirm()
+  await expect.poll(stock).toBe(before - 1)
+  await state.selectOption('Đã hủy')
+  await confirm()
+  await expect.poll(stock).toBe(before)
+})
+
+test('admin tabs preserve the shell and support a single banner model', async ({ page }) => {
+  await login(page, 'admin')
+  const sidebar = await page.locator('.admin-sidebar').elementHandle()
+  await page.locator('a[href="/admin/email"]').first().click()
+  await expect(page.locator('.letter')).toBeVisible()
+  expect(await sidebar?.evaluate((el) => el.isConnected)).toBe(true)
+  const top = await page.locator('.mail-list, .letter').evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().top),
+  )
+  expect(top[0]).toBeCloseTo(top[1], 0)
+  await page.locator('a[href="/admin/thanh-toan"]').first().click()
+  await expect(page.locator('.pay-list > div')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tạm dừng' }).click()
+  await page.getByRole('button', { name: 'Bật lại' }).click()
+  await page.locator('a[href="/admin/banner"]').first().click()
+  const remove = page.locator('.model-grid').getByRole('button', { name: 'Xóa mẫu ảnh' }).first()
+  for (let i = 0; i < 4; i++) {
+    await remove.click()
+    await page.locator('.decision-box .accept').click()
+  }
+  await expect(remove).toBeDisabled()
+  const publish = page.getByRole('button', { name: 'Xuất bản' })
+  if (await publish.isEnabled()) {
+    await publish.click()
+    await page.goto('/')
+    await expect(page.locator('.carousel-athlete')).toHaveCount(1)
+    await expect(page.locator('.carousel-controls')).toHaveCount(0)
+  }
 })
 
 test('advisor uses answers and builder carries customization to cart', async ({ page }) => {
@@ -150,11 +230,13 @@ test('registration validation, OTP simulation, and address CRUD', async ({ page 
   await page.getByRole('button', { name: 'Thêm địa chỉ', exact: true }).click()
   await page.getByLabel('Tên người nhận').fill('Địa chỉ kiểm thử')
   await page.getByLabel('Số điện thoại', { exact: true }).fill('0900123456')
-  await page.getByLabel('Địa chỉ chi tiết').fill('123 Đường Sân Cầu, TP. Hồ Chí Minh')
+  await selectLocation(page)
+  await page.getByLabel('Địa chỉ chi tiết').fill('123 Đường Sân Cầu')
   await page.getByRole('button', { name: 'Lưu địa chỉ', exact: true }).click()
   const card = page.locator('.address-card').filter({ hasText: 'Địa chỉ kiểm thử' })
-  await expect(card).toBeVisible()
+  await expect(card).toContainText('123 Đường Sân Cầu, Phường An Cựu, Thành phố Huế')
   await card.getByRole('button', { name: 'Chỉnh sửa' }).click()
+  await expect(page.getByRole('combobox', { name: 'Phường/Xã' })).toHaveValue('Phường An Cựu')
   await page.getByLabel('Tên người nhận').fill('Địa chỉ đã sửa')
   await page.getByRole('button', { name: 'Lưu địa chỉ', exact: true }).click()
   await page
@@ -167,11 +249,13 @@ test('registration validation, OTP simulation, and address CRUD', async ({ page 
 })
 
 test('admin CRUD, revenue period and conversation reply', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-26T12:00:00Z'))
   await login(page, 'admin')
   await page.goto('/admin')
   await expect(page.locator('.metric-card')).toHaveCount(4)
-  await page.getByRole('button', { name: '30 ngày', exact: true }).click()
-  await expect(page.locator('.metric-card').nth(1)).toContainText('542')
+  await page.getByRole('button', { name: 'Tháng này', exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Biểu đồ doanh thu Tháng này' })).toBeVisible()
+  await expect(page.locator('.metric-card').filter({ hasText: 'Đơn hàng' }).locator('strong')).toHaveText('4')
   await page.screenshot({ path: 'qa/admin-1440.png', fullPage: true })
   await page.goto('/admin/danh-muc')
   await page.getByRole('button', { name: 'Thêm danh mục', exact: true }).click()
@@ -187,10 +271,13 @@ test('admin CRUD, revenue period and conversation reply', async ({ page }) => {
   await page.getByRole('button', { name: 'Xác nhận xóa' }).click()
   await expect(page.locator('table')).not.toContainText('Danh mục đã sửa')
   await page.goto('/admin/don-hang')
-  await page.getByRole('button', { name: 'Sửa Nguyễn Minh Anh' }).click()
-  await page.getByLabel('Trạng thái', { exact: true }).selectOption('Đang chuẩn bị')
-  await page.getByRole('button', { name: 'Lưu đơn hàng' }).click()
-  await expect(page.locator('tr').filter({ hasText: 'BL-1028' })).toContainText('Đang chuẩn bị')
+  const orderStatus = page.getByRole('combobox', { name: 'Trạng thái BL-1027', exact: true })
+  await expect(orderStatus).toHaveValue('Đang giao')
+  await orderStatus.selectOption('Đã giao')
+  await page.locator('.decision-box .accept').click()
+  await expect(orderStatus).toHaveValue('Đã giao')
+  await page.reload()
+  await expect(orderStatus).toHaveValue('Đã giao')
   await page.goto('/admin/hoi-thoai')
   await page.getByLabel('Nội dung trả lời').fill('Đây là phản hồi kiểm thử demo.')
   await page.getByRole('button', { name: 'Gửi', exact: true }).click()
@@ -249,9 +336,7 @@ test('mobile navigation, filters and route coverage without overflow', async ({ 
     ).toBeTruthy()
   }
   await page.goto('/admin')
-  await expect(
-    page.getByRole('heading', { name: 'Một ngày mới. Một nhịp tiến mới.' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan', exact: true })).toBeVisible()
   await page.screenshot({ path: 'qa/admin-375.png', fullPage: true })
   expect(errors).toEqual([])
 })

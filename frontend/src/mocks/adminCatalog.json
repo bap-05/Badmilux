@@ -8,10 +8,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-astrox-77-tour-badminton-racket",
     "images": [
-      "/admin/catalog/bw-4-0.jpg",
-      "/admin/catalog/bw-4-1.jpg",
-      "/admin/catalog/bw-4-2.jpg",
-      "/admin/catalog/bw-4-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-tour-bw-4-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-tour-bw-4-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-tour-bw-4-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-tour-bw-4-04.jpg"
     ]
   },
   "bw-26": {
@@ -23,10 +23,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-thruster-ryuga-iii-cq-badminton-racket",
     "images": [
-      "/admin/catalog/bw-26-0.jpg",
-      "/admin/catalog/bw-26-1.jpg",
-      "/admin/catalog/bw-26-2.jpg",
-      "/admin/catalog/bw-26-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-iii-cq-bw-26-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-iii-cq-bw-26-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-iii-cq-bw-26-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-iii-cq-bw-26-04.jpg"
     ]
   },
   "bw-34": {
@@ -38,10 +38,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-auraspeed-100x-b-badminton-racket-deep-sea-blue",
     "images": [
-      "/admin/catalog/bw-34-0.jpg",
-      "/admin/catalog/bw-34-1.jpg",
-      "/admin/catalog/bw-34-2.jpg",
-      "/admin/catalog/bw-34-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-auraspeed-100x-b-bw-34-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-auraspeed-100x-b-bw-34-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-auraspeed-100x-b-bw-34-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-auraspeed-100x-b-bw-34-04.jpg"
     ]
   },
   "bw-36": {
@@ -53,10 +53,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-thruster-ryuga-muse-ii-tj-badminton-racket",
     "images": [
-      "/admin/catalog/bw-36-0.jpg",
-      "/admin/catalog/bw-36-1.jpg",
-      "/admin/catalog/bw-36-2.jpg",
-      "/admin/catalog/bw-36-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-muse-ii-tj-bw-36-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-muse-ii-tj-bw-36-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-muse-ii-tj-bw-36-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-muse-ii-tj-bw-36-04.jpg"
     ]
   },
   "bw-49": {
@@ -68,10 +68,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-drivex-12-zsw-2-0-aj-badminton-racket",
     "images": [
-      "/admin/catalog/bw-49-0.jpg",
-      "/admin/catalog/bw-49-1.jpg",
-      "/admin/catalog/bw-49-2.jpg",
-      "/admin/catalog/bw-49-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-drivex-12-zsw-2-0-aj-bw-49-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-drivex-12-zsw-2-0-aj-bw-49-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-drivex-12-zsw-2-0-aj-bw-49-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-drivex-12-zsw-2-0-aj-bw-49-04.jpg"
     ]
   },
   "bw-54": {
@@ -83,10 +83,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-thruster-f-claw-badminton-racket-ltd-a-tai-tzu-ying",
     "images": [
-      "/admin/catalog/bw-54-0.jpg",
-      "/admin/catalog/bw-54-1.jpg",
-      "/admin/catalog/bw-54-2.jpg",
-      "/admin/catalog/bw-54-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-f-claw-ltd-bw-54-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-f-claw-ltd-bw-54-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-f-claw-ltd-bw-54-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-f-claw-ltd-bw-54-04.jpg"
     ]
   },
   "bw-68": {
@@ -98,10 +98,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-astrox-77-play-light-beige-badminton-racket-shutter-series",
     "images": [
-      "/admin/catalog/bw-68-0.jpg",
-      "/admin/catalog/bw-68-1.jpg",
-      "/admin/catalog/bw-68-2.jpg",
-      "/admin/catalog/bw-68-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-play-light-beige-bw-68-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-play-light-beige-bw-68-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-play-light-beige-bw-68-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-77-play-light-beige-bw-68-04.jpg"
     ]
   },
   "bw-86": {
@@ -113,10 +113,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/thruster-tk-ryuga-ii-pro-g-badminton-racket",
     "images": [
-      "/admin/catalog/bw-86-0.jpg",
-      "/admin/catalog/bw-86-1.jpg",
-      "/admin/catalog/bw-86-2.jpg",
-      "/admin/catalog/bw-86-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-tk-ryuga-ii-pro-b-bw-86-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-tk-ryuga-ii-pro-b-bw-86-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-tk-ryuga-ii-pro-b-bw-86-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-tk-ryuga-ii-pro-b-bw-86-04.jpg"
     ]
   },
   "bw-21": {
@@ -128,10 +128,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-power-cushion-65-z-25th-anniversary-badminton-shoes",
     "images": [
-      "/admin/catalog/bw-21-0.jpg",
-      "/admin/catalog/bw-21-1.jpg",
-      "/admin/catalog/bw-21-2.jpg",
-      "/admin/catalog/bw-21-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z4-25th-anniversary-bw-21-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z4-25th-anniversary-bw-21-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z4-25th-anniversary-bw-21-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z4-25th-anniversary-bw-21-04.jpg"
     ]
   },
   "bw-31": {
@@ -143,10 +143,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-power-cushion-65-z-va-womens-badminton-shoes-silver-navy",
     "images": [
-      "/admin/catalog/bw-31-0.jpg",
-      "/admin/catalog/bw-31-1.jpg",
-      "/admin/catalog/bw-31-2.jpg",
-      "/admin/catalog/bw-31-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z-va-women-s-bw-31-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z-va-women-s-bw-31-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z-va-women-s-bw-31-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z-va-women-s-bw-31-04.jpg"
     ]
   },
   "bw-83": {
@@ -158,10 +158,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-power-cushion-88-dial-3rd-generation-unisex-badminton-shoes",
     "images": [
-      "/admin/catalog/bw-83-0.jpg",
-      "/admin/catalog/bw-83-1.jpg",
-      "/admin/catalog/bw-83-2.jpg",
-      "/admin/catalog/bw-83-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-88-dial-3rd-generation-unisex-bw-83-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-88-dial-3rd-generation-unisex-bw-83-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-88-dial-3rd-generation-unisex-bw-83-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-88-dial-3rd-generation-unisex-bw-83-04.jpg"
     ]
   },
   "bw-90": {
@@ -173,10 +173,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-subaxia-gt-mens-badminton-court-shoes-pastel-green",
     "images": [
-      "/admin/catalog/bw-90-0.jpg",
-      "/admin/catalog/bw-90-1.jpg",
-      "/admin/catalog/bw-90-2.jpg",
-      "/admin/catalog/bw-90-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-men-s-bw-90-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-men-s-bw-90-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-men-s-bw-90-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-men-s-bw-90-04.jpg"
     ]
   },
   "bw-160": {
@@ -188,10 +188,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-subaxia-gt-wide-fit-badminton-court-shoes",
     "images": [
-      "/admin/catalog/bw-160-0.jpg",
-      "/admin/catalog/bw-160-1.jpg",
-      "/admin/catalog/bw-160-2.jpg",
-      "/admin/catalog/bw-160-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-wide-fit-bw-160-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-wide-fit-bw-160-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-wide-fit-bw-160-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-subaxia-gt-wide-fit-bw-160-04.jpg"
     ]
   },
   "bw-262": {
@@ -203,9 +203,9 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-p8500clsf-ai-wide-badminton-shoes-womens",
     "images": [
-      "/admin/catalog/bw-262-0.jpg",
-      "/admin/catalog/bw-262-1.jpg",
-      "/admin/catalog/bw-262-2.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-p8500clsf-ai-wide-bw-262-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-p8500clsf-ai-wide-bw-262-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-p8500clsf-ai-wide-bw-262-03.jpg"
     ]
   },
   "bw-17": {
@@ -217,10 +217,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-t-66000td-g-womens-badminton-shirt-french-emerald",
     "images": [
-      "/admin/catalog/bw-17-0.jpg",
-      "/admin/catalog/bw-17-1.jpg",
-      "/admin/catalog/bw-17-2.jpg",
-      "/admin/catalog/bw-17-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-66000td-women-s-bw-17-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-66000td-women-s-bw-17-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-66000td-women-s-bw-17-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-66000td-women-s-bw-17-04.jpg"
     ]
   },
   "bw-23": {
@@ -232,10 +232,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-t-65000g-mens-badminton-shirt-french-emerald",
     "images": [
-      "/admin/catalog/bw-23-0.jpg",
-      "/admin/catalog/bw-23-1.jpg",
-      "/admin/catalog/bw-23-2.jpg",
-      "/admin/catalog/bw-23-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-65000g-t-65000f-men-s-bw-23-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-65000g-t-65000f-men-s-bw-23-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-65000g-t-65000f-men-s-bw-23-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-t-65000g-t-65000f-men-s-bw-23-04.jpg"
     ]
   },
   "bw-42": {
@@ -247,10 +247,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-16839-mens-badminton-shirt",
     "images": [
-      "/admin/catalog/bw-42-0.jpg",
-      "/admin/catalog/bw-42-1.jpg",
-      "/admin/catalog/bw-42-2.jpg",
-      "/admin/catalog/bw-42-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16839-men-s-bw-42-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16839-men-s-bw-42-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16839-men-s-bw-42-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16839-men-s-bw-42-04.jpg"
     ]
   },
   "bw-53": {
@@ -262,10 +262,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-16841-badminton-shirt-nbsp",
     "images": [
-      "/admin/catalog/bw-53-0.jpg",
-      "/admin/catalog/bw-53-1.jpg",
-      "/admin/catalog/bw-53-2.jpg",
-      "/admin/catalog/bw-53-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16841-bw-53-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16841-bw-53-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16841-bw-53-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-16841-bw-53-04-ban-jpg.jpg"
     ]
   },
   "bw-73": {
@@ -277,10 +277,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-10728-mens-shirt",
     "images": [
-      "/admin/catalog/bw-73-0.jpg",
-      "/admin/catalog/bw-73-1.jpg",
-      "/admin/catalog/bw-73-2.jpg",
-      "/admin/catalog/bw-73-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-10728-men-s-shirt-bw-73-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-10728-men-s-shirt-bw-73-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-10728-men-s-shirt-bw-73-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-10728-men-s-shirt-bw-73-04-ban-jpg.jpg"
     ]
   },
   "bw-79": {
@@ -292,10 +292,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-20961-womens-crew-neck-shirt",
     "images": [
-      "/admin/catalog/bw-79-0.jpg",
-      "/admin/catalog/bw-79-1.jpg",
-      "/admin/catalog/bw-79-2.jpg",
-      "/admin/catalog/bw-79-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-20961-women-s-crew-neck-shirt-bw-79-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-20961-women-s-crew-neck-shirt-bw-79-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-20961-women-s-crew-neck-shirt-bw-79-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-20961-women-s-crew-neck-shirt-bw-79-04.jpg"
     ]
   },
   "bw-386": {
@@ -307,10 +307,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-exbolt-68-badminton-string",
     "images": [
-      "/admin/catalog/bw-386-0.jpg",
-      "/admin/catalog/bw-386-1.jpg",
-      "/admin/catalog/bw-386-2.jpg",
-      "/admin/catalog/bw-386-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-68-bw-386-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-68-bw-386-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-68-bw-386-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-68-bw-386-04.jpg"
     ]
   },
   "bw-766": {
@@ -322,10 +322,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/exbolt-63-badminton-string",
     "images": [
-      "/admin/catalog/bw-766-0.jpg",
-      "/admin/catalog/bw-766-1.jpg",
-      "/admin/catalog/bw-766-2.jpg",
-      "/admin/catalog/bw-766-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-63-bw-766-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-63-bw-766-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-63-bw-766-03-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-63-bw-766-04-ban-jpg.jpg"
     ]
   },
   "bw-835": {
@@ -337,10 +337,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-bg-80-badminton-string",
     "images": [
-      "/admin/catalog/bw-835-0.jpg",
-      "/admin/catalog/bw-835-1.jpg",
-      "/admin/catalog/bw-835-2.jpg",
-      "/admin/catalog/bw-835-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-80-bw-835-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-80-bw-835-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-80-bw-835-03-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-80-bw-835-04-ban-jpg.jpg"
     ]
   },
   "bw-921": {
@@ -352,9 +352,9 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-bg-aerobite-badminton-string",
     "images": [
-      "/admin/catalog/bw-921-0.jpg",
-      "/admin/catalog/bw-921-1.jpg",
-      "/admin/catalog/bw-921-2.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-aerobite-bw-921-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-aerobite-bw-921-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-aerobite-bw-921-03.jpg"
     ]
   },
   "bw-929": {
@@ -366,10 +366,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-bg-66-badminton-ultimax-string",
     "images": [
-      "/admin/catalog/bw-929-0.jpg",
-      "/admin/catalog/bw-929-1.jpg",
-      "/admin/catalog/bw-929-2.jpg",
-      "/admin/catalog/bw-929-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-66-ultimax-bw-929-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-66-ultimax-bw-929-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-66-ultimax-bw-929-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-bg-66-ultimax-bw-929-04.jpg"
     ]
   },
   "bw-932": {
@@ -381,10 +381,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/nanogy-95-badminton-string",
     "images": [
-      "/admin/catalog/bw-932-0.jpg",
-      "/admin/catalog/bw-932-1.jpg",
-      "/admin/catalog/bw-932-2.jpg",
-      "/admin/catalog/bw-932-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanogy-95-bw-932-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanogy-95-bw-932-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanogy-95-bw-932-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanogy-95-bw-932-04.jpg"
     ]
   },
   "bw-44": {
@@ -396,10 +396,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-viktor-axelsen-expert-tournament-badminton-bag-dark-blue-ba02631v",
     "images": [
-      "/admin/catalog/bw-44-0.jpg",
-      "/admin/catalog/bw-44-1.jpg",
-      "/admin/catalog/bw-44-2.jpg",
-      "/admin/catalog/bw-44-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-viktor-axelsen-expert-tournament-bw-44-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-viktor-axelsen-expert-tournament-bw-44-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-viktor-axelsen-expert-tournament-bw-44-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-viktor-axelsen-expert-tournament-bw-44-04.jpg"
     ]
   },
   "bw-47": {
@@ -411,10 +411,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-gearlogic-boston-bag-beige-ba72611ex",
     "images": [
-      "/admin/catalog/bw-47-0.jpg",
-      "/admin/catalog/bw-47-1.jpg",
-      "/admin/catalog/bw-47-2.jpg",
-      "/admin/catalog/bw-47-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-boston-bag-beige-ba72611ex-bw-47-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-boston-bag-beige-ba72611ex-bw-47-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-boston-bag-beige-ba72611ex-bw-47-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-boston-bag-beige-ba72611ex-bw-47-04.jpg"
     ]
   },
   "bw-56": {
@@ -426,10 +426,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-gearlogic-racquet-bag-9pcs-ba72629",
     "images": [
-      "/admin/catalog/bw-56-0.jpg",
-      "/admin/catalog/bw-56-1.jpg",
-      "/admin/catalog/bw-56-2.jpg",
-      "/admin/catalog/bw-56-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-9pcs-ba72629-bw-56-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-9pcs-ba72629-bw-56-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-9pcs-ba72629-bw-56-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-9pcs-ba72629-bw-56-04.jpg"
     ]
   },
   "bw-57": {
@@ -441,10 +441,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-gearlogic-racquet-bag-6-pcs-ba72626",
     "images": [
-      "/admin/catalog/bw-57-0.jpg",
-      "/admin/catalog/bw-57-1.jpg",
-      "/admin/catalog/bw-57-2.jpg",
-      "/admin/catalog/bw-57-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-6-pcs-ba72626-bw-57-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-6-pcs-ba72626-bw-57-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-6-pcs-ba72626-bw-57-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-gearlogic-racquet-bag-6-pcs-ba72626-bw-57-04.jpg"
     ]
   },
   "bw-60": {
@@ -456,10 +456,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-pro-tournament-bag-ba92431w-dark-green",
     "images": [
-      "/admin/catalog/bw-60-0.jpg",
-      "/admin/catalog/bw-60-1.jpg",
-      "/admin/catalog/bw-60-2.jpg",
-      "/admin/catalog/bw-60-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-pro-tournament-bag-ba92431w-dark-green-bw-60-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-pro-tournament-bag-ba92431w-dark-green-bw-60-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-pro-tournament-bag-ba92431w-dark-green-bw-60-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-pro-tournament-bag-ba92431w-dark-green-bw-60-04.jpg"
     ]
   },
   "bw-66": {
@@ -471,10 +471,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-expert-racquet-bag-6-pcs-ba02626",
     "images": [
-      "/admin/catalog/bw-66-0.jpg",
-      "/admin/catalog/bw-66-1.jpg",
-      "/admin/catalog/bw-66-2.jpg",
-      "/admin/catalog/bw-66-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-expert-racquet-bag-6-pcs-ba02626-bw-66-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-expert-racquet-bag-6-pcs-ba02626-bw-66-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-expert-racquet-bag-6-pcs-ba02626-bw-66-03-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-expert-racquet-bag-6-pcs-ba02626-bw-66-04-ban-jpg.jpg"
     ]
   },
   "bw-116": {
@@ -486,10 +486,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-carbonsonic-ncs-pro-hybrid-shuttlecock",
     "images": [
-      "/admin/catalog/bw-116-0.jpg",
-      "/admin/catalog/bw-116-1.jpg",
-      "/admin/catalog/bw-116-2.jpg",
-      "/admin/catalog/bw-116-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-pro-hybrid-shuttlecock-bw-116-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-pro-hybrid-shuttlecock-bw-116-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-pro-hybrid-shuttlecock-bw-116-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-pro-hybrid-shuttlecock-bw-116-04.jpg"
     ]
   },
   "bw-122": {
@@ -501,9 +501,9 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-carbonsonic-ncs-max-hybrid-shuttlecock",
     "images": [
-      "/admin/catalog/bw-122-0.jpg",
-      "/admin/catalog/bw-122-1.jpg",
-      "/admin/catalog/bw-122-2.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-max-hybrid-shuttlecock-bw-122-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-max-hybrid-shuttlecock-bw-122-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-carbonsonic-ncs-max-hybrid-shuttlecock-bw-122-03.jpg"
     ]
   },
   "bw-132": {
@@ -515,9 +515,9 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-ac139ex-twin-wave-grap-overgrip",
     "images": [
-      "/admin/catalog/bw-132-0.jpg",
-      "/admin/catalog/bw-132-1.jpg",
-      "/admin/catalog/bw-132-2.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-ac139ex-twin-wave-grap-overgrip-bw-132-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-ac139ex-twin-wave-grap-overgrip-bw-132-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-ac139ex-twin-wave-grap-overgrip-bw-132-03.jpg"
     ]
   },
   "bw-149": {
@@ -529,10 +529,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/victor-shelter-grip",
     "images": [
-      "/admin/catalog/bw-149-0.jpg",
-      "/admin/catalog/bw-149-1.jpg",
-      "/admin/catalog/bw-149-2.jpg",
-      "/admin/catalog/bw-149-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-shelter-grip-bw-149-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-shelter-grip-bw-149-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-shelter-grip-bw-149-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-shelter-grip-bw-149-04.jpg"
     ]
   },
   "bw-876": {
@@ -544,10 +544,10 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/yonex-mavis-2000-yellow-nylon",
     "images": [
-      "/admin/catalog/bw-876-0.jpg",
-      "/admin/catalog/bw-876-1.jpg",
-      "/admin/catalog/bw-876-2.jpg",
-      "/admin/catalog/bw-876-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-2000-nylon-shuttlecocks-yellow-medium-speed-bw-876-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-2000-nylon-shuttlecocks-yellow-medium-speed-bw-876-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-2000-nylon-shuttlecocks-yellow-medium-speed-bw-876-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-2000-nylon-shuttlecocks-yellow-medium-speed-bw-876-04.jpg"
     ]
   },
   "bw-939": {
@@ -559,108 +559,108 @@
     "status": "Đang bán",
     "source": "https://www.badmintonwarehouse.com/products/sm350ym",
     "images": [
-      "/admin/catalog/bw-939-0.jpg",
-      "/admin/catalog/bw-939-1.jpg",
-      "/admin/catalog/bw-939-2.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-350-nylon-bw-939-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-350-nylon-bw-939-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-mavis-350-nylon-bw-939-03.jpg"
     ]
   },
   "astrox-100": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-astrox-100-zz-badminton-racket-kurenai",
     "images": [
-      "/admin/catalog/astrox-100-0.jpg",
-      "/admin/catalog/astrox-100-1.jpg",
-      "/admin/catalog/astrox-100-2.jpg",
-      "/admin/catalog/astrox-100-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-100-zz-astrox-100-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-100-zz-astrox-100-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-100-zz-astrox-100-03-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-astrox-100-zz-astrox-100-04-ban-jpg.jpg"
     ]
   },
   "thruster-ryuga": {
     "source": "https://www.badmintonwarehouse.com/products/thruster-tk-ryuga-ii-badminton-racket",
     "images": [
-      "/admin/catalog/thruster-ryuga-0.jpg",
-      "/admin/catalog/thruster-ryuga-1.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-ii-thruster-ryuga-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-thruster-ryuga-ii-thruster-ryuga-02.jpg"
     ]
   },
   "nanoflare-800": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-nanoflare-800-pro-badminton-racket",
     "images": [
-      "/admin/catalog/nanoflare-800-0.jpg",
-      "/admin/catalog/nanoflare-800-1.jpg",
-      "/admin/catalog/nanoflare-800-2.jpg",
-      "/admin/catalog/nanoflare-800-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanoflare-800-pro-nanoflare-800-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanoflare-800-pro-nanoflare-800-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanoflare-800-pro-nanoflare-800-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-nanoflare-800-pro-nanoflare-800-04.jpg"
     ]
   },
   "arcsaber-7": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-arcsaber-7-play-light-beige-badminton-racket-shutter-series",
     "images": [
-      "/admin/catalog/arcsaber-7-0.jpg",
-      "/admin/catalog/arcsaber-7-1.jpg",
-      "/admin/catalog/arcsaber-7-2.jpg",
-      "/admin/catalog/arcsaber-7-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-arcsaber-7-play-arcsaber-7-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-arcsaber-7-play-arcsaber-7-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-arcsaber-7-play-arcsaber-7-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-arcsaber-7-play-arcsaber-7-04.jpg"
     ]
   },
   "power-cushion": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-power-cushion-pc-65-z3-badminton-court-shoes-navy-saxe",
     "images": [
-      "/admin/catalog/power-cushion-0.jpg",
-      "/admin/catalog/power-cushion-1.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z3-power-cushion-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-power-cushion-65-z3-power-cushion-02-ban-jpg.jpg"
     ]
   },
   "exbolt-65": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-exbolt-65-10m-badminton-string",
     "images": [
-      "/admin/catalog/exbolt-65-0.jpg",
-      "/admin/catalog/exbolt-65-1.jpg",
-      "/admin/catalog/exbolt-65-2.jpg",
-      "/admin/catalog/exbolt-65-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-65-exbolt-65-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-65-exbolt-65-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-65-exbolt-65-03-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-exbolt-65-exbolt-65-04-ban-jpg.jpg"
     ]
   },
   "super-grap": {
     "source": "https://www.badmintonwarehouse.com/products/yonex-badminton-grap",
     "images": [
-      "/admin/catalog/super-grap-0.jpg",
-      "/admin/catalog/super-grap-1.jpg",
-      "/admin/catalog/super-grap-2.jpg",
-      "/admin/catalog/super-grap-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-super-grap-3-cuon-super-grap-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-super-grap-3-cuon-super-grap-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-super-grap-3-cuon-super-grap-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/yonex-super-grap-3-cuon-super-grap-04.jpg"
     ]
   },
   "honor-s6": {
     "images": [
-      "/admin/catalog/honor-s6-0.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/kawasaki-honor-s6-honor-s6-01.jpg"
     ],
     "source": "https://www.badminton-total.com/produkt/kawasaki-honor-s6/"
   },
   "court-shirt": {
     "images": [
-      "/admin/catalog/court-shirt-0.jpg",
-      "/admin/catalog/court-shirt-1.jpg",
-      "/admin/catalog/court-shirt-2.jpg",
-      "/admin/catalog/court-shirt-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-court-essential-tee-court-shirt-01-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-court-essential-tee-court-shirt-02-ban-jpg.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-court-essential-tee-court-shirt-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/victor-court-essential-tee-court-shirt-04.jpg"
     ],
     "source": "https://www.badmintonwarehouse.com/products/victor-t-65000td-badminton-t-shirt-french-emerald"
   },
   "wave-claw": {
     "images": [
-      "/admin/catalog/wave-claw-0.jpg",
-      "/admin/catalog/wave-claw-1.jpg",
-      "/admin/catalog/wave-claw-2.jpg",
-      "/admin/catalog/wave-claw-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/mizuno-wave-claw-neo-wave-claw-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/mizuno-wave-claw-neo-wave-claw-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/mizuno-wave-claw-neo-wave-claw-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/mizuno-wave-claw-neo-wave-claw-04.jpg"
     ],
     "source": "https://joybadminton.com/products/mizuno-wave-claw-neo-3-wide-white-lime"
   },
   "court-bag": {
     "images": [
-      "/admin/catalog/court-bag-0.jpg",
-      "/admin/catalog/court-bag-1.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-tour-racket-bag-court-bag-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-tour-racket-bag-court-bag-02.jpg"
     ],
     "source": "https://joybadminton.com/products/li-ning-chiharu-shida-retangular-racket-bag-ablw117-1n-white"
   },
   "aeronaut-9000": {
     "source": "https://prokicksports.com/products/li-ning-aeronaut-9000c-combat-badminton-racquet-black-navy",
     "images": [
-      "/admin/catalog/aeronaut-9000-0.jpg",
-      "/admin/catalog/aeronaut-9000-1.jpg",
-      "/admin/catalog/aeronaut-9000-2.jpg",
-      "/admin/catalog/aeronaut-9000-3.jpg"
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-aeronaut-9000c-aeronaut-9000-01.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-aeronaut-9000c-aeronaut-9000-02.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-aeronaut-9000c-aeronaut-9000-03.jpg",
+      "https://res.cloudinary.com/ir29waa7/image/upload/li-ning-aeronaut-9000c-aeronaut-9000-04.jpg"
     ]
   }
 }

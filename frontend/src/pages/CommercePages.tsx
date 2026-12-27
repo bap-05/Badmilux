@@ -1,19 +1,25 @@
-import {useAdminData} from './adminData'
-import {cardSetting} from './AdminPaymentMethods'
-import {usePromotion} from '../utils/promotions'
-import {OfferPrice} from '../components/OfferPrice'
+import { OrderStatus } from './OrderStatus'
+import { AddressFields } from '../components/AddressFields'
+import { ask, notify } from '../components/feedback'
+import { registerCheckout, useCustomerOrders, writeOrder, stages } from './orderFlow'
+import type { DemoOrder } from '../types/shop'
+import { useAdminData } from './adminData'
+import { cardSetting } from './AdminPaymentMethods'
+import { usePromotion } from '../utils/promotions'
+import { CartPrices } from '../components/OfferPrice'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, CheckCircle2, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
 import { Badge, Breadcrumb, Button, EmptyState, Input } from '../components/ui'
-import { cartTotal, unitPrice,useShop } from '../stores/shop'
+import { priceCart, useShop } from '../stores/shop'
 import { money, shortDate } from '../utils/format'
 
 export function CartPage() {
   const { cart, updateQuantity, removeFromCart } = useShop()
-  usePromotion();const total=cartTotal(cart)
+  usePromotion()
+  const { items, total } = priceCart(cart)
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Giỏ hàng' }]} />
@@ -27,7 +33,7 @@ export function CartPage() {
       ) : (
         <div className="cart-layout">
           <div className="cart-lines">
-            {cart.map((line) => {
+            {items.map((line) => {
               const product = products.find((item) => item.id === line.productId)!
               return (
                 <div className="cart-line" key={line.key}>
@@ -40,7 +46,7 @@ export function CartPage() {
                       <Link to={`/san-pham/${product.id}`}>{product.name}</Link>
                     </h2>
                     <p>{line.variant}</p>
-                    <OfferPrice product={product} extra={line.extraPrice} variant={line.variant}/>
+                    <CartPrices line={line} />
                   </div>
                   <div className="cart-line-actions">
                     <div className="quantity">
@@ -59,7 +65,7 @@ export function CartPage() {
                         <Plus size={15} />
                       </button>
                     </div>
-                    <strong>{money(unitPrice(line) * line.quantity)}</strong>
+                    <strong>{money(line.lineTotal)}</strong>
                     <button className="text-link remove" onClick={() => removeFromCart(line.key)}>
                       <Trash2 size={14} /> Xóa
                     </button>
@@ -85,15 +91,10 @@ export function CartPage() {
               <span>Tổng dự kiến</span>
               <strong>{money(total + (total >= 2000000 ? 0 : 30000))}</strong>
             </div>
-            <Link
-              className="btn btn-primary full-width"
-              to='/thanh-toan'
-            >
+            <Link className="btn btn-primary full-width" to="/thanh-toan">
               <ShoppingBag size={18} /> Thanh toán
             </Link>
-            <p className="demo-note">
-              Kiểm tra lựa chọn của bạn trước khi tiếp tục.
-            </p>
+            <p className="demo-note">Kiểm tra lựa chọn của bạn trước khi tiếp tục.</p>
           </aside>
         </div>
       )}
@@ -105,44 +106,58 @@ export function CheckoutPage() {
   const [paymentError, setPaymentError] = useState('')
   const { cart, profile, addresses, placeDemoOrder } = useShop(),
     navigate = useNavigate()
-  const [cardPublished]=useAdminData(cardSetting,true);const [requestedPayment, setPayment] = useState('cod'),
+  const [cardPublished] = useAdminData(cardSetting, true)
+  const [requestedPayment, setPayment] = useState('cod'),
     [addressId, setAddressId] = useState(addresses.find((item) => item.isDefault)?.id ?? 'new')
-  const payment=cardPublished?requestedPayment:"cod";
+  const payment = cardPublished ? requestedPayment : 'cod'
   const address = addresses.find((item) => item.id === addressId)
-  usePromotion();const subtotal = cartTotal(cart),
+  usePromotion()
+  const { items, total: subtotal } = priceCart(cart),
     shipping = subtotal >= 2000000 ? 0 : 30000,
-    total=subtotal+shipping
+    total = subtotal + shipping
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setPaymentError('')
-    if (import.meta.env.PROD) { setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.'); return }
-    if(payment==='card'&&localStorage.getItem(cardSetting)==='false'){setPayment('cod');setPaymentError('Thẻ đang tạm dừng. Vui lòng xác nhận thanh toán COD.');return}
+    if (import.meta.env.PROD) {
+      setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.')
+      return
+    }
+    if (payment === 'card' && localStorage.getItem(cardSetting) === 'false') {
+      setPayment('cod')
+      setPaymentError('Thẻ đang tạm dừng. Vui lòng xác nhận thanh toán COD.')
+      return
+    }
     if (payment === 'card' && paymentResult !== 'success') {
       setPaymentError(
         paymentResult === 'cancel'
-          ? "Đã hủy thanh toán. Giỏ hàng được giữ lại."
-          : "Thanh toán thất bại. Hãy thử lại hoặc chọn phương thức khác.",
+          ? 'Đã hủy thanh toán. Giỏ hàng được giữ lại.'
+          : 'Thanh toán thất bại. Hãy thử lại hoặc chọn phương thức khác.',
       )
       return
     }
     const data = new FormData(event.currentTarget),
-      id = `BL-${Date.now().toString(36).toUpperCase()}`
-    placeDemoOrder({
+      placedAt = new Date(),
+      id = `BL-${placedAt.getTime().toString(36).toUpperCase()}`
+    const order: DemoOrder = {
       id,
-      date: new Date().toISOString(),
+      date: placedAt.toISOString(),
       status: 'Chờ xác nhận',
       total,
-      items: cart.map(line=>({...line,unitPrice:unitPrice(line)})),
+      items,
       name: String(data.get('name')),
       address: String(data.get('address')),
       phone: String(data.get('phone')),
       note: String(data.get('note') ?? ''),
-      paymentStatus: payment === 'cod' ? 'Chưa thanh toán' : "Thành công",
-      payment:
-        payment === 'cod'
-          ? "Thanh toán khi nhận hàng"
-          : "Thẻ ngân hàng",
-    })
+      paymentStatus: payment === 'cod' ? 'Chưa thanh toán' : 'Thành công',
+      payment: payment === 'cod' ? 'Thanh toán khi nhận hàng' : 'Thẻ ngân hàng',
+    }
+    try {
+      registerCheckout(order)
+      placeDemoOrder(order)
+    } catch (error) {
+      setPaymentError((error as Error).message)
+      return
+    }
     navigate(`/dat-hang-thanh-cong/${id}`)
   }
   if (!cart.length)
@@ -201,14 +216,7 @@ export function CheckoutPage() {
                 required
               />
               <div className="span-two">
-                <Input
-                  label="Địa chỉ nhận hàng"
-                  name="address"
-                  defaultValue={address?.detail ?? ''}
-                  placeholder="Số nhà, đường, phường/xã, tỉnh/thành"
-                  required
-                  minLength={10}
-                />
+                <AddressFields detail={address?.detail} />
               </div>
               <div className="span-two">
                 <Input
@@ -222,56 +230,56 @@ export function CheckoutPage() {
           <section className="form-panel">
             <h2>Phương thức thanh toán</h2>
             {[
-              ['cod', 'Thanh toán khi nhận hàng', "thanh toán bằng tiền mặt"],
-              [
-                'card',
-                "Thẻ ngân hàng · Stripe",
-                "giao diện, không nhập thông tin thẻ",
-              ],
-            ].filter(([value])=>value==='cod'||cardPublished).map(([value, title, description]) => (
-              <label
-                className={`payment-option ${payment === value ? 'selected' : ''}`}
-                key={value}
-              >
-                <input
-                  type="radio"
-                  name="payment"
-                  value={value}
-                  checked={payment === value}
-                  onChange={() => setPayment(value)}
-                />
-                <span>
-                  <strong>{title}</strong>
-                  <small>{description}</small>
-                </span>
-              </label>
-            ))}
+              ['cod', 'Thanh toán khi nhận hàng', 'thanh toán bằng tiền mặt'],
+              ['card', 'Thẻ ngân hàng · Stripe', 'giao diện, không nhập thông tin thẻ'],
+            ]
+              .filter(([value]) => value === 'cod' || cardPublished)
+              .map(([value, title, description]) => (
+                <label
+                  className={`payment-option ${payment === value ? 'selected' : ''}`}
+                  key={value}
+                >
+                  <input
+                    type="radio"
+                    name="payment"
+                    value={value}
+                    checked={payment === value}
+                    onChange={() => setPayment(value)}
+                  />
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{description}</small>
+                  </span>
+                </label>
+              ))}
             {payment === 'card' && (
               <div className="demo-card">
                 <span>BADMILUX / PAYMENT</span>
                 <strong>•••• •••• •••• 0000</strong>
                 <small>Thông tin thanh toán sẽ được xác nhận trước khi hoàn tất.</small>
-                {import.meta.env.DEV && <label className="field">
-                  <span>Trạng thái thanh toán</span>
-                  <select
-                    value={paymentResult}
-                    onChange={(event) => {
-                      setPaymentResult(event.target.value)
-                      setPaymentError('')
-                    }}
-                  >
-                    <option value="success">Thành công</option>
-                    <option value="failed">Thẻ bị từ chối</option>
-                    <option value="cancel">Người dùng hủy</option>
-                  </select>
-                </label>}
+                {import.meta.env.DEV && (
+                  <label className="field">
+                    <span>Trạng thái thanh toán</span>
+                    <select
+                      value={paymentResult}
+                      onChange={(event) => {
+                        setPaymentResult(event.target.value)
+                        setPaymentError('')
+                      }}
+                    >
+                      <option value="success">Thành công</option>
+                      <option value="failed">Thẻ bị từ chối</option>
+                      <option value="cancel">Người dùng hủy</option>
+                    </select>
+                  </label>
+                )}
               </div>
             )}
           </section>
         </div>
         <aside className="order-summary">
           <h2>Lựa chọn của bạn</h2>
-          {cart.map((line) => {
+          {items.map((line) => {
             const product = products.find((item) => item.id === line.productId)!
             return (
               <div className="checkout-item" key={line.key}>
@@ -279,7 +287,7 @@ export function CheckoutPage() {
                 <div>
                   <strong>{product.name}</strong>
                   <small>
-                    {line.quantity} × {money(unitPrice(line))}
+                    <CartPrices line={line} />
                   </small>
                   <small>{line.variant}</small>
                 </div>
@@ -317,8 +325,10 @@ export function CheckoutPage() {
   )
 }
 export function OrderSuccessPage() {
-  const { id } = useParams(),
-    order = useShop((state) => state.orders.find((item) => item.id === id))
+  const { id, token } = useParams()
+  const { orders } = useCustomerOrders(token)
+  const order = token ? orders[0] : orders.find((item) => item.id === id)
+
   if (!order)
     return (
       <div className="container page-space">
@@ -352,7 +362,7 @@ export function OrderSuccessPage() {
         </div>
         <div>
           <span>Trạng thái</span>
-          <Badge>{order.status}</Badge>
+          <OrderStatus status={order.status} />
         </div>
       </div>
       <div className="button-row">
@@ -367,8 +377,10 @@ export function OrderSuccessPage() {
   )
 }
 export function OrderDetailPage() {
-  const { id } = useParams(),
-    order = useShop((state) => state.orders.find((item) => item.id === id))
+  const { id, token } = useParams()
+  const { orders, shared } = useCustomerOrders(token)
+  const order = token ? orders[0] : orders.find((item) => item.id === id)
+  const record = shared.find((r) => r.id === order?.id)
   if (!order)
     return (
       <EmptyState
@@ -385,18 +397,48 @@ export function OrderDetailPage() {
           <h1>{order.id}</h1>
           <p>{shortDate(order.date)}</p>
         </div>
-        <Badge>{order.status}</Badge>
+        <OrderStatus status={order.status} />
       </div>
-      <div className="order-timeline">
-        {['Chờ xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Đã giao'].map((status, index) => (
-          <div key={status} className={order.status === 'Đã giao' || index === 0 ? 'complete' : ''}>
-            <span>
-              <Check size={14} />
-            </span>
-            <small>{status}</small>
-          </div>
-        ))}
-      </div>
+      {record && ['Đã giao', 'Chờ xác nhận', 'Đã xác nhận'].includes(record.status) && (
+        <Button
+          onClick={async () => {
+            const delivered = record.status === 'Đã giao'
+            if (
+              !(await ask(
+                delivered ? 'Bạn đã nhận đủ sản phẩm trong đơn này?' : 'Bạn muốn hủy đơn này?',
+              ))
+            )
+              return
+            try {
+              writeOrder(
+                { ...record, status: delivered ? 'Hoàn thành' : 'Đã hủy' },
+                record,
+                delivered,
+              )
+              notify(delivered ? 'Đã xác nhận nhận hàng.' : 'Đã hủy đơn hàng.')
+            } catch (error) {
+              notify((error as Error).message)
+            }
+          }}
+        >
+          {record.status === 'Đã giao' ? 'Đã nhận được hàng' : 'Hủy đơn hàng'}
+        </Button>
+      )}
+      {stages.includes(order.status) && (
+        <div
+          className="order-timeline"
+          style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(100px,1fr))' }}
+        >
+          {stages.map((status, index) => (
+            <div key={status} className={index <= stages.indexOf(order.status) ? 'complete' : ''}>
+              <span>
+                <Check size={14} />
+              </span>
+              <small>{status}</small>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="form-panel">
         <h2>Sản phẩm đã chọn</h2>
         {order.items.map((line) => {
@@ -405,11 +447,16 @@ export function OrderDetailPage() {
             <div className="order-product" key={line.key}>
               <ProductArt product={product} />
               <div>
-                <h3>{product.name}</h3>
+                <h3>{line.name || product?.name || line.productId}</h3>
                 <p>{line.variant}</p>
                 <span>Số lượng: {line.quantity}</span>
               </div>
-              <strong>{money((line.unitPrice??(product.price + line.extraPrice)) * line.quantity)}</strong>
+              <strong>
+                {money(
+                  line.lineTotal ??
+                    (line.unitPrice ?? (product?.price ?? 0) + line.extraPrice) * line.quantity,
+                )}
+              </strong>
             </div>
           )
         })}

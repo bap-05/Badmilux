@@ -1,0 +1,34 @@
+[data-order-status="Chờ xác nhận"] { --order-tone: #895600; }
+[data-order-status="Đã xác nhận"] { --order-tone: #2457bc; }
+[data-order-status="Đang chuẩn bị"] { --order-tone: #783bb2; }
+[data-order-status="Đang giao"] { --order-tone: #006982; }
+[data-order-status="Đã giao"] { --order-tone: #007367; }
+[data-order-status="Hoàn thành"] { --order-tone: #187039; }
+[data-order-status="Giao thất bại"] { --order-tone: #ae420a; }
+[data-order-status="Hoàn hàng"] { --order-tone: #a12468; }
+[data-order-status="Hoàn tiền"] { --order-tone: #4845a6; }
+[data-order-status="Đã hủy"] { --order-tone: #bc202b; }
+
+.badge.order-status,
+.order-filter-strip button[data-order-status] span {
+  color: var(--order-tone, #475569);
+  background: color-mix(in srgb, currentColor 11%, white);
+  font-weight: 600;
+}
+.badge.order-status {
+  gap: 6px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.badge.order-status::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.order-filter-strip button[data-order-status][aria-pressed=true] span {
+  background: var(--order-tone, #475569);
+  color: white;
+}

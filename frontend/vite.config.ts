@@ -9,6 +9,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'address-regions': ['./src/pages/regions.json'],
           motion: ['framer-motion'],
         },
       },

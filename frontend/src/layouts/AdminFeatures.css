@@ -62,6 +62,11 @@
   width: 82px;
   padding: 8px;
 }
+.studio .brand-logo-url {
+  max-width: 300px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .studio .inventory {
   margin-top: 20px;
 }
@@ -956,3 +961,22 @@
 @media(max-width:1050px){.studio .pay-workspace{grid-template-columns:1fr}}
 @media(max-width:680px){.studio .pay-list>div{grid-template-columns:1fr auto;gap:8px}.studio .pay-list strong{grid-column:1/-1}}
 .studio .pay-workspace{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.studio .pay-drafts{grid-column:1/-1}.studio .pay-drafts small{color:var(--muted)}.studio .proposal-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;border-top:1px solid var(--border);padding:14px 0}.studio .proposal-row strong,.studio .proposal-row>div{display:flex;align-items:center;gap:9px}.studio .proposal-row span{color:var(--muted)}.studio .proposal-row>div{margin-left:auto}.studio .proposal-row button{padding:8px 12px;border:1px solid var(--border);border-radius:8px}.studio .proposal-row .confirm-proposal{background:var(--action);color:var(--contrast)}@media(max-width:1050px){.studio .pay-workspace{grid-template-columns:1fr}}
+.studio dialog.stock-dialog{margin:auto;inset:0;width:min(530px,94vw);height:fit-content;max-height:90dvh;overflow:auto;border-radius:18px;box-shadow:0 18px 70px #0004}
+.studio .stock-dialog header{display:flex;justify-content:space-between;align-items:center}
+.studio .stock-dialog form>p{margin:8px 0 12px}
+.studio .stock-dialog form>h3{margin-top:20px}
+.studio .stock-dialog form>.solid{width:100%}
+.studio .stock-dialog label :is(select,input){width:100%;border:1px solid var(--border);padding:10px;border-radius:9px}
+
+.studio .profile-grid:has(.mail-list) {align-items:start}
+.studio .profile-grid .letter {margin:0;align-self:start;min-width:0;overflow-wrap:anywhere}
+.studio .mail-list {max-height:70dvh;overflow:auto}
+.studio select[data-account-state] {
+  --status:#ce3434;
+  background:color-mix(in srgb,var(--status) 12%,var(--surface));
+  border-color:color-mix(in srgb,var(--status) 48%,var(--border));
+  color:color-mix(in srgb,var(--status) 65%,var(--text));font-weight:600
+}
+.studio select[data-account-state="Hoạt động"] {--status:#119860}
+.studio select[data-account-state="Tạm khóa"] {--status:#e68411}
+.studio select[data-account-state] option {background:var(--surface);color:var(--text)}

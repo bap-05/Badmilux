@@ -1,0 +1,232 @@
+ï»¿.admin-modal .promo-scope {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.admin-modal .promo-scope button {
+  flex: 1;
+  border-radius: 10px;
+  padding: 12px 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.admin-modal .promo-scope [aria-pressed='true'] {
+  background: #116748;
+  color: #fff;
+}
+.admin-modal .promo-item {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  background: var(--surface);
+}
+.admin-modal .promo-item header,
+.admin-modal .promo-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-modal .promo-item header strong {
+  flex: 1;
+}
+.admin-modal .promo-item header img {
+  width: 44px;
+  height: 44px;
+  background: white;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.admin-modal .promo-item button,
+.admin-modal .promo-item summary {
+  color: var(--ink-focus);
+  cursor: pointer;
+  font-weight: 600;
+}
+.admin-modal .promo-choice :is(input, select) {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+}
+.admin-modal .promo-choice input {
+  width: 80px;
+  margin-right: 6px;
+}
+.admin-modal .promo-choice select {
+  flex: 1;
+  min-width: 150px;
+}
+.admin-modal .promo-item details .promo-choice {
+  margin: 10px 0;
+}
+.admin-modal .promo-item small {
+  display: block;
+  color: var(--muted);
+}
+.admin-modal .promo-products button[aria-pressed='true'] small {
+  color: var(--ink-focus);
+  font-weight: 700;
+}
+.admin-modal .promo-overrides [role='alert'] {
+  color: var(--ink-focus);
+}
+.modal.admin-modal:has(.promo-picker) {
+  width: min(1260px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+}
+.admin-modal .promo-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.admin-modal .promo-library,
+.admin-modal .promo-selected {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.admin-modal .promo-picker :is(.promo-products, .picked-products) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-height: 54dvh;
+}
+.admin-modal .promo-picker .promo-photo :is(img, svg) {
+  height: 72px;
+}
+.admin-modal .promo-selected {
+  overflow: auto;
+  max-height: 68dvh;
+  background: var(--background);
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.admin-modal .promo-limit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.admin-modal .promo-limit select {
+  flex: 1;
+  min-width: 148px;
+}
+.admin-modal .promo-limit :is(input, select) {
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.admin-modal .promo-limit input {
+  width: 85px;
+}
+.admin-modal .promo-sku {
+  padding: 6px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.admin-modal .promo-picker .promo-products button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding: 6px;
+}
+.admin-modal .promo-picker .promo-products small {
+  font-size: 11px;
+}
+
+.admin-modal .promo-picker .picked-products {
+  display: grid;
+  gap: 8px;
+  max-height: none;
+  align-items: start;
+}
+.admin-modal .picked-products .promo-item {
+  grid-column: 1/-1;
+}
+.admin-modal .discount-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+}
+.admin-modal .discount-card strong {
+  overflow-wrap: anywhere;
+  min-height: 2.6em;
+}
+.admin-modal .discount-card .promo-photo {
+  position: relative;
+  display: grid;
+  background: white;
+  border-radius: 8px;
+}
+.admin-modal .discount-card .promo-photo button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  background: #eaf1ee;
+  color: #183b30;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 17px;
+}
+.admin-modal .discount-card .inline-discount {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.admin-modal .inline-discount span {
+  flex: 1;
+  min-width: 34px;
+  overflow-wrap: anywhere;
+}
+.admin-modal .discount-card .inline-discount input {
+  width: 42px;
+  min-width: 0;
+  padding: 5px 2px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  appearance: textfield;
+}
+.inline-discount input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.admin-modal .limit-toggle {
+  padding: 6px 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--ink-focus);
+}
+.admin-modal .limit-toggle[aria-expanded='true'] {
+  background: #116748;
+  color: white;
+}
+@media (max-width: 980px) {
+  .admin-modal .promo-picker {
+    grid-template-columns: 1fr;
+  }
+  .admin-modal .promo-picker :is(.promo-products, .picked-products) {
+    max-height: 36dvh;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-modal .promo-picker :is(.promo-products, .picked-products) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

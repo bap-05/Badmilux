@@ -6,7 +6,7 @@ export function OfferPrice({
   variant,
   extra = 0,
 }: {
-  product: Product
+  product: Pick<Product, 'id' | 'price' | 'category'>
   variant?: string
   extra?: number
 }) {
@@ -22,6 +22,29 @@ export function OfferPrice({
             −{price.rate}% · Tiết kiệm {money(price.saving)}
           </small>
         </>
+      )}
+    </span>
+  )
+}
+
+export function CartPrices({
+  line,
+}: {
+  line: { quantity: number; discounted: number; unitPrice: number; base: number }
+}) {
+  const regular = line.quantity - line.discounted
+  return (
+    <span className="offer-price">
+      {line.discounted > 0 && (
+        <strong>
+          {line.discounted} × {money(line.unitPrice)} (ưu đãi)
+        </strong>
+      )}
+      {regular > 0 && (
+        <span>
+          {regular} × {money(line.base)}
+          {line.discounted > 0 ? ' (giá gốc)' : ''}
+        </span>
       )}
     </span>
   )

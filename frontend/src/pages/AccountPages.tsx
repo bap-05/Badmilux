@@ -1,7 +1,13 @@
-import { useState, type FormEvent, type ChangeEvent } from 'react'
+import { OrderStatus } from './OrderStatus'
+import { AddressFields } from '../components/AddressFields'
+import { useCustomerOrders, labelStatus, states } from './orderFlow'
+import './OrderFilters.css'
+import { useLayoutEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
 import { Link, NavLink, Outlet, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   LayoutDashboard,
   LogOut,
@@ -45,9 +51,9 @@ export function AccountLayout() {
             <NavLink to="/tai-khoan/don-hang">
               <Package size={18} /> Đơn hàng của tôi
             </NavLink>
-            <Link to="/yeu-thich">
+            <NavLink to="/tai-khoan/yeu-thich">
               <Heart size={18} /> Sản phẩm yêu thích
-            </Link>
+            </NavLink>
             <button
               onClick={() => {
                 signIn(false)
@@ -66,7 +72,8 @@ export function AccountLayout() {
   )
 }
 export function ProfilePage() {
-  const { profile, saveProfile, setAvatar, orders, addresses, favorites } = useShop()
+  const { profile, saveProfile, setAvatar, addresses, favorites } = useShop()
+  const {orders}=useCustomerOrders()
   const [avatarError, setAvatarError] = useState('')
   const changeAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -120,7 +127,7 @@ export function ProfilePage() {
       <div className="profile-shortcuts" aria-label="Truy cập nhanh">
         <Link to="/tai-khoan/don-hang"><span className="profile-shortcut-icon"><Package size={20} /></span><span><small>HÀNH TRÌNH CỦA BẠN</small><strong>Đơn hàng <span>{orders.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
         <Link to="/tai-khoan/dia-chi"><span className="profile-shortcut-icon"><MapPin size={20} /></span><span><small>GIAO ĐẾN BẠN</small><strong>Địa chỉ <span>{addresses.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
-        <Link to="/yeu-thich"><span className="profile-shortcut-icon"><Heart size={20} /></span><span><small>DANH SÁCH CỦA BẠN</small><strong>Yêu thích <span>{favorites.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
+        <Link to="/tai-khoan/yeu-thich"><span className="profile-shortcut-icon"><Heart size={20} /></span><span><small>DANH SÁCH CỦA BẠN</small><strong>Yêu thích <span>{favorites.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
       </div>
       <form className="form-panel profile-form" onSubmit={submit}>
         <div className="profile-form-heading"><div><p className="eyebrow">THE DETAILS</p><h2>Thông tin cá nhân<span>.</span></h2><p>Cập nhật thông tin để Badmilux hiểu bạn hơn.</p></div><div className="profile-form-symbol"><UserRound size={21} /></div></div>
@@ -216,13 +223,7 @@ export function AddressesPage() {
             defaultValue={editing?.phone}
             required
           />
-          <Input
-            label="Địa chỉ chi tiết"
-            name="detail"
-            defaultValue={editing?.detail}
-            minLength={10}
-            required
-          />
+          <AddressFields key={editing?.id || "new"} name="detail" detail={editing?.detail}/>
           <label className="check-field">
             <input type="checkbox" name="default" defaultChecked={editing?.isDefault} />
             <span>Đặt làm địa chỉ mặc định</span>
@@ -250,7 +251,45 @@ export function AddressesPage() {
   )
 }
 export function OrdersPage() {
-  const orders = useShop((state) => state.orders)
+  const { orders } = useCustomerOrders()
+  const [params, setParams] = useSearchParams()
+  const active = states.find((status) => status === params.get('status')) || ''
+  const visible = active ? orders.filter((order) => order.status === active) : orders
+  const strip = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  useLayoutEffect(() => {
+    const list = strip.current!
+    const update = () => {
+      setEdges({
+        left: list.scrollLeft > 1,
+        right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1,
+      })
+    }
+    const reveal = () => {
+      const selected = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!
+      if (selected.offsetLeft < list.scrollLeft)
+        list.scrollLeft = selected.offsetLeft
+      else if (selected.offsetLeft + selected.offsetWidth > list.scrollLeft + list.clientWidth)
+        list.scrollLeft = selected.offsetLeft + selected.offsetWidth - list.clientWidth
+      update()
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(list)
+    list.addEventListener('scroll', update)
+    reveal()
+    return () => {
+      observer.disconnect()
+      list.removeEventListener('scroll', update)
+    }
+  }, [active, orders.length])
+
+  function filter(status: string) {
+    const next = new URLSearchParams(params)
+    if (status) next.set('status', status)
+    else next.delete('status')
+    setParams(next, { replace: true, preventScrollReset: true })
+  }
   return (
     <>
       <div className="page-heading">
@@ -258,15 +297,37 @@ export function OrdersPage() {
         <h1>Những lựa chọn đã qua.</h1>
         <p>Theo dõi các đơn hàng của bạn.</p>
       </div>
-      {orders.length ? (
-        orders.map((order) => (
+      <div className="order-filters" role="group" aria-label="Lọc theo trạng thái đơn hàng">
+        <button type="button" className="order-scroll" disabled={!edges.left}
+          aria-label="Xem trạng thái trước" onClick={() => strip.current?.scrollBy({ left: -260 })}>
+          <ChevronLeft size={18} />
+        </button>
+        <div className="order-filter-strip" ref={strip}>
+          {['', ...states].map((status) => {
+            const count = status ? orders.filter((order) => order.status === status).length : orders.length
+            return (
+              <button type="button" key={status} data-order-status={status || undefined} aria-pressed={active === status}
+                onClick={() => filter(status)}>
+                {status || 'Tất cả'}
+                {count > 0 && <span>{count}</span>}
+              </button>
+            )
+          })}
+        </div>
+        <button type="button" className="order-scroll" disabled={!edges.right}
+          aria-label="Xem trạng thái tiếp theo" onClick={() => strip.current?.scrollBy({ left: 260 })}>
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      {visible.length ? (
+        visible.map((order) => (
           <article className="order-card" key={order.id}>
             <div className="order-card-top">
               <div>
                 <strong>{order.id}</strong>
                 <small>{shortDate(order.date)}</small>
               </div>
-              <Badge>{order.status}</Badge>
+              <OrderStatus status={order.status} />
             </div>
             <div className="order-card-content">
               <Package size={32} strokeWidth={1.2} />
@@ -281,6 +342,12 @@ export function OrdersPage() {
             </Link>
           </article>
         ))
+      ) : active ? (
+        <div className="order-filter-empty" role="status">
+          <Package size={36} strokeWidth={1.4} />
+          <p>Chưa có đơn hàng ở trạng thái “{labelStatus(active)}”.</p>
+          <button className="text-link" onClick={() => filter('')}>Xem tất cả đơn hàng</button>
+        </div>
       ) : (
         <EmptyState title="Bạn chưa có đơn hàng" />
       )}

@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+/backend/certs/aiven-ca.pem
 node_modules/
 dist/
 .venv/
