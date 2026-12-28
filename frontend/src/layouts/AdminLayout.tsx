@@ -1,3 +1,4 @@
+import { Avatar } from '../pages/AdminProfile'
 import { Suspense } from 'react'
 import { Alerts } from '../pages/AdminInbox'
 import { initialCatalog } from '../pages/adminData'
@@ -196,10 +197,7 @@ export default function AdminLayout() {
             </select>
           </label>
           <Link className="initial" aria-label="Hồ sơ" to={'/admin/nguoi-dung?ho-so=' + actor}>
-            {team.people
-              .find((p) => p.id === actor)
-              ?.name.split(' ')
-              .at(-1)?.[0] || 'A'}
+            <Avatar person={team.people.find((p) => p.id === actor)} />
           </Link>
           <button
             aria-label="Đăng xuất"

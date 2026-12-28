@@ -86,7 +86,10 @@ class ProductVariant(Base):
 class ProductImage(Base):
     __tablename__ = "hinh_anh_san_pham"
     __table_args__ = (
-        UniqueConstraint("san_pham_id", "thu_tu", name="uq_hinh_anh_san_pham_thu_tu"),
+        Index("uq_anh_thu_tu_theo_bien_the", "san_pham_id",
+              text("(COALESCE(bien_the_id, -1))"), "thu_tu", unique=True),
+        Index("uq_anh_dai_dien_san_pham", "san_pham_id",
+              text("(CASE WHEN anh_dai_dien = 1 THEN 1 ELSE NULL END)"), unique=True),
         Index("ix_hinh_anh_san_pham_bien_the", "bien_the_id", "san_pham_id"),
         ForeignKeyConstraint(
             ["bien_the_id", "san_pham_id"], ["bien_the_san_pham.id", "bien_the_san_pham.san_pham_id"],
@@ -99,6 +102,7 @@ class ProductImage(Base):
     variant_id: Mapped[int | None] = mapped_column("bien_the_id", BigInteger)
     url: Mapped[str] = mapped_column("duong_dan", String(500))
     position: Mapped[int] = mapped_column("thu_tu", Integer)
+    is_cover: Mapped[bool] = mapped_column("anh_dai_dien", server_default=text("0"))
 
 
 class ProductView(Base):

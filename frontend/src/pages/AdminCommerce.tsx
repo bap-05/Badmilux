@@ -1,7 +1,7 @@
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
 import { editable, states as orderStates, stages, lines, labelStatus } from './orderFlow'
-import { AdminImage, ImageEditor } from './AdminImages'
-import { images as photos, useCatalog, variants } from './adminData'
+import { AdminImage, CoverPicker } from './AdminImages'
+import { images as photos, productCover, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -82,8 +82,7 @@ function Detail({
 }) {
   const [issue, setIssue] = useState('')
   const [catalog, update] = useCatalog()
-  const [draftImages, setDraft] = useState(photos(r)),
-    [uploading, waitUpload] = useState(false)
+  const [draft, setDraft] = useState(productCover(r))
   const [editing, start] = useState(false)
   const [i, set] = useState(0),
     images = photos(r),
@@ -96,21 +95,19 @@ function Detail({
         <button aria-label="Quay lại" onClick={back}>
           <ChevronLeft />
         </button>
-        <div>
-          {editing ? (
-            <input
-              aria-label="Tên sản phẩm"
-              name="name"
-              form="inline-product"
-              required
-              defaultValue={r.name}
-            />
-          ) : (
-            <h1>{order ? 'Đơn hàng #' + r.id : r.name}</h1>
-          )}
-          <small>{order ? 'Ngày đặt · ' + r.date : r.brand + ' · SKU ' + (r.sku || r.id)}</small>
-        </div>
-        {order ? <StatusPicker row={r} /> : <State value={status(r)} />}
+        {editing ? (
+          <h1>Chỉnh sửa sản phẩm</h1>
+        ) : (
+          <>
+            <div>
+              <h1>{order ? 'Đơn hàng #' + r.id : r.name}</h1>
+              <small>
+                {order ? 'Ngày đặt · ' + r.date : r.brand + ' · SKU ' + (r.sku || r.id)}
+              </small>
+            </div>
+            {order ? <StatusPicker row={r} /> : <State value={status(r)} />}
+          </>
+        )}
         <span className="grow" />
         {order ? (
           <button onClick={() => window.print()}>
@@ -124,10 +121,8 @@ function Detail({
         )}
         {editing ? (
           <>
-            <button disabled={uploading} onClick={() => start(false)}>
-              Hủy
-            </button>
-            <button type="submit" form="inline-product" disabled={uploading} className="solid">
+            <button onClick={() => start(false)}>Hủy</button>
+            <button type="submit" form="inline-product" className="solid">
               Lưu sản phẩm
             </button>
           </>
@@ -135,7 +130,7 @@ function Detail({
           <button
             disabled={order && !editable(r.status)}
             className="solid"
-            onClick={() => (order ? edit() : (setDraft(images), start(true)))}
+            onClick={() => (order ? edit() : (setDraft(productCover(r)), start(true)))}
           >
             <Pencil />
             Chỉnh sửa
@@ -217,15 +212,10 @@ function Detail({
           </div>
         </div>
       ) : (
-        <div className="split gallery">
+        <div className={editing ? 'split gallery product-edit' : 'split gallery'}>
           <div>
             {editing ? (
-              <ImageEditor
-                items={draftImages}
-                change={setDraft}
-                busy={uploading}
-                wait={waitUpload}
-              />
+              <CoverPicker row={r} value={draft} change={setDraft} />
             ) : (
               <>
                 {' '}
@@ -281,7 +271,12 @@ function Detail({
                     update(
                       catalog.map((x) =>
                         x.id === r.id
-                          ? { ...r, ...data, sku: data.sku.trim(), photos: draftImages.join('\n') }
+                          ? {
+                              ...r,
+                              ...data,
+                              sku: data.sku.trim(),
+                              ...productCover({ ...r, ...draft }),
+                            }
                           : x,
                       ),
                     )
@@ -293,10 +288,11 @@ function Detail({
               >
                 <div className="pair">
                   {[
+                    ['name', 'Tên sản phẩm'],
                     ['sku', 'SKU'],
-                    ['price', 'Giá bán'],
                     ['brand', 'Thương hiệu'],
                     ['category', 'Danh mục'],
+                    ['price', 'Giá bán (VND)'],
                     ['status', 'Trạng thái'],
                     ['barcode', 'Mã vạch'],
                   ].map(([k, label]) => (
@@ -344,7 +340,7 @@ function Detail({
                   Mô tả
                   <textarea
                     name="description"
-                    rows={5}
+                    rows={3}
                     defaultValue={r.description ?? p?.description}
                   />
                 </label>
@@ -408,8 +404,7 @@ function ProductForm({
   submit: (r: Row) => string | undefined
 }) {
   const [skuError, setSkuError] = useState('')
-  const [images, set] = useState(row ? photos(row) : []),
-    [busy, wait] = useState(false)
+  const [cover, pickCover] = useState(row ? productCover(row) : { coverVariant: '', coverUrl: '' })
   const [cats] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
   const [labels] = useLocalData('badmilux-admin-thuong-hieu', adminResources['thuong-hieu'].rows)
   function save(e: FormEvent<HTMLFormElement>) {
@@ -421,7 +416,7 @@ function ProductForm({
       ...data,
       id: row?.id || 'SP-' + crypto.randomUUID().slice(0, 8),
       sku: data.sku.trim(),
-      photos: images.join('\n'),
+      ...cover,
       stock: row?.stock ?? '0',
       status: !row
         ? 'Tạm ẩn'
@@ -444,14 +439,8 @@ function ProductForm({
         <button type="button" onClick={back}>
           Hủy
         </button>
-        {row && (
-          <button disabled={busy} value="draft">
-            Lưu nháp
-          </button>
-        )}
-        <button className="solid" disabled={busy}>
-          {row ? 'Lưu sản phẩm' : 'Tạo sản phẩm'}
-        </button>
+        {row && <button value="draft">Lưu nháp</button>}
+        <button className="solid">{row ? 'Lưu sản phẩm' : 'Tạo sản phẩm'}</button>
       </div>
       <div className="split">
         <div>
@@ -494,7 +483,11 @@ function ProductForm({
           </section>
           <section>
             <h2>Hình ảnh sản phẩm</h2>
-            <ImageEditor items={images} change={set} busy={busy} wait={wait} />{' '}
+            {row ? (
+              <CoverPicker row={row} value={cover} change={pickCover} />
+            ) : (
+              <p>Thêm ảnh vào biến thể sau khi tạo sản phẩm để chọn ảnh đại diện.</p>
+            )}{' '}
           </section>
           <p>Quản lý biến thể và nhập kho sau khi lưu sản phẩm.</p>
         </div>

@@ -1,7 +1,14 @@
 import { AdminImage, ImageEditor } from './AdminImages'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { attributes, images, variants, useCatalog, type Variant } from './adminData'
+import {
+  attributes,
+  productCover,
+  galleryOf,
+  variants,
+  useCatalog,
+  type Variant,
+} from './adminData'
 import { money } from '../utils/format'
 import { Pencil, Plus, X } from 'lucide-react'
 import type { AdminRow as Row } from '../mocks/admin'
@@ -84,6 +91,11 @@ export function AdminVariants({
     const next = v.id
       ? options.map((x) => (x.id === v.id ? updated : x))
       : [...options, { ...updated, id: crypto.randomUUID() }]
+    if (!warehouse && galleryOf(updated).length > 4) return error('Tối đa 4 ảnh mỗi biến thể.')
+    const cover = productCover(r)
+    const removed = cover.coverVariant === v.id && !galleryOf(updated).includes(cover.coverUrl)
+    if (removed && r.status === 'Đang bán' && !next.some((item) => galleryOf(item).length))
+      return error('Hãy thêm ảnh thay thế trước khi xóa ảnh cuối cùng.')
     const available = next.reduce((sum, item) => sum + item.stock, 0)
     const status =
       r.status === 'Đang bán' && available === 0
@@ -97,6 +109,9 @@ export function AdminVariants({
           x.id === r.id
             ? {
                 ...x,
+                ...(removed || !cover.coverUrl
+                  ? productCover({ ...r, options: JSON.stringify(next) })
+                  : cover),
                 status,
                 stock: String(next.reduce((a, b) => a + b.stock, 0)),
                 options: JSON.stringify(next),
@@ -127,7 +142,7 @@ export function AdminVariants({
                   stock: 0,
                   held: 0,
                   attrs: [],
-                  photo: images(product)[0] || '',
+                  photo: '',
                   history: [],
                 },
               })
@@ -260,10 +275,10 @@ export function AdminVariants({
             ) : (
               <div className="variant-body">
                 <ImageEditor
-                  items={v.gallery ?? (v.photo ? [v.photo] : [])}
+                  items={galleryOf(v)}
                   busy={busy}
                   wait={wait}
-                  suggestions={images(r)}
+
                   change={(gallery) => choose({ r, v: { ...v, gallery, photo: gallery[0] || '' } })}
                 />
                 <div>

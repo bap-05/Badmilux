@@ -6,7 +6,7 @@ import metadata from '../mocks/adminCatalog.json'
 import { catalogMediaUrl } from '../utils/catalogMedia'
 
 const media: Record<string, { images?: string[]; source: string }> = metadata
-export function images(r: Row) {
+function originalImages(r: Row) {
   const urls = r.photos === undefined ? media[r.id]?.images ?? [] : r.photos.split('\n').filter(Boolean)
   return urls.map(catalogMediaUrl)
 }
@@ -69,7 +69,8 @@ export function variants(r: Row): Variant[] {
       stock,
       held: Math.min(stock, j),
       price: +r.price,
-      photo: images(r)[j] || images(r)[0] || '',
+      gallery: originalImages(r).slice(0,4),
+      photo: originalImages(r)[0] || '',
       history: [{ date: 'Khởi tạo', delta: stock, note: 'Nhập đầu kỳ' }],
     }
   })
@@ -113,4 +114,21 @@ export async function imageFile(f: File) {
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
   img.close()
   return c.toDataURL('image/webp', 0.76)
+}
+
+export function galleryOf(v: Variant) {
+  return v.gallery ?? (v.photo ? [v.photo] : [])
+}
+
+export function productCover(r: Row) {
+  const options = variants(r)
+  const selected = options.find(v=>v.id===r.coverVariant && galleryOf(v).includes(r.coverUrl))
+  if (selected) return {coverVariant:selected.id, coverUrl:r.coverUrl}
+  const first = options.find(v=>galleryOf(v).length)
+  return {coverVariant:first?.id ?? '', coverUrl:first ? galleryOf(first)[0] : ''}
+}
+
+export function images(r: Row) {
+  const cover = productCover(r).coverUrl
+  return cover ? [cover] : []
 }

@@ -1,6 +1,8 @@
-﻿import { useState } from 'react'
-import { Upload, CloudUpload, X } from 'lucide-react'
-import { imageFile } from './adminData'
+﻿import { useState, useRef } from 'react'
+import { Images, Check, ChevronLeft, ChevronRight, CloudUpload, X } from 'lucide-react'
+import './AdminGallery.css'
+import type { AdminRow } from '../mocks/admin'
+import { imageFile, variants, galleryOf, productCover } from './adminData'
 import { database, prefix, LookImage as AdminImage } from '../components/LookImage'
 export { AdminImage }
 const cloudKey = 'badmilux-admin-cloudinary'
@@ -48,14 +50,14 @@ export function ImageEditor({
   change,
   busy,
   wait,
-  suggestions = [],
+
   single = false,
 }: {
   items: string[]
   change: (next: string[]) => void
   busy: boolean
   wait: (v: boolean) => void
-  suggestions?: string[]
+
   single?: boolean
 }) {
   const [url, input] = useState(''),
@@ -69,8 +71,8 @@ export function ImageEditor({
   async function add(files?: File[], main = false) {
     say('')
     if (busy) return
-    if (!main && items.length + (files?.length || 1) > 6)
-      return say('Tối đa 6 ảnh. Hãy xóa bớt trước khi thêm.')
+    if (!main && items.length + (files?.length || 1) > 4)
+      return say('Tối đa 4 ảnh. Hãy xóa bớt trước khi thêm.')
     wait(true)
     try {
       let added: string[]
@@ -104,6 +106,13 @@ export function ImageEditor({
       wait(false)
     }
   }
+  function move(from: number, to: number) {
+    if (busy || from === to || from < 0 || to < 0 || to >= items.length) return
+    const next = [...items]
+    next.splice(to, 0, ...next.splice(from, 1))
+    change(next)
+    say('')
+  }
   if (single)
     return (
       <div className="brand-picker">
@@ -135,57 +144,60 @@ export function ImageEditor({
       <div className="media-preview">
         {current ? <AdminImage src={current} alt="Ảnh xem trước" /> : 'Chưa có ảnh'}
       </div>
-      <div className="media-strip">
+      <div className="linebar">
+        <strong>Thứ tự ảnh · {items.length}/4</strong>
+        <small>Kéo ảnh hoặc dùng mũi tên</small>
+      </div>
+      <div className="sku-pics">
         {items.map((src, i) => (
-          <div key={src}>
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={current === src}
-              onClick={() => view(src)}
-            >
-              <AdminImage src={src} alt={'Xem ảnh ' + (i + 1)} />
+          <div
+            key={src + i}
+            draggable={!busy}
+            onDragStart={(e) => e.dataTransfer.setData('application/x-gallery-index', String(i))}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const from = e.dataTransfer.getData('application/x-gallery-index')
+              if (from) move(Number(from), i)
+            }}
+          >
+            <button type="button" aria-pressed={current === src} onClick={() => view(src)}>
+              <AdminImage src={src} alt={'Xem ảnh ' + (i + 1)} draggable={false} />
+              <b>{i + 1}</b>
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={'Xóa ảnh ' + (i + 1)}
-              onClick={() => change(items.filter((x) => x !== src))}
-            >
-              <X />
-            </button>
+            <nav>
+              <button
+                type="button"
+                disabled={busy || !i}
+                aria-label={'Dời trái ảnh ' + (i + 1)}
+                onClick={() => move(i, i - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={'Xóa ảnh ' + (i + 1)}
+                onClick={() => {
+                  change(items.filter((_, j) => i !== j))
+                  say('')
+                }}
+              >
+                <X />
+              </button>
+              <button
+                type="button"
+                disabled={busy || i === items.length - 1}
+                aria-label={'Dời phải ảnh ' + (i + 1)}
+                onClick={() => move(i, i + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </nav>
           </div>
         ))}
       </div>
-      <div className="linebar">
-        <small>{items.length}/6 ảnh · Ảnh đầu là bìa</small>
-        {current && current !== items[0] && (
-          <button
-            disabled={busy}
-            type="button"
-            onClick={() => change([current, ...items.filter((x) => x !== current)])}
-          >
-            Đặt làm ảnh bìa
-          </button>
-        )}
-      </div>
-      <div className="media-inputs">
-        <label>
-          <Upload size={18} />
-          Chọn ảnh chính
-          <input
-            type="file"
-            aria-label="Chọn ảnh chính"
-            disabled={busy}
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) void add([f], true)
-              e.target.value = ''
-            }}
-          />
-          <small>Ảnh bìa · PNG, JPG, WebP · 5 MB</small>
-        </label>
+      <div className="media-inputs" style={{ gridTemplateColumns: '1fr' }}>
         <label
           className="extra-drop"
           onDragOver={(e) => {
@@ -197,17 +209,17 @@ export function ImageEditor({
             e.preventDefault()
             delete e.currentTarget.dataset.over
             const files = Array.from(e.dataTransfer.files)
-            if (!items.length) return say('Chọn ảnh chính trước.')
+
             if (files.length) void add(files)
           }}
         >
           <CloudUpload size={18} />
-          Ảnh phụ · {Math.max(0, items.length - 1)}/5
+          {items.length >= 4 ? 'Đã đủ 4 ảnh' : 'Thêm ảnh biến thể'}
           <input
             type="file"
-            aria-label="Ảnh phụ"
+            aria-label="Chọn ảnh biến thể"
             multiple
-            disabled={busy || !items.length || items.length >= 6}
+            disabled={busy || items.length >= 4}
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => {
               const files = Array.from(e.target.files || [])
@@ -216,8 +228,7 @@ export function ImageEditor({
             }}
           />
           <small>
-            {!items.length ? 'Chọn ảnh chính trước. ' : ''}Kéo thả hoặc chọn ảnh ·{' '}
-            {ready ? 'Tự tải lên Cloudinary' : 'Lưu thử trên trình duyệt'}
+            Kéo thả hoặc chọn ảnh · {ready ? 'Tự tải lên Cloudinary' : 'Lưu thử trên trình duyệt'}
           </small>
         </label>
       </div>
@@ -252,8 +263,8 @@ export function ImageEditor({
           <input value={preset} onChange={(e) => setPreset(e.target.value)} />
         </label>
         <p>
-          Không nhập API secret. Sau khi cấu hình, ảnh phụ tự tải lên khi chọn hoặc kéo thả. Gỡ ảnh
-          khỏi danh sách không xóa tệp trên Cloudinary.
+          Không nhập API secret. Sau khi cấu hình, ảnh biến thể tự tải lên khi chọn hoặc kéo thả. Gỡ
+          ảnh khỏi danh sách không xóa tệp trên Cloudinary.
         </p>
         <button
           type="button"
@@ -270,26 +281,102 @@ export function ImageEditor({
       </details>
       {busy && <p>Đang kiểm tra ảnh…</p>}
       {error && <p role="alert">{error}</p>}
-      {suggestions.length > 0 && (
-        <>
-          <small>Chọn thêm từ ảnh sản phẩm</small>
-          <div className="media-strip">
-            {suggestions.map((src, i) => (
-              <button
-                type="button"
-                key={src}
-                disabled={busy || items.includes(src) || items.length >= 6}
-                onClick={() => {
-                  change([...items, src])
-                  view(src)
-                }}
-              >
-                <AdminImage src={src} alt={'Ảnh sản phẩm ' + (i + 1)} />
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+    </div>
+  )
+}
+
+type Cover = ReturnType<typeof productCover>
+export function CoverPicker({
+  row,
+  value,
+  change,
+}: {
+  row: AdminRow
+  value: Cover
+  change: (cover: Cover) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const groups = variants(row).filter((v) => galleryOf(v).length)
+  const cover = productCover({ ...row, ...value })
+  const [pending, select] = useState(cover)
+  const selected = groups.find((v) => v.id === pending.coverVariant)
+  const position = selected ? galleryOf(selected).indexOf(pending.coverUrl) : -1
+  return (
+    <div className="media-editor">
+      <div className="media-preview">
+        {cover.coverUrl ? (
+          <AdminImage src={cover.coverUrl} alt="Ảnh đại diện sản phẩm" />
+        ) : (
+          'Thêm ảnh trong phần biến thể'
+        )}
+      </div>
+      <button
+        type="button"
+        className="cover-trigger"
+        disabled={!groups.length}
+        onClick={() => {
+          select(cover)
+          dialog.current?.showModal()
+        }}
+      >
+        <Images size={18} /> Chọn ảnh đại diện
+      </button>
+      <dialog ref={dialog} className="cover-pick" aria-label="Chọn ảnh đại diện">
+        <div className="linebar">
+          <h2>Chọn ảnh đại diện</h2>
+          <span className="grow" />
+          <button type="button" aria-label="Đóng" onClick={() => dialog.current?.close()}>
+            <X />
+          </button>
+        </div>
+        <div className="cover-options">
+          {groups.map((v) => (
+            <section key={v.id}>
+              <strong>
+                {v.attrs.join(' · ')} · {v.sku}
+              </strong>
+              <div className="sku-pics">
+                {galleryOf(v).map((src, i) => {
+                  const active = pending.coverVariant === v.id && pending.coverUrl === src
+                  return (
+                    <button
+                      key={src + i}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        select({ coverVariant: v.id, coverUrl: src })
+                      }}
+                    >
+                      <AdminImage src={src} alt={v.sku + ' ảnh ' + (i + 1)} />
+                      {active && <b>✓</b>}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="cover-actions">
+          <small aria-live="polite">
+            {selected && position >= 0 && selected.sku + ' · Ảnh ' + (position + 1)}
+          </small>
+          <button type="button" onClick={() => dialog.current?.close()}>
+            Hủy
+          </button>
+          <button
+            className="solid"
+            type="button"
+            disabled={position < 0}
+            onClick={() => {
+              change(pending)
+              dialog.current?.close()
+            }}
+          >
+            <Check size={16} />
+            Xác nhận
+          </button>
+        </div>
+      </dialog>
     </div>
   )
 }

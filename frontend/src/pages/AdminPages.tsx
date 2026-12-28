@@ -7,7 +7,7 @@ import './PromotionPicker.css'
 import { ProductArt } from '../components/ProductArt'
 import { products as storeProducts } from '../mocks/catalog'
 import { productOptions, campaignState, usePromotion } from '../utils/promotions'
-import { TicketPercent, CalendarDays } from 'lucide-react'
+import { X as CloseRank, Maximize2, TicketPercent, CalendarDays } from 'lucide-react'
 import { ImageEditor, AdminImage } from './AdminImages'
 import { AdminVariants } from './AdminVariants'
 import { AdminBanner } from './AdminBanner'
@@ -133,12 +133,14 @@ export function DashboardPage() {
     values: buckets.map((b) => b.value / 1000000),
   }
   const max = Math.max(1, ...data.values) * 1.15
+  const favorites = useShop((state) => state.favorites)
   const ranking = stock.map((p) => {
     const seed = Array.from(p.id).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7)
     const cycle = (n: number) => Math.floor(n / 7) * 21 + ((n % 7) * ((n % 7) - 1)) / 2
     const offset = valid ? Math.floor(first / day) + 10000000 + (seed % 7) : 0
     return {
       p,
+      likes: ((seed * 17) % 61) + Number(favorites.includes(p.id)),
       sold: sales.filter((o) => o.productId === p.id).length,
       views: days * (1 + (seed % 13)) + cycle(offset + days) - cycle(offset),
     }
@@ -340,7 +342,7 @@ export function DashboardPage() {
           ))}
         </section>
       </div>
-      <div className="dashboard-bottom">
+      <div className="dashboard-bottom" style={{ gridTemplateColumns: '1fr' }}>
         <section className="admin-panel">
           <div className="panel-heading">
             <h2>Đơn hàng gần đây</h2>
@@ -364,37 +366,122 @@ export function DashboardPage() {
           </DataTable>
         </section>
       </div>
-      <div className="dashboard-bottom">
-        {(['sold', 'views'] as const).map((metric) => {
-          const top = ranking
+      <div className="rank-panels">
+        {(['sold', 'views', 'likes'] as const).map((metric) => {
+          const rows = ranking
             .filter((r) => r[metric] > 0)
             .sort((a, b) => b[metric] - a[metric])
-            .slice(0, 5)
-          return (
-            <section className="admin-panel" key={metric}>
-              <h2>{metric === 'sold' ? 'Sản phẩm bán chạy' : 'Sản phẩm được xem nhiều'}</h2>
-              {metric === 'views' && <small>Lượt xem mô phỏng</small>}
-              {top.length ? (
-                <DataTable headers={['Sản phẩm', metric === 'sold' ? 'Đơn mua' : 'Lượt xem']}>
-                  {top.map((r) => (
-                    <tr key={r.p.id}>
-                      <td>
-                        <Link to={'/admin/san-pham?id=' + encodeURIComponent(r.p.id)}>
-                          {r.p.name}
-                        </Link>
-                      </td>
-                      <td>{r[metric].toLocaleString('vi-VN')}</td>
-                    </tr>
-                  ))}
-                </DataTable>
-              ) : (
-                <p>Chưa có dữ liệu trong kỳ.</p>
-              )}
-            </section>
-          )
+            .map((r, i) => ({ product: r.p, count: r[metric], rank: i + 1 }))
+          return <RankingPanel key={metric} metric={metric} rows={rows} />
         })}
       </div>
     </>
+  )
+}
+
+const rankLabels = {
+  sold: ['Sản phẩm bán chạy', 'Đơn mua', 'Trong kỳ đã chọn'],
+  views: ['Sản phẩm được xem nhiều', 'Lượt xem', 'Trong kỳ · Mô phỏng'],
+  likes: ['Sản phẩm được yêu thích nhất', 'Lượt thích', 'Tổng lượt yêu thích · Mô phỏng'],
+}
+function RankingPanel({
+  metric,
+  rows,
+}: {
+  metric: keyof typeof rankLabels
+  rows: { product: AdminRow; count: number; rank: number }[]
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
+  const [title, label, note] = rankLabels[metric]
+  const matches = rows.filter(({ product: p }) =>
+    [p.name, p.brand, p.sku, p.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  )
+  function list(items: typeof rows, detail = false) {
+    return (
+      <table className="ranking-list">
+        <thead>
+          <tr>
+            <th>Hạng</th>
+            <th>Sản phẩm</th>
+            <th>{label}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map(({ product: p, count, rank }) => {
+            const photo = images(p)[0]
+            return (
+              <tr key={p.id}>
+                <td>{rank}</td>
+                <td>
+                  <Link className="rank-link" to={'/admin/san-pham?id=' + encodeURIComponent(p.id)}>
+                    {photo && <AdminImage src={photo} alt="" />}
+                    <span>
+                      {p.name}
+                      {detail && (
+                        <small>
+                          {p.brand} · {p.sku || p.id}
+                        </small>
+                      )}
+                    </span>
+                  </Link>
+                </td>
+                <td>{count.toLocaleString('vi-VN')}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    )
+  }
+  return (
+    <section className="admin-panel">
+      <h2>{title}</h2>
+      <small>{note}</small>
+      {rows.length ? list(rows.slice(0, 5)) : <p>Chưa có dữ liệu trong kỳ.</p>}
+      {rows.length > 0 && (
+        <button
+          className="rank-open"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setQuery('')
+            dialog.current?.showModal()
+          }}
+        >
+          <Maximize2 size={15} />
+          Xem tất cả ({rows.length})
+        </button>
+      )}
+      <dialog className="rank-dialog" aria-label={title} ref={dialog}>
+        <div className="rank-head">
+          <div>
+            <h2>{title}</h2>
+            <small>{note}</small>
+          </div>
+          <button aria-label="Đóng" onClick={() => dialog.current?.close()}>
+            <CloseRank size={18} />
+          </button>
+        </div>
+        <input
+          type="search"
+          aria-label="Tìm trong bảng xếp hạng"
+          placeholder="Tìm tên sản phẩm, thương hiệu hoặc SKU…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="rank-scroll">
+          {matches.length ? list(matches, true) : <p>Không tìm thấy sản phẩm.</p>}
+        </div>
+        <div className="rank-end">
+          <span aria-live="polite">
+            {matches.length} / {rows.length} sản phẩm
+          </span>
+          <button className="solid" onClick={() => dialog.current?.close()}>
+            Thu gọn
+          </button>
+        </div>
+      </dialog>
+    </section>
   )
 }
 function ResourceTable({

@@ -1,0 +1,329 @@
+.studio .staff-profile {
+  display: grid;
+  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  gap: 20px;
+  align-items: start;
+}
+.studio .staff-card {
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+}
+.staff-cover {
+  height: 100px;
+  background:
+    radial-gradient(
+      ellipse at 85% 120%,
+      transparent 46%,
+      #c6ee821f 46.5%,
+      transparent 47%,
+      transparent 57%,
+      #c6ee8230 57.5%,
+      transparent 58%
+    ),
+    linear-gradient(115deg, #0b3026, #187253);
+}
+.staff-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 650;
+  margin: -54px auto 14px;
+  border: 4px solid var(--surface);
+}
+.studio .staff-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+  min-height: 0;
+}
+.studio .staff-portrait {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio .team .staff-profile button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 8px 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  margin: 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.studio .team .staff-profile button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.studio .team .staff-profile button.positive,
+.studio .team .staff-portrait button {
+  background: var(--action);
+  color: var(--contrast);
+  border-color: transparent;
+}
+.studio .team .staff-profile button.positive:hover {
+  filter: brightness(1.1);
+}
+.studio .team .staff-portrait button {
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+  min-height: 34px;
+  width: 34px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  padding: 0;
+}
+.studio .staff-card h2 {
+  font-size: 21px;
+  margin: 0 16px 8px;
+  overflow-wrap: anywhere;
+}
+.staff-role {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 13px;
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+.staff-card dl {
+  margin: 22px 22px 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.staff-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.staff-card dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+  color: var(--muted);
+}
+.staff-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.staff-card .active-state {
+  color: var(--ink);
+}
+.staff-card dt svg,
+.staff-profile button svg {
+  width: 16px;
+  height: 16px;
+}
+.staff-actions,
+.staff-modal footer,
+.staff-resend,
+.staff-title,
+.staff-upload,
+.staff-history h2,
+.staff-code > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.staff-actions {
+  padding: 0 20px 22px;
+  flex-wrap: wrap;
+}
+.staff-actions button {
+  flex: auto;
+}
+.studio .staff-history {
+  padding: 24px;
+}
+.studio .staff-history h2 {
+  font-size: 17px;
+  margin: 0 0 22px;
+}
+.staff-history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 7px;
+}
+.staff-history li {
+  position: relative;
+  padding: 0 0 24px 21px;
+  border-left: 1px solid var(--border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.staff-history li:last-child {
+  border-color: transparent;
+  padding-bottom: 8px;
+}
+.staff-history li:before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 5px;
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--line);
+  box-shadow: 0 0 0 4px var(--wash);
+}
+.staff-history small,
+.staff-upload small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.studio .staff-profile dialog.staff-modal {
+  background: var(--surface);
+  color: var(--text);
+  width: min(510px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  text-align: left;
+  padding: 24px;
+  box-shadow: 0 18px 80px #0004;
+}
+.staff-modal::backdrop {
+  backdrop-filter: blur(3px);
+}
+.studio .staff-modal .staff-title h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.staff-title,
+.staff-resend {
+  justify-content: space-between;
+}
+.staff-modal form,
+.staff-review {
+  display: grid;
+  gap: 17px;
+  margin-top: 20px;
+}
+.studio .staff-profile .staff-modal label {
+  display: grid;
+  gap: 7px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.studio .staff-modal input:not([hidden]) {
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--text);
+  border-radius: 10px;
+  font-weight: 400;
+}
+.studio .staff-modal input:focus {
+  outline: 2px solid var(--line);
+  outline-offset: 1px;
+}
+.studio .staff-modal input[hidden] {
+  display: none;
+}
+.staff-upload {
+  border-radius: 14px;
+  background: var(--background);
+  padding: 15px;
+  gap: 16px;
+}
+.staff-upload .staff-portrait {
+  width: 76px;
+  height: 76px;
+  margin: 0;
+  flex: none;
+}
+.studio .team .staff-upload button {
+  margin: 2px 6px 2px 0;
+}
+.staff-modal footer {
+  justify-content: flex-end;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.staff-review > div {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.staff-review span,
+.staff-review del,
+.staff-resend {
+  font-size: 13px;
+  color: var(--muted);
+}
+.staff-review img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.staff-note {
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--wash);
+  color: var(--ink);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.staff-code > div {
+  margin-top: 8px;
+}
+.staff-code span {
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.staff-code b {
+  color: var(--ink);
+  letter-spacing: 1px;
+}
+.staff-code input {
+  letter-spacing: 3px;
+}
+@media (max-width: 1050px) {
+  .studio .staff-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .studio .staff-profile dialog.staff-modal {
+    padding: 16px;
+  }
+  .staff-modal form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staff-code > div,
+  .staff-modal footer {
+    flex-wrap: wrap;
+  }
+  .staff-upload .staff-portrait {
+    width: 60px;
+    height: 60px;
+  }
+  .staff-card dl > div {
+    flex-wrap: wrap;
+  }
+}

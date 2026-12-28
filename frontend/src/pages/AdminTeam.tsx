@@ -1,5 +1,5 @@
 import { ask } from '../components/feedback'
-import { verifyAdminPassword, storeAdminPassword } from '../mocks/adminPassword'
+import { AdminProfile, Avatar } from './AdminProfile'
 import { useSearchParams } from 'react-router-dom'
 import { useState, useEffect, type FormEvent } from 'react'
 import { adminResources, type AdminRow } from '../mocks/admin'
@@ -21,7 +21,7 @@ export function readAdminTeam(): Team {
   if (raw) return JSON.parse(raw)
   const people: AdminRow[] =
     JSON.parse(localStorage.getItem('badmilux-admin-nguoi-dung') || 'null') ??
-    adminResources['nguoi-dung'].rows
+    adminResources['nguoi-dung'].rows.map((p) => ({ ...p }))
   let owner = people.find((p) => p.role === 'Quản trị viên' && p.status === 'Hoạt động')
   if (!owner) {
     owner = {
@@ -234,28 +234,52 @@ export function TeamPage({ actor }: { actor: string }) {
           <h1>Hồ sơ</h1>
           <button onClick={() => go({})}>Danh sách tài khoản</button>
         </div>
-        <div className="profile-grid">
-          <section className="admin-panel">
-            <span className="initial">{profile.name.split(' ').at(-1)?.[0]}</span>
-            <h2>{profile.name}</h2>
-            <p>{role(profile.id)}</p>
-            <p>{profile.email}</p>
-            <p>{profile.status}</p>
-            {profile.phone && <p>{profile.phone}</p>}
-            {profile.id === actor && <PersonalSettings key={actor} person={profile} />}
-          </section>
-          <section className="admin-panel">
-            <h2>Hoạt động gần đây</h2>
-            {owner ? (
-              t.logs.filter((l) => l.includes(profile.id)).map((l, i) => <p key={i}>{l}</p>)
-            ) : (
-              <p>Chỉ Admin chính được xem nhật ký.</p>
-            )}
-            {owner && !t.logs.some((l) => l.includes(profile.id)) && (
-              <p>Chưa có hoạt động được ghi nhận.</p>
-            )}
-          </section>
-        </div>
+        <AdminProfile
+          key={profile.id}
+          person={profile}
+          role={role(profile.id)}
+          editable={profile.id === actor && role(actor) !== 'Khách hàng'}
+          logs={
+            owner
+              ? t.logs.filter((l) =>
+                  l
+                    .split(' · ')
+                    .slice(1)
+                    .some(
+                      (v) =>
+                        v === profile.id ||
+                        v.includes('(' + profile.id + ')') ||
+                        v.startsWith(profile.id + ' '),
+                    ),
+                )
+              : undefined
+          }
+          save={(draft) =>
+            update(actor, (team) => {
+              const record = team.people.find((p) => p.id === actor)
+              if (!record || profile.id !== actor || record.status !== 'Hoạt động')
+                throw Error('Không thể cập nhật hồ sơ này.')
+              if (
+                record.email !== profile.email ||
+                record.name !== profile.name ||
+                record.phone !== profile.phone ||
+                record.avatar !== profile.avatar
+              )
+                throw Error('Hồ sơ đã thay đổi. Hãy mở lại để cập nhật.')
+              if (
+                team.people.some(
+                  (p) => p.id !== actor && p.email.toLowerCase() === draft.email.toLowerCase(),
+                )
+              )
+                throw Error('Email đã được sử dụng.')
+              Object.assign(record, draft)
+              return 'Cập nhật hồ sơ cá nhân'
+            })
+          }
+          emailTaken={(email) =>
+            t.people.some((p) => p.id !== actor && p.email.toLowerCase() === email.toLowerCase())
+          }
+        />
       </div>
     )
   return (
@@ -265,7 +289,10 @@ export function TeamPage({ actor }: { actor: string }) {
         {button('Thêm', { id: '' })}
       </div>
       <section className="admin-panel current-account">
-        <div>
+        <span className="initial">
+          <Avatar person={person(actor)} />
+        </span>
+        <div style={{ flex: 1 }}>
           <small>Tài khoản hiện tại</small>
           <h2>{person(actor)?.name}</h2>
           <p>
@@ -343,7 +370,9 @@ export function TeamPage({ actor }: { actor: string }) {
                     <tr key={id}>
                       <td>
                         <button className="cell-name" onClick={() => go({ 'ho-so': p.id })}>
-                          <span className="initial">{p.name.split(' ').at(-1)?.[0]}</span>
+                          <span className="initial">
+                            <Avatar person={p} />
+                          </span>
                           <span>
                             {p.name}
                             <small>{p.email}</small>
@@ -497,94 +526,6 @@ export function TeamPage({ actor }: { actor: string }) {
           </form>
         </dialog>
       )}
-    </div>
-  )
-}
-
-function PersonalSettings({ person }: { person: AdminRow }) {
-  const [mode, setMode] = useState(''),
-    [message, notify] = useState('')
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget),
-      field = (name: string) => String(data.get(name) || '')
-    try {
-      if (mode === 'password') {
-        if (field('new') !== field('confirm')) throw Error('Mật khẩu xác nhận chưa khớp.')
-        if (!(await verifyAdminPassword(person.id, field('old'))))
-          throw Error('Mật khẩu hiện tại chưa đúng.')
-        await storeAdminPassword(person.id, field('new'))
-      } else {
-        const name = field('name').trim(),
-          email = field('email').trim().toLowerCase()
-        if (!name) throw Error('Vui lòng nhập họ tên.')
-        update(person.id, (t) => {
-          if (t.people.some((p) => p.id !== person.id && p.email.toLowerCase() === email))
-            throw Error('Email đã được sử dụng.')
-          const record = t.people.find((p) => p.id === person.id)
-          if (!record) throw Error('Không tìm thấy tài khoản.')
-          Object.assign(record, { name, email, phone: field('phone').trim() })
-          return 'Cập nhật hồ sơ cá nhân'
-        })
-      }
-      setMode('')
-      notify('Đã lưu thay đổi.')
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Chưa lưu được thay đổi.')
-    }
-  }
-  return (
-    <div className="personal-settings">
-      <div>
-        {[
-          ['profile', 'Chỉnh sửa thông tin'],
-          ['password', 'Đổi mật khẩu'],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => {
-              setMode(id)
-              notify('')
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {mode && (
-        <form className="stack-form" key={mode} onSubmit={submit}>
-          {(mode === 'profile'
-            ? [
-                ['name', 'Họ tên', 'text'],
-                ['email', 'Email', 'email'],
-                ['phone', 'Số điện thoại', 'tel'],
-              ]
-            : [
-                ['old', 'Mật khẩu hiện tại', 'password'],
-                ['new', 'Mật khẩu mới', 'password'],
-                ['confirm', 'Xác nhận mật khẩu mới', 'password'],
-              ]
-          ).map(([key, label, type]) => (
-            <label key={key}>
-              {label}
-              <input
-                name={key}
-                type={type}
-                minLength={key === 'new' ? 8 : undefined}
-                required={key !== 'phone'}
-                defaultValue={mode === 'profile' ? person[key] : ''}
-              />
-            </label>
-          ))}
-          <div>
-            <button type="button" onClick={() => setMode('')}>
-              Hủy
-            </button>
-            <button>Lưu thay đổi</button>
-          </div>
-        </form>
-      )}
-      <p role="status">{message}</p>
     </div>
   )
 }
