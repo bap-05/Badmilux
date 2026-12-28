@@ -56,8 +56,13 @@ export function AccountLayout() {
             </NavLink>
             <button
               onClick={() => {
-                signIn(false)
-                notify('Đã đăng xuất. Dữ liệu tài khoản được ẩn khỏi phiên khách.')
+                void import('../services/auth')
+                  .then(({ authService }) => authService.logout())
+                  .then(() => {
+                    signIn(false)
+                    notify('Đã đăng xuất.')
+                  })
+                  .catch(() => notify('Không thể đăng xuất. Vui lòng thử lại.'))
               }}
             >
               <LogOut size={18} /> Thoát phiên
