@@ -16,8 +16,12 @@ import { editable, lines, writeOrder, transitions, labelStatus, type OrderLine }
 import './OrderEditor.css'
 
 export function StatusPicker({ row }: { row: Row }) {
-  const { confirmOrder } = useMailbox()
-  const choices = transitions[row.status] || []
+  const { confirmOrder, payments } = useMailbox()
+  const paid = row.paymentStatus || payments.find((p) => p.order === row.id)?.status
+  const refund =
+    ['Hoàn hàng', 'Đã hủy'].includes(row.status) &&
+    ['Đã thanh toán', 'Thành công'].includes(paid || '')
+  const choices = refund ? ['Hoàn tiền'] : transitions[row.status] || []
   return (
     <select
       aria-label={'Trạng thái ' + row.id}
@@ -44,9 +48,18 @@ export function StatusPicker({ row }: { row: Row }) {
         )
           return
         try {
-          const next = { ...row, status }
+          const next =
+            status === 'Hoàn tiền'
+              ? {
+                  ...row,
+                  paymentStatus: 'Đã hoàn tiền',
+                  refundAmount: row.total,
+                  refundDate: new Date().toISOString(),
+                  refundReason: row.status,
+                }
+              : { ...row, status }
           writeOrder(next, row)
-          confirmOrder(next)
+          confirmOrder({ ...next, status })
           notify('Đã cập nhật đơn ' + row.id)
         } catch (error) {
           notify((error as Error).message)
@@ -56,6 +69,7 @@ export function StatusPicker({ row }: { row: Row }) {
       {[row.status, ...choices].map((s) => (
         <option value={s} key={s}>
           {labelStatus(s)}
+          {s === row.status && paid === 'Đã hoàn tiền' ? ' · Đã hoàn tiền' : ''}
         </option>
       ))}
     </select>
@@ -142,7 +156,14 @@ export function OrderEditor({ row }: { row?: Row }) {
       p.status === 'Đang bán' &&
       (!brand || p.brand === brand) &&
       (!category || p.category === category) &&
-      [p.name, p.brand, p.id, ...variants(p).map((v) => v.sku)]
+      [
+        p.name,
+        p.brand,
+        p.id,
+        ...variants(p)
+          .filter((v) => v.active !== false)
+          .map((v) => v.sku),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -154,7 +175,7 @@ export function OrderEditor({ row }: { row?: Row }) {
   for (const [key, count] of Object.entries(previousUsage)) allocated[key] = -count
   const priced = items.map((item) => {
     const product = catalog.find((p) => p.id === item.productId)
-    const options = product ? variants(product) : []
+    const options = product ? variants(product).filter((v) => v.active !== false) : []
     const variant = options.find((v) => v.sku === item.sku)
     if (!variant || !product) return { ...item, lineTotal: item.lineTotal ?? 0 }
     const label =
@@ -172,7 +193,15 @@ export function OrderEditor({ row }: { row?: Row }) {
       allocated[k] = (allocated[k] || 0) + quantity
     }
     const lineTotal = (variant.price + item.extraPrice) * item.quantity - deal.saving * quantity
-    return { ...item, variant: variant.attrs.join(' · '), name: product.name, lineTotal }
+    return {
+      ...item,
+      variant: variant.attrs.join(' · '),
+      name: product.name,
+      lineTotal,
+      promotionId: quantity > 0 && deal.saving ? campaign?.id : undefined,
+      discountedQuantity: deal.saving ? quantity : 0,
+      discountPerItem: quantity > 0 ? deal.saving : 0,
+    }
   })
   const subtotal = priced.reduce((sum, l) => sum + l.lineTotal, 0)
   const shipping = items.length && subtotal < 2000000 ? 30000 : 0
@@ -180,9 +209,9 @@ export function OrderEditor({ row }: { row?: Row }) {
     setItems(items.map((i) => (i.key === key ? { ...i, ...change } : i)))
   }
   function add(p: Row) {
-    const v = variants(p).find(
-      (v) => v.stock > 0 && !items.some((i) => i.productId === p.id && i.sku === v.sku),
-    )
+    const v = variants(p)
+      .filter((v) => v.active !== false)
+      .find((v) => v.stock > 0 && !items.some((i) => i.productId === p.id && i.sku === v.sku))
     if (!v) return report('Các biến thể còn hàng đã có trong đơn. Hãy chỉnh số lượng bên phải.')
     report('')
     setItems([
@@ -393,15 +422,17 @@ export function OrderEditor({ row }: { row?: Row }) {
                 >
                   <option value="">Chọn SKU · {item.variant}</option>
                   {p &&
-                    variants(p).map((v) => (
-                      <option
-                        key={v.id}
-                        value={v.sku}
-                        disabled={items.some((i) => i.key !== item.key && i.sku === v.sku)}
-                      >
-                        {v.attrs.join(' · ')} · {v.sku} · Kho {v.stock}
-                      </option>
-                    ))}
+                    variants(p)
+                      .filter((v) => v.active !== false)
+                      .map((v) => (
+                        <option
+                          key={v.id}
+                          value={v.sku}
+                          disabled={items.some((i) => i.key !== item.key && i.sku === v.sku)}
+                        >
+                          {v.attrs.join(' · ')} · {v.sku} · Kho {v.stock}
+                        </option>
+                      ))}
                 </select>
                 <input
                   aria-label="Số lượng"

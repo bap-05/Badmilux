@@ -1,0 +1,44 @@
+.studio .inventory .stock-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.studio .inventory .stock-switch button[aria-pressed='true'] {
+  color: white;
+  background: #116748;
+}
+.studio .stock-history .linebar {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.studio .stock-history .linebar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio .stock-history .linebar input[type='date'] {
+  width: 148px;
+}
+.studio .stock-history td {
+  font-variant-numeric: tabular-nums;
+}
+.studio .stock-history td:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 280px;
+}
+.studio .stock-history .incoming,
+.studio .stock-history .outgoing {
+  display: inline-block;
+  border-radius: 7px;
+  padding: 4px 10px;
+  background: #dcfce7;
+  color: #116748;
+}
+.studio .stock-history .outgoing {
+  color: #a12626;
+  background: #fee2e2;
+}

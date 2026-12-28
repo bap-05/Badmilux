@@ -328,3 +328,46 @@
 body:has(.rank-dialog[open]) {
   overflow: hidden;
 }
+
+.studio .slug-info {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+.studio .slug-info > div,
+.studio .slug-info a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.studio .slug-info aside {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--background);
+  border-radius: 12px;
+  max-height: 190px;
+  overflow: auto;
+}
+.studio .slug-info a {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding: 7px 0;
+  color: var(--ink-focus);
+}
+.studio .slug-info span {
+  flex: 1;
+}
+.studio .slug-info small {
+  display: block;
+  color: var(--muted);
+}
+.studio .slug-info small[role='alert'] {
+  color: #dc4343;
+}
+.studio .slug-info img {
+  width: 38px;
+  height: 42px;
+  object-fit: contain;
+  background: white;
+  border-radius: 6px;
+}

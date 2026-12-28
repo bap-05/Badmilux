@@ -1,3 +1,5 @@
+import { CategoryTree } from './AdminCategories'
+import { lines } from './orderFlow'
 import { ChatComposer } from '../components/ChatComposer'
 import { useRef, useLayoutEffect } from 'react'
 import { PaymentMethods } from './AdminPaymentMethods'
@@ -114,7 +116,21 @@ export function DashboardPage() {
   const selected = orders
     .filter((o) => valid && o.date >= start && o.date <= end)
     .sort((a, b) => b.date.localeCompare(a.date))
-  const sales = selected.filter((o) => o.status !== 'Đã hủy')
+  const sales = selected.filter(
+    (o) =>
+      o.status === 'Hoàn thành' &&
+      o.paymentStatus !== 'Đã hoàn tiền' &&
+      !payments.some((p) => p.order === o.id && p.status === 'Đã hoàn tiền'),
+  )
+  const [liveProducts, loadProducts] = useState<CatalogProduct[]>([])
+  useEffect(() => {
+    if (!import.meta.env.VITE_API_BASE_URL) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then(loadProducts)
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
   const total = sales.reduce((sum, o) => sum + Number(o.total), 0)
   const first = Date.parse(start),
     day = 86400000
@@ -135,14 +151,14 @@ export function DashboardPage() {
   const max = Math.max(1, ...data.values) * 1.15
   const favorites = useShop((state) => state.favorites)
   const ranking = stock.map((p) => {
-    const seed = Array.from(p.id).reduce((hash, c) => (hash * 31 + c.charCodeAt(0)) >>> 0, 7)
-    const cycle = (n: number) => Math.floor(n / 7) * 21 + ((n % 7) * ((n % 7) - 1)) / 2
-    const offset = valid ? Math.floor(first / day) + 10000000 + (seed % 7) : 0
     return {
       p,
-      likes: ((seed * 17) % 61) + Number(favorites.includes(p.id)),
-      sold: sales.filter((o) => o.productId === p.id).length,
-      views: days * (1 + (seed % 13)) + cycle(offset + days) - cycle(offset),
+      likes: favorites.filter((k) => k.split('#')[0] === p.id).length,
+      sold: sales
+        .flatMap(lines)
+        .filter((item) => item.productId === p.id)
+        .reduce((n, i) => n + i.quantity, 0),
+      views: liveProducts.find((x) => x.id === (p.slug || p.id))?.views ?? 0,
     }
   })
   const points = data.values
@@ -204,7 +220,7 @@ export function DashboardPage() {
           },
           {
             label: 'Đơn hàng',
-            value: sales.length,
+            value: selected.length,
             change: 'Trong kỳ',
             icon: ShoppingBag,
           },
@@ -380,9 +396,9 @@ export function DashboardPage() {
 }
 
 const rankLabels = {
-  sold: ['Sản phẩm bán chạy', 'Đơn mua', 'Trong kỳ đã chọn'],
-  views: ['Sản phẩm được xem nhiều', 'Lượt xem', 'Trong kỳ · Mô phỏng'],
-  likes: ['Sản phẩm được yêu thích nhất', 'Lượt thích', 'Tổng lượt yêu thích · Mô phỏng'],
+  sold: ['Sản phẩm bán chạy', 'Đã bán', 'Trong kỳ đã chọn'],
+  views: ['Sản phẩm được xem nhiều', 'Lượt xem', 'Tổng lượt xem · Danh mục trực tuyến'],
+  likes: ['Sản phẩm được yêu thích nhất', 'Lượt thích', 'Biến thể yêu thích trên trình duyệt'],
 }
 function RankingPanel({
   metric,
@@ -767,7 +783,8 @@ function ResourceTable({
 export function AdminResourcePage() {
   const { resource } = useParams()
   const location = useLocation()
-  if (resource === 'thuong-hieu' && import.meta.env.VITE_API_BASE_URL) return <AdminBrands />
+  if (resource === 'danh-muc') return <CategoryTree />
+  if (resource === 'thuong-hieu') return <AdminBrands />
   if (resource === 'banner') return <AdminBanner />
   if (resource === 'email') return <Emails />
   if (resource === 'thong-bao') return <Alerts page />

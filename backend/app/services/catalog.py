@@ -27,6 +27,12 @@ def product_response(product: Product, reserved: dict[int, int]) -> ProductRespo
     for image in product.images:
         images_by_variant[image.variant_id].append(image.url)
 
+    gallery = images_by_variant[None] or next(
+        (images_by_variant[v.id] for v in product.variants if images_by_variant[v.id]), []
+    )
+    cover = next((image.url for image in product.images if image.is_cover), None)
+    if cover:
+        gallery = [cover, *(url for url in gallery if url != cover)]
     return ProductResponse(
         id=product.slug,
         product_id=product.id,
@@ -46,9 +52,7 @@ def product_response(product: Product, reserved: dict[int, int]) -> ProductRespo
                 },
             ) for variant in product.variants
         ],
-        images=images_by_variant[None] or next(
-            (images_by_variant[variant.id] for variant in product.variants if images_by_variant[variant.id]), []
-        ),
+        images=gallery,
         views=product.views,
         featured=product.featured,
         created_at=product.created_at,

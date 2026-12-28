@@ -1,0 +1,85 @@
+.studio dialog.catalog-popup {
+  margin: auto;
+  width: min(480px, 94vw);
+  max-height: 90dvh;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 24px;
+  box-shadow: 0 20px 60px #0003;
+}
+.studio .catalog-popup::backdrop {
+  background: #071f1990;
+  backdrop-filter: blur(3px);
+}
+.studio .catalog-popup .brand-picker {
+  display: grid;
+  gap: 10px;
+}
+.studio .catalog-popup .brand-picker img {
+  width: 120px;
+  height: 60px;
+  object-fit: contain;
+  background: white;
+  border-radius: 8px;
+}
+.studio .catalog-popup input {
+  max-width: 100%;
+}
+.studio .catalog-popup button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.studio .catalog-popup dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  margin: 22px 0;
+}
+.studio .catalog-popup dt {
+  color: var(--muted);
+}
+.studio .catalog-popup dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.studio .movement-product,
+.studio .movement-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 18px 0;
+}
+.studio .movement-product img {
+  width: 76px;
+  height: 76px;
+  background: white;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.studio .movement-stats {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 15px 0;
+  text-align: center;
+}
+.studio .movement-stats div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.studio .movement-stats strong {
+  font-size: 18px;
+}
+.studio .stock-history tbody tr {
+  cursor: pointer;
+}
+.studio .stock-history button.movement-open {
+  padding: 0;
+  border: none;
+  color: var(--line);
+  background: none;
+  font-weight: 600;
+}

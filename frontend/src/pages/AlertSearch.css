@@ -1,0 +1,28 @@
+.studio .alerts .alert-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--muted);
+}
+.studio .alerts .alert-search:focus-within {
+  border-color: var(--line);
+}
+.studio .alerts .alert-search input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  box-shadow: none;
+}
+.studio .alerts .alert-search small {
+  white-space: nowrap;
+  color: var(--line);
+}

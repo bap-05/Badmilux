@@ -23,8 +23,8 @@ export const transitions: Record<string, string[]> = {
   'Giao thất bại': ['Đang giao', 'Hoàn hàng'],
   'Đã giao': ['Hoàn hàng'],
   'Hoàn thành': ['Hoàn hàng'],
-  'Hoàn hàng': ['Hoàn tiền'],
-  'Đã hủy': ['Hoàn tiền'],
+  'Hoàn hàng': [],
+  'Đã hủy': [],
 }
 export type OrderLine = CartLine & { sku?: string; name?: string }
 export function lines(r: Row): OrderLine[] {
@@ -50,6 +50,27 @@ export function writeOrder(next: Row, previous?: Row, receipt = false) {
     current = rows.find((o) => o.id === next.id)
   if (JSON.stringify(current) !== JSON.stringify(previous))
     throw Error('Đơn đã thay đổi. Hãy mở lại đơn.')
+  if (
+    previous &&
+    next.paymentStatus === 'Đã hoàn tiền' &&
+    previous.paymentStatus !== 'Đã hoàn tiền'
+  ) {
+    const { paymentStatus, refundAmount, refundDate, refundReason, ...rest } = next
+    const original = { ...previous }
+    delete original.paymentStatus
+    if (
+      !['Đã hủy', 'Hoàn hàng'].includes(previous.status) ||
+      paymentStatus !== 'Đã hoàn tiền' ||
+      refundAmount !== previous.total ||
+      !refundDate ||
+      !refundReason ||
+      JSON.stringify(rest) !== JSON.stringify(original)
+    )
+      throw Error('Thông tin hoàn tiền không hợp lệ.')
+    localStorage.setItem(orderKey, JSON.stringify(rows.map((r) => (r.id === next.id ? next : r))))
+    window.dispatchEvent(new Event('admin-data'))
+    return
+  }
   if (previous) {
     if (previous.status === next.status) {
       if (!editable(previous.status)) throw Error('Đơn đã giao cho vận chuyển.')
@@ -67,6 +88,7 @@ export function writeOrder(next: Row, previous?: Row, receipt = false) {
     for (const line of lines(row)) {
       const product = catalog.find((p) => p.id === line.productId)
       const sku = product && variants(product).find((v) => v.sku === line.sku)
+      if (sku?.active === false && sign < 0) throw Error('Biến thể đã tạm ẩn: ' + sku.sku)
       if (!sku)
         throw Error('Vui lòng chỉnh sửa đơn và chọn SKU cho ' + (product?.name || line.productId))
       const key = JSON.stringify([line.productId, line.sku])

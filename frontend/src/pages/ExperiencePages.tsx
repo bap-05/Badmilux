@@ -1,4 +1,5 @@
-import {OfferPrice} from '../components/OfferPrice'
+import { visibleProducts } from './brandSettings'
+import { OfferPrice } from '../components/OfferPrice'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -22,7 +23,7 @@ export function AdvisorPage() {
     })
   const budgetIndex = advisorSteps[4].options.indexOf(answers[4]),
     maxPrice = [1500000, 3000000, 4500000, Infinity][budgetIndex] ?? Infinity
-  const recommendations = products
+  const recommendations = visibleProducts(products)
     .filter((product) => product.category === 'Vợt cầu lông' && product.price <= maxPrice)
     .map((product) => ({
       product,
@@ -151,8 +152,8 @@ const colorOptions = [
   { name: 'Đen', value: '#24312b' },
 ]
 export function BuilderPage() {
-  const rackets = products.filter((product) => product.category === 'Vợt cầu lông')
-  const [id, setId] = useState(rackets[0].id),
+  const rackets = visibleProducts(products).filter((product) => product.category === 'Vợt cầu lông')
+  const [id, setId] = useState(rackets[0]?.id),
     [string, setString] = useState('Exbolt 65'),
     [stringColor, setStringColor] = useState(colorOptions[0]),
     [grip, setGrip] = useState(colorOptions[4]),
@@ -161,6 +162,7 @@ export function BuilderPage() {
     stringPrice = string === 'Exbolt 65' ? 220000 : 180000,
     extraPrice = stringPrice + 50000 + 80000
   const addToCart = useShop((state) => state.addToCart)
+  if (!product) return <p>Chưa có vợt phù hợp.</p>
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Racket Studio' }]} />
@@ -258,7 +260,7 @@ export function BuilderPage() {
           <div className="builder-pricing">
             <div>
               <span>Vợt {product.name}</span>
-              <OfferPrice product={product}/>
+              <OfferPrice product={product} />
             </div>
             <div>
               <span>Dây {string}</span>
@@ -270,7 +272,7 @@ export function BuilderPage() {
             </div>
             <div className="total">
               <span>Tổng dự kiến</span>
-              <OfferPrice product={product} extra={extraPrice}/>
+              <OfferPrice product={product} extra={extraPrice} />
             </div>
           </div>
           <Button
@@ -286,8 +288,7 @@ export function BuilderPage() {
             <ShoppingBag size={18} /> Thêm thiết kế vào giỏ
           </Button>
           <p className="demo-note">
-            Mức căng dây cần được xác nhận theo khuyến cáo của từng
-            mẫu vợt.
+            Mức căng dây cần được xác nhận theo khuyến cáo của từng mẫu vợt.
           </p>
         </div>
       </div>

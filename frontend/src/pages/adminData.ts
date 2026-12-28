@@ -43,6 +43,10 @@ export type Variant = {
   stock: number
   held: number
   price: number
+  name?:string
+  active?:boolean
+  originalPrice?:number
+  specs?:string
   gallery?: string[]
   photo: string
   history: { date: string; delta: number; note: string }[]

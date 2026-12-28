@@ -1,9 +1,12 @@
+import { ProductFields } from './Specifications'
+import { settings } from './brandSettings'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
 import { editable, states as orderStates, stages, lines, labelStatus } from './orderFlow'
 import { AdminImage, CoverPicker } from './AdminImages'
 import { images as photos, productCover, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
-import { useState, type FormEvent } from 'react'
+import { fetchCatalog, type CatalogProduct } from '../services/catalog'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ChevronLeft,
@@ -23,7 +26,10 @@ import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
 import { useLocalData } from '../hooks/useLocalData'
 
-const available = (r: Row) => variants(r).reduce((sum, v) => sum + v.stock, 0)
+const available = (r: Row) =>
+  variants(r)
+    .filter((v) => v.active !== false)
+    .reduce((sum, v) => sum + v.stock, 0)
 const canSell = (r: Row) => available(r) > 1 || (r.status === 'Đang bán' && available(r) === 1)
 const status = (r: Row) => (r.status === 'Đang bán' && available(r) <= 0 ? 'Hết hàng' : r.status)
 function State({ value }: { value: string }) {
@@ -81,6 +87,8 @@ function Detail({
   remove: () => void
 }) {
   const [issue, setIssue] = useState('')
+  const [categoryChoice, chooseCategory] = useState('')
+  const [categoriesList] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
   const [catalog, update] = useCatalog()
   const [draft, setDraft] = useState(productCover(r))
   const [editing, start] = useState(false)
@@ -102,7 +110,7 @@ function Detail({
             <div>
               <h1>{order ? 'Đơn hàng #' + r.id : r.name}</h1>
               <small>
-                {order ? 'Ngày đặt · ' + r.date : r.brand + ' · SKU ' + (r.sku || r.id)}
+                {order ? 'Ngày đặt · ' + r.date : r.brand + ' · /san-pham/' + (r.slug || r.id)}
               </small>
             </div>
             {order ? <StatusPicker row={r} /> : <State value={status(r)} />}
@@ -195,6 +203,15 @@ function Detail({
                 <dd>{r.payment || payment?.method || '—'}</dd>
                 <dt>Thanh toán</dt>
                 <dd>{r.paymentStatus || payment?.status || '—'}</dd>
+                {r.refundDate && (
+                  <>
+                    <dt>Hoàn tiền</dt>
+                    <dd>
+                      {money(+r.refundAmount)} · {new Date(r.refundDate).toLocaleString('vi-VN')} ·{' '}
+                      {r.refundReason}
+                    </dd>
+                  </>
+                )}
                 <dt>Phí giao hàng</dt>
                 <dd>{r.shipping ? money(+r.shipping) : '—'}</dd>
                 <dt>Tổng cộng</dt>
@@ -264,9 +281,9 @@ function Detail({
                   if (
                     (data.status === 'Đang bán' && !canSell(r)) ||
                     !data.name.trim() ||
-                    catalog.some((x) => x.id !== r.id && (x.sku || x.id) === data.sku.trim())
+                    catalog.some((x) => x.id !== r.id && (x.slug || x.id) === data.slug)
                   )
-                    return setIssue('Kiểm tra tên sản phẩm, SKU và điều kiện mở bán.')
+                    return setIssue('Kiểm tra tên sản phẩm, đường dẫn và điều kiện mở bán.')
                   if (
                     update(
                       catalog.map((x) =>
@@ -274,7 +291,7 @@ function Detail({
                           ? {
                               ...r,
                               ...data,
-                              sku: data.sku.trim(),
+
                               ...productCover({ ...r, ...draft }),
                             }
                           : x,
@@ -287,48 +304,43 @@ function Detail({
                 }}
               >
                 <div className="pair">
+                  <ProductIdentity row={r} />
                   {[
-                    ['name', 'Tên sản phẩm'],
-                    ['sku', 'SKU'],
                     ['brand', 'Thương hiệu'],
                     ['category', 'Danh mục'],
-                    ['price', 'Giá bán (VND)'],
+
                     ['status', 'Trạng thái'],
-                    ['barcode', 'Mã vạch'],
                   ].map(([k, label]) => (
                     <label key={k}>
                       {label}
-                      {['brand', 'category', 'status'].includes(k) ? (
-                        <select name={k} defaultValue={r[k]}>
-                          {[
-                            ...new Set([
-                              r[k],
-                              ...(k === 'brand'
-                                ? brands
-                                : k === 'category'
-                                  ? categories
-                                  : ['Tạm ẩn', 'Đang bán', 'Bản nháp']),
-                            ]),
-                          ].map((x) => (
-                            <option
-                              key={x}
-                              disabled={k === 'status' && x === 'Đang bán' && !canSell(r)}
-                            >
-                              {x}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          name={k}
-                          type={k === 'price' ? 'number' : 'text'}
-                          min="0"
-                          defaultValue={r[k] || (k === 'sku' ? r.id : '')}
-                          required={k !== 'barcode'}
-                        />
-                      )}
+                      <select
+                        name={k}
+                        defaultValue={r[k]}
+                        onChange={(e) => {
+                          if (k === 'category') chooseCategory(e.target.value)
+                        }}
+                      >
+                        {[
+                          ...new Set([
+                            r[k],
+                            ...(k === 'brand'
+                              ? [...brands, ...settings().map((b) => b.name)]
+                              : k === 'category'
+                                ? categoriesList.map((c) => c.name)
+                                : ['Tạm ẩn', 'Đang bán', 'Bản nháp']),
+                          ]),
+                        ].map((x) => (
+                          <option
+                            key={x}
+                            disabled={k === 'status' && x === 'Đang bán' && !canSell(r)}
+                          >
+                            {x}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                   ))}
+                  <ProductFields row={r} category={categoryChoice || r.category} />
                 </div>
                 {issue && (
                   <p className="form-issue" role="alert">
@@ -350,7 +362,12 @@ function Detail({
                 <Stats
                   joined
                   items={[
-                    ['Giá bán', money(+r.price)],
+                    [
+                      'Giá bán',
+                      variants(r).some((v) => v.active !== false)
+                        ? 'Từ ' + money(+r.price)
+                        : 'Chưa có biến thể bán',
+                    ],
                     ['Tồn kho', r.stock],
                     ['Thương hiệu', r.brand],
                     ['Danh mục', r.category],
@@ -375,12 +392,20 @@ function Detail({
                       </p>
                     </div>
                     <dl>
-                      <dt>SKU</dt>
-                      <dd>{r.sku || r.id}</dd>
+                      <dt>Đường dẫn</dt>
+                      <dd>{r.slug || r.id}</dd>
                       <dt>Trọng lượng</dt>
                       <dd>{p?.weight || '—'}</dd>
-                      <dt>Mã vạch</dt>
-                      <dd>{r.barcode || '—'}</dd>
+                      <dt>Nhãn</dt>
+                      <dd>{r.tag || '—'}</dd>
+                      <dt>Nổi bật</dt>
+                      <dd>{r.featured === '1' ? 'Có' : 'Không'}</dd>
+                      {Object.entries(JSON.parse(r.specs || '{}')).map(([key, val]) => (
+                        <div key={key}>
+                          <dt>{key}</dt>
+                          <dd>{String(val)}</dd>
+                        </div>
+                      ))}
                     </dl>
                   </div>
                 </section>
@@ -394,6 +419,138 @@ function Detail({
     </div>
   )
 }
+
+function slugify(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replaceAll('đ', 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 120)
+    .replace(/^-|-$/g, '')
+}
+function ProductIdentity({ row }: { row?: Row }) {
+  const [catalog] = useCatalog()
+  const [live, setLive] = useState<CatalogProduct[]>([])
+  const [name, setName] = useState(row?.name ?? '')
+  const [custom, setCustom] = useState<string | undefined>(
+    row?.slug ?? (row ? slugify(row.id) : undefined),
+  )
+  const slug = custom ?? slugify(name)
+  const query = slugify(name)
+  const others = catalog.filter((p) => p.id !== row?.id)
+  const exists =
+    others.some((p) => (p.slug || p.id) === slug) ||
+    live.some((p) => p.id !== row?.id && p.id === slug)
+  const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
+  const error = exists
+    ? 'Đường dẫn đã được sử dụng.'
+    : !valid
+      ? 'Dùng chữ thường không dấu, số và dấu gạch ngang.'
+      : ''
+  useEffect(() => {
+    if (!import.meta.env.VITE_API_BASE_URL) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then(setLive)
+      .catch(() => setLive([]))
+    return () => controller.abort()
+  }, [])
+  const entries = others.map((p) => ({
+    id: p.id,
+    name: p.name,
+    brand: p.brand,
+    status: p.status,
+    slug: p.slug || p.id,
+    photo: photos(p)[0],
+    local: true,
+  }))
+  for (const p of live)
+    if (p.id !== row?.id && !catalog.some((x) => x.id === p.id))
+      entries.push({
+        id: p.id,
+        name: p.name,
+        brand: p.brand,
+        status: 'Đang bán',
+        slug: p.id,
+        photo: p.images?.[0] || '',
+        local: false,
+      })
+  const similar =
+    query.length >= 2
+      ? entries
+          .filter((p) => slugify(p.name).includes(query) || p.slug === slug)
+          .sort((a, b) => Number(slugify(b.name) === query) - Number(slugify(a.name) === query))
+      : []
+  return (
+    <>
+      <label>
+        Tên sản phẩm
+        <input
+          name="name"
+          required
+          maxLength={255}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label>
+        Đường dẫn sản phẩm
+        <input
+          name="slug"
+          required
+          maxLength={120}
+          value={slug}
+          placeholder="astrox-100"
+          ref={(node) => {
+            node?.setCustomValidity(error)
+          }}
+          onChange={(e) => setCustom(e.target.value.toLowerCase().trim())}
+        />
+      </label>
+      <div className="slug-info">
+        <div>
+          <small>/san-pham/{slug}</small>
+          <button type="button" onClick={() => setCustom(undefined)}>
+            Tạo từ tên
+          </button>
+        </div>
+        {slug && error && (
+          <small role="alert" className="form-issue">
+            {error}
+          </small>
+        )}
+        {similar.length > 0 && (
+          <aside>
+            <strong>{similar.length} sản phẩm có tên hoặc đường dẫn tương tự</strong>
+            {similar.map((p) => (
+              <a
+                key={p.id}
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  p.local
+                    ? '/admin/san-pham?id=' + encodeURIComponent(p.id)
+                    : '/san-pham/' + encodeURIComponent(p.id)
+                }
+              >
+                {p.photo && <AdminImage src={p.photo} alt="" />}
+                <span>
+                  {p.name}
+                  <small>
+                    {p.brand} · {p.status} · {p.slug}
+                  </small>
+                </span>
+                Xem ↗
+              </a>
+            ))}
+          </aside>
+        )}
+      </div>
+    </>
+  )
+}
 function ProductForm({
   row,
   back,
@@ -403,8 +560,9 @@ function ProductForm({
   back: () => void
   submit: (r: Row) => string | undefined
 }) {
-  const [skuError, setSkuError] = useState('')
+  const [slugError, setSlugError] = useState('')
   const [cover, pickCover] = useState(row ? productCover(row) : { coverVariant: '', coverUrl: '' })
+  const [chosen, setChosen] = useState(row?.category || '')
   const [cats] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
   const [labels] = useLocalData('badmilux-admin-thuong-hieu', adminResources['thuong-hieu'].rows)
   function save(e: FormEvent<HTMLFormElement>) {
@@ -415,8 +573,9 @@ function ProductForm({
       ...row,
       ...data,
       id: row?.id || 'SP-' + crypto.randomUUID().slice(0, 8),
-      sku: data.sku.trim(),
+
       ...cover,
+      price: row?.price || '0',
       stock: row?.stock ?? '0',
       status: !row
         ? 'Tạm ẩn'
@@ -426,7 +585,7 @@ function ProductForm({
             ? row.status
             : data.status,
     })
-    if (problem) setSkuError(problem)
+    if (problem) setSlugError(problem)
   }
   return (
     <form className="record" onSubmit={save}>
@@ -447,28 +606,14 @@ function ProductForm({
           <section>
             <h2>Thông tin sản phẩm</h2>
             <p>Tên, mã nhận diện và mô tả</p>
-            <label>
-              Tên sản phẩm
-              <input name="name" required defaultValue={row?.name} />
-            </label>
             <div className="pair">
-              <label>
-                SKU
-                <input
-                  name="sku"
-                  onChange={() => setSkuError('')}
-                  defaultValue={row?.sku || row?.id}
-                />
-                {skuError && (
-                  <span className="form-issue" role="alert">
-                    {skuError}
-                  </span>
-                )}
-              </label>
-              <label>
-                Mã vạch
-                <input name="barcode" defaultValue={row?.barcode} />
-              </label>
+              <ProductIdentity row={row} />
+              {slugError && (
+                <span role="alert" className="form-issue">
+                  {slugError}
+                </span>
+              )}
+              <ProductFields row={row} category={chosen || cats[0]?.name || categories[0]} />{' '}
             </div>
             <label>
               Mô tả
@@ -494,10 +639,7 @@ function ProductForm({
         <div>
           <section>
             <h2>Giá và tồn kho</h2>
-            <label>
-              Giá bán (VND)
-              <input type="number" min="0" name="price" required defaultValue={row?.price ?? 0} />
-            </label>
+            <p>Giá bán lấy từ biến thể đang hoạt động có giá thấp nhất.</p>{' '}
             <p>Tồn kho: {row?.stock ?? 0} · Cập nhật tại Kho hàng sau khi lưu.</p>
           </section>
           <section>
@@ -520,10 +662,16 @@ function ProductForm({
             {['category', 'brand'].map((k, i) => (
               <label key={k}>
                 {i ? 'Thương hiệu' : 'Danh mục'}
-                <select name={k} defaultValue={row?.[k]}>
+                <select
+                  name={k}
+                  defaultValue={row?.[k]}
+                  onChange={(e) => {
+                    if (!i) setChosen(e.target.value)
+                  }}
+                >
                   {[
                     ...new Set([
-                      ...(i ? brands : categories),
+                      ...(i ? [...brands, ...settings().map((b) => b.name)] : []),
                       ...(i ? labels : cats).map((g) => g.name),
                       row?.[k],
                     ]),
@@ -599,7 +747,7 @@ export function AdminCommerce({
                 (inventory === 'empty' && +r.stock === 0) ||
                 (inventory === 'low' && +r.stock > 0 && +r.stock < 15) ||
                 (inventory === 'ready' && +r.stock >= 15)))) &&
-          [r.id, r.sku, ...columns.map((k) => value(r, k))]
+          [r.id, r.slug, ...columns.map((k) => value(r, k))]
             .join(' ')
             .toLowerCase()
             .includes(q.toLowerCase()),
@@ -630,12 +778,9 @@ export function AdminCommerce({
           row={row}
           back={back}
           submit={(r) => {
-            if (r.sku && rows.some((x) => x.id !== r.id && (x.sku || x.id) === r.sku))
-              return 'SKU đã tồn tại.'
-            if (!row)
-              r.options = JSON.stringify([
-                { ...variants(r)[0], stock: 0, held: 0, attrs: ['Mặc định'], history: [] },
-              ])
+            if (rows.some((x) => x.id !== r.id && (x.slug || x.id) === r.slug))
+              return 'Đường dẫn đã tồn tại.'
+            if (!row) r.options = '[]'
             if (save(row ? rows.map((x) => (x.id === r.id ? r : x)) : [r, ...rows]))
               go({ id: r.id }, { replace: true })
           }}
@@ -922,7 +1067,7 @@ export function AdminCommerce({
                               </span>
                               <span>
                                 {r.name}
-                                <small>{r.sku || r.id}</small>
+                                <small>{r.slug || r.id}</small>
                               </span>
                             </>
                           )}
@@ -934,7 +1079,15 @@ export function AdminCommerce({
                           <State value={status(r)} />
                         )
                       ) : ['price', 'total'].includes(k) ? (
-                        money(+r[k])
+                        k === 'price' ? (
+                          variants(r).some((v) => v.active !== false) ? (
+                            'Từ ' + money(+r[k])
+                          ) : (
+                            '—'
+                          )
+                        ) : (
+                          money(+r[k])
+                        )
                       ) : k === 'product' && summary(r) ? (
                         <span className="cell-name">
                           <span className="thumb">

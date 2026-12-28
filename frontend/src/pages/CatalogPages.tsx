@@ -1,3 +1,5 @@
+import { hiddenCategories } from '../pages/categoryTree'
+import { visibleProducts } from './brandSettings'
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -11,7 +13,7 @@ import {
   X,
   Check,
 } from 'lucide-react'
-import { brands, categories, products } from '../mocks/catalog'
+import { categories, products as rawProducts } from '../mocks/catalog'
 import { ProductCard, type CardProduct } from '../components/ProductCard'
 import { ProductArt } from '../components/ProductArt'
 import { OfferPrice } from '../components/OfferPrice'
@@ -38,7 +40,7 @@ import {
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
 import { offer, productOptions, usePromotion } from '../utils/promotions'
-import { toCatalogCard } from '../utils/catalogCards'
+import { favoriteKey, defaultVariant, toCatalogCard } from '../utils/catalogCards'
 
 function normalize(value: string) {
   return value
@@ -69,9 +71,15 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       })
     return () => controller.abort()
   }, [live])
-  const entries = live ? (Array.isArray(catalog) ? catalog : []) : products
-  const categoryOptions = live ? [...new Set(entries.map((item) => item.category))] : categories
-  const brandOptions = live ? [...new Set(entries.map((item) => item.brand))] : brands
+  const entries = live
+    ? Array.isArray(catalog)
+      ? visibleProducts(catalog)
+      : []
+    : visibleProducts(rawProducts)
+  const categoryOptions = live
+    ? [...new Set(entries.map((item) => item.category))]
+    : categories.filter((c) => !hiddenCategories().has(c))
+  const brandOptions = [...new Set(entries.map((item) => item.brand))]
   const budgetMax = Math.max(
     6_000_000,
     ...entries.map((item) => Math.ceil(item.price / 100_000) * 100_000),
@@ -285,7 +293,7 @@ export function ProductPage() {
   if (!id) return <NotFoundPage />
   if (import.meta.env.VITE_API_BASE_URL) return <ApiProductPage key={`${id}:${key}`} slug={id} />
 
-  const product = products.find((item) => item.id === id)
+  const product = visibleProducts(rawProducts).find((item) => item.id === id)
   if (!product) return <NotFoundPage />
   const labels = productOptions(product.category)
   const { style, weight, balance, flex } = product
@@ -329,6 +337,11 @@ function ApiProductPage({ slug }: { slug: string }) {
         return
       }
       if (signal.aborted) return
+      if (!visibleProducts([product]).length) {
+        setResult('not-found')
+        return
+      }
+      product = visibleProducts([product])[0]
       setResult(product)
 
       try {
@@ -361,17 +374,21 @@ function ApiProductPage({ slug }: { slug: string }) {
 }
 
 function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewFailed?: boolean }) {
-  const [variant, setVariant] = useState<number>(),
+  const [params] = useSearchParams()
+  const [variant, setVariant] = useState<number>(() =>
+      params.has('variant') ? Number(params.get('variant')) : defaultVariant(product).id,
+    ),
     [quantity, setQuantity] = useState(1),
     [image, setImage] = useState(0),
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
-  const selected = product.variants.find((item) => item.id === variant) ?? product.variants[0]
+  const selected = product.variants.find((item) => item.id === variant) ?? defaultVariant(product)
+  const favorite = favoriteKey(product.id, selected.id, defaultVariant(product).id, favorites)
   const campaign = usePromotion()
   const gallery = selected.images?.length ? selected.images : product.images
   const { style, balance, flex } = product.specifications
   const weight = selected.weight ?? product.specifications.weight
-  const demoProduct = products.find((item) => item.id === product.id)
+  const demoProduct = visibleProducts(rawProducts).find((item) => item.id === product.id)
   const canAddToCart = demoProduct && selected.price >= demoProduct.price
   return (
     <div className="container page-space">
@@ -506,15 +523,15 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
               </Button>
             </div>
           )}
-          {demoProduct && (
-            <div className="detail-actions">
-              <button
-                aria-pressed={favorites.includes(product.id)}
-                onClick={() => toggleFavorite(product.id)}
-              >
-                <Heart size={18} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} />{' '}
-                {favorites.includes(product.id) ? 'Đã yêu thích' : 'Yêu thích'}
-              </button>
+          <div className="detail-actions">
+            <button
+              aria-pressed={favorites.includes(favorite)}
+              onClick={() => toggleFavorite(favorite)}
+            >
+              <Heart size={18} fill={favorites.includes(favorite) ? 'currentColor' : 'none'} />{' '}
+              {favorites.includes(favorite) ? 'Đã yêu thích' : 'Yêu thích'}
+            </button>
+            {demoProduct && (
               <button
                 aria-pressed={compare.includes(product.id)}
                 onClick={() => toggleCompare(product.id)}
@@ -522,8 +539,8 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
                 <GitCompareArrows size={18} />{' '}
                 {compare.includes(product.id) ? 'Bỏ so sánh' : 'So sánh sản phẩm'}
               </button>
-            </div>
-          )}
+            )}
+          </div>
           <div className="detail-specs">
             {[
               ['Trọng lượng', weight],
@@ -590,7 +607,7 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
           </Link>
         </div>
         <div className="product-grid">
-          {products
+          {visibleProducts(rawProducts)
             .filter((item) => item.id !== product.id)
             .slice(0, 4)
             .map((item) => (
@@ -603,6 +620,43 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
 }
 export function FavoritesPage({ inAccount = false }: { inAccount?: boolean }) {
   const favorites = useShop((state) => state.favorites)
+  const live = !!import.meta.env.VITE_API_BASE_URL
+  const [catalog, setCatalog] = useState<ProductDetail[] | null | false>(null)
+  useEffect(() => {
+    if (!live) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then(setCatalog)
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalog(false)
+      })
+    return () => controller.abort()
+  }, [live])
+  const cards: CardProduct[] = live
+    ? visibleProducts(catalog || []).flatMap((p) =>
+        p.variants
+          .filter((v) =>
+            favorites.includes(favoriteKey(p.id, v.id, defaultVariant(p).id, favorites)),
+          )
+          .map((v) => ({
+            ...toCatalogCard(p),
+            variantId: v.id,
+            variantLabel: v.label,
+            price: v.price,
+            originalPrice: v.originalPrice,
+            image: v.images?.[0] || p.images?.[0],
+            showVariant: true,
+            canQuickAdd: false,
+          })),
+      )
+    : visibleProducts(rawProducts).flatMap((p) =>
+        productOptions(p.category).flatMap((label, i) =>
+          favorites.includes(favoriteKey(p.id, i, 0, favorites))
+            ? [{ ...p, variantLabel: label, variantId: i, showVariant: true }]
+            : [],
+        ),
+      )
+
   return (
     <div className={inAccount ? 'account-favorites' : 'container page-space'}>
       {!inAccount && <Breadcrumb items={[{ label: 'Yêu thích' }]} />}
@@ -611,13 +665,15 @@ export function FavoritesPage({ inAccount = false }: { inAccount?: boolean }) {
         <h1>{inAccount ? 'Sản phẩm yêu thích' : 'Những lựa chọn dành riêng.'}</h1>
         <p>Lưu lại cảm hứng cho lần ra sân tiếp theo.</p>
       </div>
-      {favorites.length ? (
+      {live && catalog === null ? (
+        <p>Đang tải…</p>
+      ) : catalog === false ? (
+        <p>Chưa tải được danh sách yêu thích.</p>
+      ) : cards.length ? (
         <div className="product-grid">
-          {products
-            .filter((product) => favorites.includes(product.id))
-            .map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+          {cards.map((p) => (
+            <ProductCard key={p.id + '#' + p.variantId} product={p} />
+          ))}
         </div>
       ) : (
         <EmptyState title="Danh sách yêu thích đang chờ bạn" />
@@ -627,7 +683,7 @@ export function FavoritesPage({ inAccount = false }: { inAccount?: boolean }) {
 }
 export function ComparePage() {
   const { compare, toggleCompare } = useShop(),
-    selected = products.filter((product) => compare.includes(product.id))
+    selected = visibleProducts(rawProducts).filter((product) => compare.includes(product.id))
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'So sánh' }]} />

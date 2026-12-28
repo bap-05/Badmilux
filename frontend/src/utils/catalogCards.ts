@@ -3,7 +3,7 @@ import { products } from '../mocks/catalog'
 import type { ProductDetail } from '../services/catalog'
 
 export function toCatalogCard(product: ProductDetail): CardProduct {
-  const variant = product.variants.find((item) => item.stock > 0) ?? product.variants[0]
+  const variant = defaultVariant(product)
   const mock = products.find((item) => item.id === product.id)
   return {
     id: product.id,
@@ -22,5 +22,15 @@ export function toCatalogCard(product: ProductDetail): CardProduct {
     canQuickAdd: variant.price === mock?.price && variant.stock > 0,
     priceFromApi: true,
     variantLabel: variant.label,
+    fromPrice: product.variants.some((v) => v.price !== variant.price),
+    variantId: variant.id,
+    defaultVariantId: variant.id,
   }
+}
+
+export function defaultVariant(product: ProductDetail) {
+  return product.variants.reduce((a, b) => (a.price <= b.price ? a : b))
+}
+export function favoriteKey(id: string, variantId: number, defaultId: number, favorites: string[]) {
+  return variantId === defaultId && favorites.includes(id) ? id : id + '#' + variantId
 }

@@ -1,3 +1,5 @@
+import { hiddenCategories } from '../pages/categoryTree'
+import { visibleProducts } from '../pages/brandSettings'
 import { ChatComposer } from '../components/ChatComposer'
 import { LookImage } from '../components/LookImage'
 import { useAdminData } from '../pages/adminData'
@@ -150,19 +152,21 @@ function Header() {
                 </Link>
               </div>
               <div className="mega-links">
-                {categories.map((category) => (
-                  <Link
-                    key={category}
-                    to={`/san-pham?category=${encodeURIComponent(category)}`}
-                    onClick={close}
-                  >
-                    {category}
-                    <span>Khám phá</span>
-                  </Link>
-                ))}
+                {categories
+                  .filter((c) => !hiddenCategories().has(c))
+                  .map((category) => (
+                    <Link
+                      key={category}
+                      to={`/san-pham?category=${encodeURIComponent(category)}`}
+                      onClick={close}
+                    >
+                      {category}
+                      <span>Khám phá</span>
+                    </Link>
+                  ))}
               </div>
               <Link to="/ca-nhan-hoa" className="mega-feature" onClick={close}>
-                <ProductArt product={products[2]} />
+                <ProductArt product={visibleProducts(products)[2]} />
                 <strong>Made for your game.</strong>
                 <span>Cá nhân hóa cây vợt của bạn</span>
               </Link>
@@ -179,15 +183,17 @@ function Header() {
           <Link to="/san-pham" onClick={close}>
             Tất cả sản phẩm
           </Link>
-          {categories.map((category) => (
-            <Link
-              key={category}
-              to={`/san-pham?category=${encodeURIComponent(category)}`}
-              onClick={close}
-            >
-              {category}
-            </Link>
-          ))}
+          {categories
+            .filter((c) => !hiddenCategories().has(c))
+            .map((category) => (
+              <Link
+                key={category}
+                to={`/san-pham?category=${encodeURIComponent(category)}`}
+                onClick={close}
+              >
+                {category}
+              </Link>
+            ))}
           <Link to="/tu-van" onClick={close}>
             Tìm vợt của bạn
           </Link>
@@ -220,7 +226,7 @@ function Header() {
         </form>
         <p className="muted">Gợi ý dành cho bạn</p>
         <div className="search-suggestions">
-          {products
+          {visibleProducts(products)
             .filter((product) =>
               `${product.name} ${product.brand}`
                 .toLocaleLowerCase('vi')
@@ -414,7 +420,7 @@ function CartDrawer() {
 }
 function QuickView() {
   const { quickView, setQuickView, addToCart } = useShop()
-  const product = products.find((item) => item.id === quickView)
+  const product = visibleProducts(products).find((item) => item.id === quickView)
   return (
     <Modal open={!!product} onClose={() => setQuickView(null)} title="Cận cảnh người đồng đội mới">
       {product && (

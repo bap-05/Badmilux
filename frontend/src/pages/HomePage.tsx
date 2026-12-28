@@ -1,3 +1,5 @@
+import { hiddenCategories } from '../pages/categoryTree'
+import { visibleProducts, mergeBrands, demoBrands, settings } from './brandSettings'
 import { athletes, bannerKey, published, validUrl } from '../components/bannerConfig'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -17,7 +19,6 @@ import { ProductCard, type CardProduct } from '../components/ProductCard'
 import { CategoryCard } from '../components/CategoryCard'
 import { Reveal, SectionHeading, Skeleton, Tabs } from '../components/ui'
 import {
-  brands as demoBrands,
   categories as demoCategories,
   products as demoProducts,
   playStyles,
@@ -72,7 +73,7 @@ function DatabaseHomePage() {
       </div>
     )
 
-  const products = home.products.map((product) => ({
+  const products = visibleProducts(home.products).map((product) => ({
     ...toCatalogCard(product),
     views: product.views,
     featured: product.featured,
@@ -108,7 +109,7 @@ function DatabaseHomePage() {
       slides={slides}
       products={products}
       categories={home.categories}
-      brands={home.brands}
+      brands={mergeBrands(home.brands).filter((b) => b.active)}
       live
     />
   )
@@ -139,7 +140,7 @@ function DemoHomePage() {
         name: athlete.name,
         subtitle: athlete.subtitle,
         image: slide.custom || athlete.image,
-        items: items.map((item) => {
+        items: visibleProducts(items).map((item) => {
           const demoProduct = demoProducts.find((product) => product.id === item.id)
           return {
             ...item,
@@ -155,9 +156,9 @@ function DemoHomePage() {
     <HomeContent
       banner={banner}
       slides={slides}
-      products={demoProducts}
+      products={visibleProducts(demoProducts)}
       categories={demoCategories}
-      brands={demoBrands.map((name) => ({ name }))}
+      brands={mergeBrands(demoBrands).filter((b) => b.active)}
     />
   )
 }
@@ -172,31 +173,33 @@ function HomeContent({
 }: HomeContentProps) {
   const reducedMotion = useReducedMotion()
   const [tab, setTab] = useState('Được yêu thích')
-  const featured = live
-    ? [...products]
-        .sort((first, second) => {
-          if (tab === 'Mới ra mắt') {
+  const featured =
+    live || settings().length
+      ? [...products]
+          .sort((first, second) => {
+            if (tab === 'Mới ra mắt') {
+              return (
+                (second.createdAt ?? '').localeCompare(first.createdAt ?? '') ||
+                (second.productId ?? 0) - (first.productId ?? 0)
+              )
+            }
+            if (tab === 'Giá tốt') return first.price - second.price
             return (
-              (second.createdAt ?? '').localeCompare(first.createdAt ?? '') ||
-              (second.productId ?? 0) - (first.productId ?? 0)
+              (second.views ?? 0) - (first.views ?? 0) ||
+              Number(second.featured) - Number(first.featured)
             )
-          }
-          if (tab === 'Giá tốt') return first.price - second.price
-          return (
-            (second.views ?? 0) - (first.views ?? 0) ||
-            Number(second.featured) - Number(first.featured)
-          )
-        })
-        .slice(0, 4)
-    : tab === 'Mới ra mắt'
-      ? [demoProducts[2], demoProducts[3], demoProducts[5], demoProducts[7]]
-      : tab === 'Giá tốt'
-        ? [demoProducts[4], demoProducts[11], demoProducts[8], demoProducts[10]]
-        : demoProducts.slice(0, 4)
-  const studioProduct = live
-    ? (products.find((product) => product.id === 'aeronaut-9000') ??
-      products.find((product) => product.category === 'Vợt cầu lông'))
-    : demoProducts[2]
+          })
+          .slice(0, 4)
+      : tab === 'Mới ra mắt'
+        ? [demoProducts[2], demoProducts[3], demoProducts[5], demoProducts[7]]
+        : tab === 'Giá tốt'
+          ? [demoProducts[4], demoProducts[11], demoProducts[8], demoProducts[10]]
+          : demoProducts.slice(0, 4)
+  const studioProduct =
+    live || settings().length
+      ? (products.find((product) => product.id === 'aeronaut-9000') ??
+        products.find((product) => product.category === 'Vợt cầu lông'))
+      : demoProducts[2]
   return (
     <>
       {banner && (
@@ -272,15 +275,17 @@ function HomeContent({
           </SectionHeading>
         </Reveal>
         <div className="category-grid">
-          {categories.map((category, index) => (
-            <Reveal
-              key={category}
-              className={`category-wrap category-wrap-${index}`}
-              delay={index * 0.04}
-            >
-              <CategoryCard category={category} index={index} />
-            </Reveal>
-          ))}
+          {categories
+            .filter((c) => !hiddenCategories().has(c))
+            .map((category, index) => (
+              <Reveal
+                key={category}
+                className={`category-wrap category-wrap-${index}`}
+                delay={index * 0.04}
+              >
+                <CategoryCard category={category} index={index} />
+              </Reveal>
+            ))}
         </div>
       </section>
       <section className="racket-editorial" aria-label="Bộ sưu tập vợt">
@@ -390,7 +395,7 @@ function HomeContent({
                     product={
                       live
                         ? products.find((product) => product.style === style.name)
-                        : style.product
+                        : visibleProducts([style.product])[0]
                     }
                   />
                 </div>

@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bell } from 'lucide-react'
+import './AlertSearch.css'
+import { Bell, Search } from 'lucide-react'
 import { useAdminData, useCatalog, variants } from './adminData'
 import { adminResources, conversationSeeds, type AdminRow } from '../mocks/admin'
 import { money } from '../utils/format'
@@ -181,6 +182,9 @@ function levelOf(text: string): Level {
       return 'info'
   }
 }
+function searchText(value: string) {
+  return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
+}
 export function Alerts({ page = false }: { page?: boolean }) {
   const [open, toggle] = useState(false),
     { orders, payments, mails } = useMailbox(),
@@ -215,7 +219,15 @@ export function Alerts({ page = false }: { page?: boolean }) {
       to: '/admin/' + a[1],
     }))
     .sort((a, b) => Number(read.includes(a.id)) - Number(read.includes(b.id)))
-  const visible = notes.filter((n) => filter === 'all' || n.level === filter)
+  const [query, setQuery] = useState('')
+  const words = searchText(query.trim()).split(/\s+/)
+  const matches = query.trim()
+    ? notes.filter((n) => {
+        const text = searchText(levels[n.level] + ' ' + n.text)
+        return words.every((word) => text.includes(word))
+      })
+    : notes
+  const visible = matches.filter((n) => filter === 'all' || n.level === filter)
   const unseen = notes.filter((n) => !read.includes(n.id)).length
   return (
     <div
@@ -241,9 +253,22 @@ export function Alerts({ page = false }: { page?: boolean }) {
             </h2>
             <button onClick={() => mark(notes.map((n) => n.id))}>Đọc tất cả</button>
           </div>
+          <div className="alert-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Tìm thông báo"
+              placeholder={
+                page ? 'Tìm thông báo theo mã đơn, sản phẩm, tên hoặc email…' : 'Tìm thông báo…'
+              }
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <small role="status">{query.trim() && visible.length + ' kết quả'}</small>
+          </div>
           <div className="note-filters" role="group" aria-label="Lọc thông báo theo màu">
             <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-              Tất cả ({notes.length})
+              Tất cả ({matches.length})
             </button>
             {(Object.keys(levels) as Level[]).map((k) => (
               <button
@@ -252,11 +277,17 @@ export function Alerts({ page = false }: { page?: boolean }) {
                 aria-pressed={filter === k}
                 onClick={() => setFilter(k)}
               >
-                {levels[k]} ({notes.filter((n) => n.level === k).length})
+                {levels[k]} ({matches.filter((n) => n.level === k).length})
               </button>
             ))}
           </div>
-          {!visible.length && <p className="note-empty">Chưa có thông báo thuộc nhóm này.</p>}
+          {!visible.length && (
+            <p className="note-empty">
+              {query.trim()
+                ? 'Không tìm thấy thông báo phù hợp.'
+                : 'Chưa có thông báo thuộc nhóm này.'}
+            </p>
+          )}
           {visible.slice(0, page ? visible.length : 6).map((n) => (
             <Link
               key={n.id}

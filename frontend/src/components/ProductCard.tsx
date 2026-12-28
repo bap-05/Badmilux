@@ -1,3 +1,4 @@
+import { favoriteKey } from '../utils/catalogCards'
 import { usePromotion } from '../utils/promotions'
 import { Heart, Plus, Eye, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -25,16 +26,28 @@ export type CardProduct = Pick<
   browseOnly?: boolean
   canQuickAdd?: boolean
   priceFromApi?: boolean
+  variantId?: number
+  defaultVariantId?: number
+  fromPrice?: boolean
+  showVariant?: boolean
   variantLabel?: string
 }
 
 export function ProductCard({ product }: { product: CardProduct }) {
   const campaign = usePromotion()
   const { favorites, toggleFavorite, setQuickView, addToCart, toggleCompare, compare } = useShop()
+  const key = favoriteKey(
+    product.id,
+    product.variantId ?? 0,
+    product.defaultVariantId ?? 0,
+    favorites,
+  )
+  const href =
+    '/san-pham/' + product.id + (product.variantId != null ? '?variant=' + product.variantId : '')
   return (
     <article className="product-card">
       <div className="product-image">
-        <Link to={`/san-pham/${product.id}`} tabIndex={-1}>
+        <Link to={href} tabIndex={-1}>
           {product.image ? (
             <img className="product-art" src={product.image} alt="" loading="lazy" />
           ) : (
@@ -42,32 +55,31 @@ export function ProductCard({ product }: { product: CardProduct }) {
           )}
         </Link>
         {product.tag && <span className="product-tag">{product.tag}</span>}
+
+        <button
+          className={`icon-btn favorite-button ${favorites.includes(key) ? 'is-favorite' : ''}`}
+          aria-label={`Yêu thích ${product.name}`}
+          aria-pressed={favorites.includes(key)}
+          onClick={() => toggleFavorite(key)}
+        >
+          <Heart size={19} fill={favorites.includes(key) ? 'currentColor' : 'none'} />
+        </button>
         {!product.browseOnly && (
-          <>
+          <div className="product-quick-actions">
             <button
-              className={`icon-btn favorite-button ${favorites.includes(product.id) ? 'is-favorite' : ''}`}
-              aria-label={`Yêu thích ${product.name}`}
-              aria-pressed={favorites.includes(product.id)}
-              onClick={() => toggleFavorite(product.id)}
+              onClick={() => setQuickView(product.id)}
+              aria-label={`Xem nhanh ${product.name}`}
             >
-              <Heart size={19} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} />
+              <Eye size={17} /> Xem nhanh
             </button>
-            <div className="product-quick-actions">
-              <button
-                onClick={() => setQuickView(product.id)}
-                aria-label={`Xem nhanh ${product.name}`}
-              >
-                <Eye size={17} /> Xem nhanh
-              </button>
-              <button
-                aria-label={`So sánh ${product.name}`}
-                aria-pressed={compare.includes(product.id)}
-                onClick={() => toggleCompare(product.id)}
-              >
-                <GitCompareArrows size={17} />
-              </button>
-            </div>
-          </>
+            <button
+              aria-label={`So sánh ${product.name}`}
+              aria-pressed={compare.includes(product.id)}
+              onClick={() => toggleCompare(product.id)}
+            >
+              <GitCompareArrows size={17} />
+            </button>
+          </div>
         )}
       </div>
       <div className="product-meta">
@@ -79,8 +91,9 @@ export function ProductCard({ product }: { product: CardProduct }) {
         )}
       </div>
       <h3>
-        <Link to={`/san-pham/${product.id}`}>{product.name}</Link>
+        <Link to={href}>{product.name}</Link>
       </h3>
+      {product.showVariant && <p className="product-caption">{product.variantLabel}</p>}
       {(product.style || product.weight) && (
         <p className="product-caption">
           {[product.style, product.weight].filter(Boolean).join(' · ')}
@@ -90,7 +103,10 @@ export function ProductCard({ product }: { product: CardProduct }) {
         <div>
           {product.priceFromApi && !campaign ? (
             <>
-              <strong>{money(product.price)}</strong>
+              <strong>
+                {product.fromPrice && !product.showVariant ? 'Từ ' : ''}
+                {money(product.price)}
+              </strong>
               {product.originalPrice > product.price && <del>{money(product.originalPrice)}</del>}
             </>
           ) : (
