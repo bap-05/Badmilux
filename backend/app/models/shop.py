@@ -1,6 +1,6 @@
 from sqlalchemy import (
     JSON, BigInteger, Boolean, CheckConstraint, Column, Computed, DateTime,
-    ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, func, text,
+    ForeignKey, Index, Integer, Numeric, String, Table, Text, UniqueConstraint, func, text,
 )
 
 from app.db.base import Base
@@ -108,11 +108,29 @@ carts = table(
     UniqueConstraint("nguoi_dung_id", name="uq_gio_hang_nguoi_dung"),
 )
 
+def racket_options(parent):
+    # MySQL allows repeated NULLs in unique indexes. Normalize optional settings
+    # so the same plain SKU still occupies just one line per cart/order.
+    return (
+        fk("bien_the_day_id", "bien_the_san_pham", nullable=True),
+        Column("muc_cang_kg", Numeric(4, 1)),
+        Column("mau_day", String(50)),
+        fk("bien_the_quan_can_id", "bien_the_san_pham", nullable=True),
+        Column("mau_quan_can", String(50)),
+        Column("ghi_chu", String(255)),
+        CheckConstraint("muc_cang_kg > 0", name=f"ck_{parent}_muc_cang"),
+        Index(f"uq_{parent}_cau_hinh", parent + "_id", "bien_the_id",
+              text("(COALESCE(bien_the_day_id, 0))"), text("(COALESCE(muc_cang_kg, 0))"),
+              text("(COALESCE(mau_day, ''))"), text("(COALESCE(bien_the_quan_can_id, 0))"),
+              text("(COALESCE(mau_quan_can, ''))"), text("(COALESCE(ghi_chu, ''))"), unique=True),
+    )
+
+
 cart_items = table(
     "chi_tiet_gio_hang", pk(), fk("gio_hang_id", "gio_hang", ondelete="CASCADE"),
     fk("bien_the_id", "bien_the_san_pham"),
     Column("so_luong", Integer, nullable=False), timestamp("ngay_them"),
-    UniqueConstraint("gio_hang_id", "bien_the_id", name="uq_chi_tiet_gio_hang_sku"),
+    *racket_options("gio_hang"),
     CheckConstraint("so_luong > 0", name="ck_chi_tiet_gio_hang_so_luong"),
 )
 
@@ -153,7 +171,11 @@ order_items = table(
     Index("ix_ctdh_km_sku", "khuyen_mai_id", "bien_the_id"),
     CheckConstraint("so_luong_duoc_giam BETWEEN 0 AND so_luong", name="ck_ctdh_sl_giam"),
     Column("giam_gia_moi_sp", BigInteger, nullable=False, server_default=text("0")),
-    UniqueConstraint("don_hang_id", "bien_the_id", name="uq_chi_tiet_don_hang_sku"),
+    *racket_options("don_hang"),
+    Column("gia_day", BigInteger), Column("gia_quan_can", BigInteger), Column("phi_cang_day", BigInteger),
+    Column("trang_thai_cang_day", String(30)),
+    CheckConstraint("gia_day >= 0 AND gia_quan_can >= 0 AND phi_cang_day >= 0", name="ck_ctdh_gia_cang"),
+    CheckConstraint("trang_thai_cang_day IN ('CHO_CANG','DANG_CANG','HOAN_THANH')", name="ck_ctdh_cang"),
     CheckConstraint("so_luong > 0 AND don_gia >= 0 AND giam_gia_moi_sp BETWEEN 0 AND don_gia",
                     name="ck_chi_tiet_don_hang_gia_so_luong"),
 )

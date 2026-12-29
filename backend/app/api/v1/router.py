@@ -1,5 +1,3 @@
-from fastapi import APIRouter, Depends
-
 from app.api.v1.endpoints.account import email_router as account_router
 from app.api.v1.endpoints.auth import guard
 from app.api.v1.endpoints.auth import router as auth_router
@@ -9,10 +7,13 @@ from app.api.v1.endpoints.catalog import router as catalog_router
 from app.api.v1.endpoints.cod import router as cod_router
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.home import router as home_router
+from app.api.v1.endpoints.studio import router as studio_router
 from app.api.v1.endpoints.team import router as team_router
 from app.api.v1.endpoints.team_security import router as security_router
+from fastapi import APIRouter, Depends
 
 router = APIRouter()
+router.include_router(studio_router, prefix="/studio", tags=["studio"])
 router.include_router(security_router, prefix="/auth")
 router.include_router(team_router, prefix="/auth")
 router.include_router(health_router, prefix="/health", tags=["health"])

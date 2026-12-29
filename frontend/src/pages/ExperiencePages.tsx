@@ -1,11 +1,15 @@
 import { visibleProducts } from './brandSettings'
-import { OfferPrice } from '../components/OfferPrice'
+import { StudioPicker } from './StudioPicker'
+import { useEffect } from 'react'
+import { fetchCatalog, type CatalogProduct, type CatalogVariant } from '../services/catalog'
+import { addCartItem, useCartSaving } from '../stores/cart'
+import { cartApiEnabled } from '../services/cart'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, RotateCcw, ShoppingBag, SlidersHorizontal } from 'lucide-react'
 import { advisorSteps, products } from '../mocks/catalog'
-import { Breadcrumb, Button, Select } from '../components/ui'
+import { Breadcrumb, Button } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
 import { ProductCard } from '../components/ProductCard'
 import { money } from '../utils/format'
@@ -150,39 +154,153 @@ const colorOptions = [
   { name: 'Xanh dương', value: '#8fbad7' },
   { name: 'Đen', value: '#24312b' },
 ]
+function Colors({
+  label,
+  sku,
+  value,
+  choose,
+}: {
+  label: string
+  sku: CatalogVariant
+  value: string
+  choose: (s: string) => void
+}) {
+  return (
+    <fieldset className="swatch-field">
+      <legend>
+        {label}: <strong>{sku.color || value}</strong>
+      </legend>
+      {!sku.color && (
+        <>
+          <div>
+            {colorOptions.map((c) => (
+              <button
+                key={c.name}
+                style={{ background: c.value }}
+                aria-label={label + ' ' + c.name}
+                aria-pressed={value === c.name}
+                className={value === c.name ? 'active' : ''}
+                onClick={() => choose(c.name)}
+              />
+            ))}
+          </div>
+          <small>Màu theo yêu cầu, cửa hàng sẽ xác nhận lại.</small>
+        </>
+      )}
+    </fieldset>
+  )
+}
 export function BuilderPage() {
-  const rackets = visibleProducts(products).filter((product) => product.category === 'Vợt cầu lông')
-  const [id, setId] = useState(rackets[0]?.id),
-    [string, setString] = useState('Exbolt 65'),
-    [stringColor, setStringColor] = useState(colorOptions[0]),
-    [grip, setGrip] = useState(colorOptions[4]),
-    [tension, setTension] = useState(10.5)
-  const product = rackets.find((item) => item.id === id)!,
-    stringPrice = string === 'Exbolt 65' ? 220000 : 180000,
-    extraPrice = stringPrice + 50000 + 80000
-  if (!product) return <p>Chưa có vợt phù hợp.</p>
+  const [catalog, set] = useState<CatalogProduct[]>(),
+    [error, fail] = useState(false)
+  useEffect(() => {
+    const c = new AbortController()
+    fetchCatalog(c.signal)
+      .then(set)
+      .catch(() => {
+        if (!c.signal.aborted) fail(true)
+      })
+    return () => c.abort()
+  }, [])
+  if (error || !cartApiEnabled)
+    return (
+      <p className="container page-space" role="alert">
+        Cần kết nối kho sản phẩm để tạo thiết kế. Vui lòng tải lại trang.
+      </p>
+    )
+  if (!catalog) return <p className="container page-space">Đang tải mẫu vợt…</p>
+  return <Builder catalog={catalog} />
+}
+function Builder({ catalog }: { catalog: CatalogProduct[] }) {
+  const [id, select] = useState(''),
+    [vid, version] = useState(0),
+    [sid, string] = useState(0),
+    [gid, grip] = useState(0)
+  const [color, setColor] = useState('Trắng ngà'),
+    [handle, setHandle] = useState('Đen'),
+    [tension, setTension] = useState(10.5),
+    [note, setNote] = useState('')
+  const saving = useCartSaving()
+  const rackets = catalog.filter(
+    (p) =>
+      p.category === 'Vợt cầu lông' &&
+      ['phi_cang_day', 'muc_cang_min_kg', 'muc_cang_max_kg'].every(
+        (k) => p.specifications[k] != null,
+      ),
+  )
+  if (!rackets.length)
+    return (
+      <div className="container page-space">
+        <h1>Racket Studio</h1>
+        <p>Chưa có mẫu vợt hỗ trợ căng dây.</p>
+        <Link className="text-link" to="/san-pham">
+          Xem sản phẩm
+        </Link>
+      </div>
+    )
+  const parts = catalog.flatMap((p) =>
+    p.variants.map((v) => ({
+      ...v,
+      name: p.name,
+      category: p.category,
+      brand: p.brand,
+      image: v.images?.[0] ?? p.images?.[0],
+    })),
+  )
+  const strings = parts.filter((p) => p.category === 'Dây cước')
+  const grips = parts.filter(
+    (p) =>
+      String(p.category) === 'Quấn cán' ||
+      (p.category === 'Phụ kiện' && /grap|grip|quấn cán/i.test(p.name)),
+  )
+  const product =
+    rackets.find((p) => p.id === id) ??
+    rackets.find((p) => p.variants.some((v) => v.stock)) ??
+    rackets[0]
+  const v =
+    product?.variants.find((v) => v.id === vid) ??
+    product?.variants.find((v) => v.stock) ??
+    product?.variants[0]
+  const wire = strings.find((s) => s.id === sid) ?? strings.find((s) => s.stock)
+  const wrap = grips.find((s) => s.id === gid)
+  const specs = product.specifications
+  const min = Number(specs.muc_cang_min_kg),
+    max = Number(specs.muc_cang_max_kg)
+  const kg = Math.max(min, Math.min(max, tension)),
+    fee = Number(specs.phi_cang_day)
+  const swatch = (name: string) => colorOptions.find((c) => c.name === name)?.value
+  const option = (p: (typeof parts)[number]) => ({
+    id: p.id,
+    name: p.name,
+    image: p.image,
+    price: p.price,
+    stock: p.stock,
+    detail: [p.brand, p.color, p.label].filter(Boolean).join(' · '),
+    sku: p.sku,
+  })
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Racket Studio' }]} />
       <div className="builder-heading">
         <p className="eyebrow">THE BADMILUX RACKET STUDIO</p>
         <h1>Tạo dấu ấn. Trên từng chi tiết.</h1>
-        <p>cây vợt của riêng bạn. Từ cảm giác cầm đến màu sắc dây.</p>
       </div>
       <div className="builder-layout">
         <div className="builder-preview">
           <div className="studio-grid-lines" />
-          <span className="preview-label">LIVE PREVIEW / MINH HỌA SVG</span>
-          <ProductArt product={product} stringColor={stringColor.value} gripColor={grip.value} />
+          <span className="preview-label">MINH HỌA THIẾT KẾ</span>
+          {product && (
+            <ProductArt
+              product={product}
+              stringColor={swatch(wire?.color || color)}
+              gripColor={wrap ? swatch(wrap.color || handle) : undefined}
+            />
+          )}
           <div className="builder-preview-caption">
-            <h2>{product.name}</h2>
+            <h2>{product?.name}</h2>
             <span>
-              {string} · {tension} kg
+              {v?.label} · {wire?.name} · {kg} kg
             </span>
-            <div>
-              <span style={{ background: stringColor.value }} />
-              <span style={{ background: grip.value }} />
-            </div>
           </div>
         </div>
         <div className="builder-controls">
@@ -190,95 +308,127 @@ export function BuilderPage() {
             <SlidersHorizontal size={21} />
             <h2>Thiết kế của bạn</h2>
           </div>
-          <Select label="Mẫu vợt" value={id} onChange={(event) => setId(event.target.value)}>
-            {rackets.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.brand} {item.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Dây cước"
-            value={string}
-            onChange={(event) => setString(event.target.value)}
-          >
-            <option>Exbolt 65</option>
-            <option>BG 65</option>
-          </Select>
-          <fieldset className="swatch-field">
-            <legend>
-              Màu dây: <strong>{stringColor.name}</strong>
-            </legend>
-            <div>
-              {colorOptions.map((color) => (
-                <button
-                  key={color.name}
-                  style={{ background: color.value }}
-                  className={stringColor.name === color.name ? 'active' : ''}
-                  aria-label={`Dây ${color.name}`}
-                  aria-pressed={stringColor.name === color.name}
-                  onClick={() => setStringColor(color)}
+          <StudioPicker
+            label="Mẫu vợt"
+            value={product?.id ?? ''}
+            onSelect={select}
+            options={rackets.map((p) => {
+              const available = p.variants.filter((x) => x.stock > 0)
+              const prices = (available.length ? available : p.variants).map((x) => x.price)
+              return {
+                id: p.id,
+                name: p.name,
+                detail: p.brand,
+                image: p.images?.[0] ?? p.variants[0]?.images?.[0],
+                price: prices.length ? Math.min(...prices) : undefined,
+                from: new Set(prices).size > 1,
+                stock: available.reduce((sum, x) => sum + x.stock, 0),
+                sku: p.variants.map((x) => x.sku).join(' '),
+              }
+            })}
+          />
+          {!product || !v ? (
+            <p>Không tìm thấy mẫu vợt.</p>
+          ) : !wire ? (
+            <p>Hiện chưa có dây cước còn hàng.</p>
+          ) : (
+            <>
+              <StudioPicker
+                label="Phiên bản"
+                value={v.id}
+                onSelect={version}
+                options={product.variants.map((x) => ({
+                  id: x.id,
+                  name: [x.color, x.label].filter(Boolean).join(' · ') || x.sku,
+                  detail: x.sku,
+                  price: x.price,
+                  stock: x.stock,
+                  image: x.images?.[0] ?? product.images?.[0],
+                }))}
+              />
+              <StudioPicker
+                label="Dây cước"
+                value={wire.id}
+                onSelect={string}
+                options={strings.map(option)}
+              />
+              <Colors label="Màu dây" sku={wire} value={color} choose={setColor} />
+              <label className="field tension-field">
+                <span>
+                  Mức căng dây <strong>{kg} kg</strong>
+                </span>
+                <input
+                  type="range"
+                  min={min}
+                  max={max}
+                  step=".5"
+                  value={kg}
+                  onChange={(e) => setTension(+e.target.value)}
                 />
-              ))}
-            </div>
-          </fieldset>
-          <label className="field tension-field">
-            <span>
-              Mức căng dây <strong>{tension} kg</strong>
-            </span>
-            <input
-              type="range"
-              min="9"
-              max="13"
-              step=".5"
-              value={tension}
-              onChange={(event) => setTension(Number(event.target.value))}
-            />
-            <small>
-              9 kg · Trợ lực <span>13 kg · Kiểm soát</span>
-            </small>
-          </label>
-          <fieldset className="swatch-field">
-            <legend>
-              Màu quấn cán: <strong>{grip.name}</strong>
-            </legend>
-            <div>
-              {colorOptions.map((color) => (
-                <button
-                  key={color.name}
-                  style={{ background: color.value }}
-                  className={grip.name === color.name ? 'active' : ''}
-                  aria-label={`Cán ${color.name}`}
-                  aria-pressed={grip.name === color.name}
-                  onClick={() => setGrip(color)}
+                <small>
+                  {min} kg <span>{max} kg</span>
+                </small>
+              </label>
+              <StudioPicker
+                label="Quấn cán"
+                value={gid}
+                onSelect={grip}
+                options={[{ id: 0, name: 'Không quấn cán', price: 0 }, ...grips.map(option)]}
+              />
+              {wrap && <Colors label="Màu quấn cán" sku={wrap} value={handle} choose={setHandle} />}
+              <label className="field">
+                <span>Ghi chú cho cây vợt này</span>
+                <textarea
+                  rows={2}
+                  maxLength={255}
+                  placeholder="Ví dụ, quấn cán mỏng"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
                 />
-              ))}
-            </div>
-          </fieldset>
-          <div className="builder-pricing">
-            <div>
-              <span>Vợt {product.name}</span>
-              <OfferPrice product={product} />
-            </div>
-            <div>
-              <span>Dây {string}</span>
-              <span>{money(stringPrice)}</span>
-            </div>
-            <div>
-              <span>Quấn cán & công căng dây</span>
-              <span>{money(130000)}</span>
-            </div>
-            <div className="total">
-              <span>Tổng dự kiến</span>
-              <OfferPrice product={product} extra={extraPrice} />
-            </div>
-          </div>
-          <Button className="full-width" disabled title="Tạm thời chưa hỗ trợ thêm thiết kế vào giỏ">
-            <ShoppingBag size={18} /> Thêm thiết kế vào giỏ
-          </Button>
-          <p className="demo-note">
-            Mức căng dây cần được xác nhận theo khuyến cáo của từng mẫu vợt.
-          </p>
+              </label>
+              <div className="builder-pricing">
+                <div>
+                  <span>Vợt {product.name}</span>
+                  <span>{money(v.price)}</span>
+                </div>
+                <div>
+                  <span>Dây {wire.name}</span>
+                  <span>{money(wire.price)}</span>
+                </div>
+                {wrap && (
+                  <div>
+                    <span>{wrap.name}</span>
+                    <span>{money(wrap.price)}</span>
+                  </div>
+                )}
+                <div>
+                  <span>Công căng dây</span>
+                  <span>{money(fee)}</span>
+                </div>
+                <div className="total">
+                  <span>Tổng dự kiến</span>
+                  <strong>{money(v.price + wire.price + (wrap?.price ?? 0) + fee)}</strong>
+                </div>
+              </div>
+              <Button
+                className="full-width"
+                disabled={saving || !v.stock}
+                onClick={() =>
+                  void addCartItem(product.id, v, 1, undefined, {
+                    stringId: wire.id,
+                    gripId: wrap?.id,
+                    stringColor: wire.color || color,
+                    gripColor: wrap ? wrap.color || handle : undefined,
+                    tension: kg,
+                    note,
+                  })
+                }
+              >
+                <ShoppingBag size={18} />
+                Thêm thiết kế vào giỏ
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </div>

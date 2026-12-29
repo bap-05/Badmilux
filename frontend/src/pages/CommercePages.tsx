@@ -10,7 +10,10 @@ import { CartPrices } from '../components/OfferPrice'
 import { CartVariant } from '../components/CartVariant'
 import { CartItemCheck, CartSelectAll } from '../components/CartChecks'
 import { CartImage, CartQuantity, CartStatus } from '../components/CartControls'
-import { useCart } from '../stores/cart'
+import { api } from '../services/api'
+import { cartFailure } from '../services/cart'
+import { WorkSummary } from './StudioQueue'
+import { refreshCart, useCart } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -65,7 +68,11 @@ export function CartPage() {
                   <div className="cart-line-actions">
                     <CartQuantity line={line} name={name} />
                     <strong>{money(line.lineTotal)}</strong>
-                    <button className="text-link remove" disabled={status !== 'ready'} onClick={() => removeFromCart(line.key)}>
+                    <button
+                      className="text-link remove"
+                      disabled={status !== 'ready'}
+                      onClick={() => removeFromCart(line.key)}
+                    >
                       <Trash2 size={14} /> Xóa
                     </button>
                   </div>
@@ -123,9 +130,37 @@ export function CheckoutPage() {
   const address = addresses.find((item) => item.id === addressId)
   usePromotion()
   const { items, subtotal, shipping, total } = cartSummary(cart)
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const studio = cartApiEnabled && items.some((i) => i.designSummary)
+  const [busy, sending] = useState(false)
+  const [key] = useState(() => crypto.randomUUID())
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setPaymentError('')
+    if (studio) {
+      if (busy) return
+      sending(true)
+      const data = new FormData(event.currentTarget)
+      try {
+        const response = await api.post(
+          '/studio/checkout',
+          {
+            key,
+            items: items.map((i) => ({ id: i.lineId, quantity: i.quantity, price: i.unitPrice })),
+            name: data.get('name'),
+            phone: data.get('phone'),
+            address: data.get('address'),
+            note: data.get('note') ?? '',
+          },
+          { withCredentials: true, timeout: 20000 },
+        )
+        setCompletedOrderId(response.data.id)
+        void refreshCart()
+      } catch (e) {
+        setPaymentError(cartFailure(e).message)
+        sending(false)
+      }
+      return
+    }
     if (cartApiEnabled || import.meta.env.PROD) {
       setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.')
       return
@@ -170,7 +205,11 @@ export function CheckoutPage() {
   }
   if (completedOrderId) return <Navigate to={`/dat-hang-thanh-cong/${completedOrderId}`} replace />
   if (status === 'error' || (status !== 'ready' && !items.length))
-    return <div className="container page-space"><CartStatus /></div>
+    return (
+      <div className="container page-space">
+        <CartStatus />
+      </div>
+    )
   if (cart.length && !items.length) return <Navigate to="/gio-hang" replace />
   if (!cart.length)
     return (
@@ -234,6 +273,7 @@ export function CheckoutPage() {
                 <Input
                   label="Ghi chú (không bắt buộc)"
                   name="note"
+                  maxLength={255}
                   placeholder="Lời nhắn cho đơn hàng"
                 />
               </div>
@@ -245,7 +285,7 @@ export function CheckoutPage() {
               ['cod', 'Thanh toán khi nhận hàng', 'thanh toán bằng tiền mặt'],
               ['card', 'Thẻ ngân hàng · Stripe', 'giao diện, không nhập thông tin thẻ'],
             ]
-              .filter(([value]) => value === 'cod' || cardPublished)
+              .filter(([value]) => value === 'cod' || (!studio && cardPublished))
               .map(([value, title, description]) => (
                 <label
                   className={`payment-option ${payment === value ? 'selected' : ''}`}
@@ -301,7 +341,9 @@ export function CheckoutPage() {
                   <small>
                     <CartPrices line={line} />
                   </small>
-                  <small>{line.variant}</small>
+                  <small>
+                    <CartVariant line={line} />
+                  </small>
                 </div>
               </div>
             )
@@ -323,8 +365,15 @@ export function CheckoutPage() {
             <input type="checkbox" required />
             <span>Tôi đã kiểm tra sản phẩm và thông tin nhận hàng.</span>
           </label>
-          {cartApiEnabled && <p role="status">Chưa kết nối dịch vụ tạo đơn. Sản phẩm vẫn được giữ trong giỏ.</p>}
-          <Button className="full-width" type="submit" disabled={cartApiEnabled || status !== 'ready'}>
+          {studio && <p>Đơn thiết kế thanh toán khi nhận hàng (COD).</p>}
+          {cartApiEnabled && !studio && (
+            <p role="status">Chưa kết nối dịch vụ tạo đơn. Sản phẩm vẫn được giữ trong giỏ.</p>
+          )}
+          <Button
+            className="full-width"
+            type="submit"
+            disabled={busy || (cartApiEnabled && !studio) || status !== 'ready'}
+          >
             Xác nhận đơn hàng
           </Button>
           {paymentError && (
@@ -339,9 +388,11 @@ export function CheckoutPage() {
 }
 export function OrderSuccessPage() {
   const { id, token } = useParams()
-  const { orders } = useCustomerOrders(token)
+  const { orders, loading, failed } = useCustomerOrders(token)
   const order = token ? orders[0] : orders.find((item) => item.id === id)
 
+  if (!order && loading) return <p>Đang tải đơn hàng…</p>
+  if (!order && failed) return <p>Không tải được đơn hàng. Vui lòng thử lại.</p>
   if (!order)
     return (
       <div className="container page-space">
@@ -391,9 +442,11 @@ export function OrderSuccessPage() {
 }
 export function OrderDetailPage() {
   const { id, token } = useParams()
-  const { orders, shared } = useCustomerOrders(token)
+  const { orders, shared, loading, failed, refresh } = useCustomerOrders(token)
   const order = token ? orders[0] : orders.find((item) => item.id === id)
   const record = shared.find((r) => r.id === order?.id)
+  if (!order && loading) return <p>Đang tải đơn hàng…</p>
+  if (!order && failed) return <p>Không tải được đơn hàng. Vui lòng thử lại.</p>
   if (!order)
     return (
       <EmptyState
@@ -412,6 +465,46 @@ export function OrderDetailPage() {
         </div>
         <OrderStatus status={order.status} />
       </div>
+      {order.id.startsWith('BL-RS-') && order.status === 'Đã giao' && (
+        <Button
+          disabled={order.paymentStatus !== 'Đã thanh toán'}
+          onClick={async () => {
+            if (!(await ask('Bạn đã nhận đủ sản phẩm?'))) return
+            try {
+              await api.patch(
+                '/studio/orders/' + order.id + '?stage=HOAN_THANH',
+                {},
+                { withCredentials: true },
+              )
+              refresh()
+            } catch (e) {
+              notify(cartFailure(e).message)
+            }
+          }}
+        >
+          {order.paymentStatus === 'Đã thanh toán' ? 'Đã nhận hàng' : 'Chờ xác nhận thu COD'}
+        </Button>
+      )}
+      {order.id.startsWith('BL-RS-') &&
+        ['Chờ xác nhận', 'Đã xác nhận', 'Đang chuẩn bị'].includes(order.status) && (
+          <Button
+            onClick={async () => {
+              if (!(await ask('Hủy đơn thiết kế này?'))) return
+              try {
+                await api.patch(
+                  '/studio/orders/' + order.id + '?stage=DA_HUY',
+                  {},
+                  { withCredentials: true },
+                )
+                refresh()
+              } catch (e) {
+                notify(cartFailure(e).message)
+              }
+            }}
+          >
+            Hủy đơn hàng
+          </Button>
+        )}
       {record && ['Đã giao', 'Chờ xác nhận', 'Đã xác nhận'].includes(record.status) && (
         <Button
           onClick={async () => {
@@ -462,6 +555,7 @@ export function OrderDetailPage() {
               <div>
                 <h3>{line.name || product?.name || line.productId}</h3>
                 <p>{line.variant}</p>
+                <WorkSummary line={line} />
                 <span>Số lượng: {line.quantity}</span>
               </div>
               <strong>

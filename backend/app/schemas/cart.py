@@ -10,16 +10,28 @@ class CartQuantity(BaseModel):
     quantity: int = Field(strict=True, gt=0, le=2_147_483_647)
 
 
+class Design(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    stringId: int = Field(strict=True, gt=0, le=2**63-1)
+    gripId: int | None = Field(default=None, strict=True, gt=0, le=2**63-1)
+    tension: float = Field(gt=0, le=99, multiple_of=0.5)
+    stringColor: str = Field(min_length=1, max_length=50)
+    gripColor: str | None = Field(default=None, min_length=1, max_length=50)
+    note: str = Field(default="", max_length=255)
+
+
 class AddCartItem(CartQuantity):
+    design: Design | None = None
     variant_id: int = Field(alias="variantId", strict=True, gt=0, le=9_223_372_036_854_775_807)
 
 
-CartIssue = Literal["NOT_FOR_SALE", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"]
+CartIssue = Literal["DESIGN_UNAVAILABLE", "NOT_FOR_SALE", "OUT_OF_STOCK", "INSUFFICIENT_STOCK"]
 
 
 class CartLine(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, validate_by_name=True)
 
+    design_summary: str | None = None
     line_id: int
     variant_id: int
     sku: str

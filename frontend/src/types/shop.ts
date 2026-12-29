@@ -24,6 +24,13 @@ export type CartLine = {
   name?: string
   unitPrice?: number
   lineTotal?: number
+  designSummary?: string | null
+  work?: string
+  fee?: number
+  stringPrice?: number
+  gripPrice?: number
+  stringSku?: string
+  gripSku?: string
   lineId?: number
   sku?: string
   image?: string | null

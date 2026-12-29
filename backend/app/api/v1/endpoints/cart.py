@@ -26,7 +26,7 @@ def get_cart(db: Database, owner: Owner) -> CartResponse:
 
 @router.post("/items")
 def add_item(body: AddCartItem, db: Database, owner: Owner) -> CartResponse:
-    return cart.add_item(db, owner, body.variant_id, body.quantity)
+    return cart.add_item(db, owner, body.variant_id, body.quantity, body.design)
 
 
 @router.patch("/items/{line_id}")

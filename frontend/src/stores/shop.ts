@@ -43,7 +43,8 @@ function cartRows(cart: CartEntry[]) {
   return cart.map(({ selected, ...line }) => {
     const available = quantityLimit(line, cart)
     let warning = ''
-    if (line.issueCode === 'NOT_FOR_SALE' || (line.lineId == null && !visible?.has(line.productId)))
+    if (line.issueCode === 'DESIGN_UNAVAILABLE') warning = 'Cấu hình căng vợt không còn phù hợp. Vui lòng chọn lại thiết kế.'
+    else if (line.issueCode === 'NOT_FOR_SALE' || (line.lineId == null && !visible?.has(line.productId)))
       warning = 'Sản phẩm không còn được bán'
     else if (line.issueCode === 'OUT_OF_STOCK' || available < 1) warning = 'Hết hàng'
     else if (line.issueCode === 'INSUFFICIENT_STOCK' || line.quantity > available)

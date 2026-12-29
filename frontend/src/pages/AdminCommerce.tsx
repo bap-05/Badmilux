@@ -1,3 +1,4 @@
+import { OrderTabs, StudioQueue, StudioSettings } from './StudioQueue'
 import { ProductFields } from './Specifications'
 import { settings } from './brandSettings'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
@@ -10,6 +11,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ChevronLeft,
+  ClipboardList, Clock3, Truck, Wallet,
   ChevronsUpDown,
   Columns3,
   Filter,
@@ -61,9 +63,9 @@ function Picture({ r, index = 0 }: { r: Row; index?: number }) {
 function Stats({ items, joined = false }: { items: (string | number)[][]; joined?: boolean }) {
   return (
     <div className={'stats ' + (joined ? 'joined' : '')}>
-      {items.map(([title, value, note]) => (
+      {items.map(([title, value, note], index) => (
         <div key={title}>
-          <span>{title}</span>
+          <span>{title}{joined && [<ClipboardList key="all"/>, <Clock3 key="pending"/>, <Truck key="shipping"/>, <Wallet key="paid"/>][index]}</span>
           <strong>{value}</strong>
           {note && <small>{note}</small>}
         </div>
@@ -787,6 +789,8 @@ export function AdminCommerce({
   function edit(r: Row) {
     go({ id: r.id, edit: '1' })
   }
+  if (order && params.get('studio') === 'settings') return <StudioSettings />
+  if(order&&params.has('studio'))return <StudioQueue/>
   if (order && params.has('create') && !params.has('id')) return <OrderEditor />
   if (!order && params.has('edit'))
     return (
@@ -822,12 +826,14 @@ export function AdminCommerce({
     <div className="commerce">
       <div className="linebar">
         <h1>{adminResources[kind].title}</h1>
+
         <span className="grow" />
         <button className="solid" onClick={() => go(order ? { create: '1' } : { edit: '1' })}>
           <Plus />
           Thêm {adminResources[kind].singular}
         </button>
       </div>
+      {order && <OrderTabs />}
       <Stats
         joined={order}
         items={
@@ -872,7 +878,7 @@ export function AdminCommerce({
               ))}
             </div>
           )}
-          <button onClick={() => setShow(show === 'filter' ? '' : 'filter')}>
+          <button style={order ? {order: 1} : undefined} onClick={() => setShow(show === 'filter' ? '' : 'filter')}>
             <Filter />
             Bộ lọc
           </button>
@@ -886,7 +892,7 @@ export function AdminCommerce({
               jump(1)
             }}
           />
-          <button onClick={() => setShow(show === 'cols' ? '' : 'cols')}>
+          <button style={order ? {order: 2} : undefined} onClick={() => setShow(show === 'cols' ? '' : 'cols')}>
             <Columns3 />
             Cột
           </button>

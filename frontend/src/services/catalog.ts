@@ -16,6 +16,7 @@ export async function fetchBrands(signal: AbortSignal) {
 
 export type CatalogVariant = {
   id: number
+  color?: string | null
   sku: string
   label: string
   price: number

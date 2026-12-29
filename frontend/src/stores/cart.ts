@@ -68,6 +68,7 @@ function accept(snapshot: CartSnapshot) {
       sku: item.sku,
       name: item.name,
       variant: item.label,
+      designSummary: item.designSummary,
       image: item.image,
       quantity: item.quantity,
       stock: item.available,
@@ -153,9 +154,11 @@ export async function addCartItem(
   variant: CatalogVariant,
   quantity = 1,
   replaceKey?: string,
+  design?: import('../services/cart').Design,
 ) {
   const shop = useShop.getState()
   if (!shop.demoSignedIn || !shop.userId) return shop.requestAuth()
+  if (!cartApiEnabled && design) return shop.notify('Cần kết nối API để đặt thiết kế.')
   if (!cartApiEnabled) return shop.addToCart(productId, { variant, quantity, replaceKey })
   if (
     !Number.isSafeInteger(variant.id) ||
@@ -164,7 +167,7 @@ export async function addCartItem(
     quantity < 1
   )
     return shop.notify('Vui lòng chọn lại phiên bản và số lượng.')
-  const saved = await request(() => addItem(variant.id, quantity), true)
+  const saved = await request(() => addItem(variant.id, quantity, design), true)
   if (!saved) return
   if (shop.quickView && shop.quickView === useShop.getState().quickView) shop.setQuickView(null)
   shop.notify('Đã thêm sản phẩm vào giỏ hàng')
