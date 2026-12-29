@@ -194,7 +194,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-.studio .staff-profile dialog.staff-modal {
+.studio dialog.security-dialog, .studio .staff-profile dialog.staff-modal {
   background: var(--surface);
   color: var(--text);
   width: min(510px, 94vw);
@@ -309,7 +309,7 @@
   }
 }
 @media (max-width: 520px) {
-  .studio .staff-profile dialog.staff-modal {
+  .studio dialog.security-dialog, .studio .staff-profile dialog.staff-modal {
     padding: 16px;
   }
   .staff-modal form {
@@ -327,3 +327,10 @@
     flex-wrap: wrap;
   }
 }
+
+.studio .security-dialog {margin:auto;padding:24px;border:1px solid var(--border);border-radius:18px;}
+.studio .security-dialog label {display:grid;gap:7px;font-weight:550}
+.studio .security-dialog p {line-height:1.6;overflow-wrap:anywhere}
+.studio .security-dialog [role=alert] {color:#dc5252;margin-top:12px}
+.studio .security-dialog footer {justify-content:flex-end}
+.studio .staff-actions {flex-wrap:wrap}

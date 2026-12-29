@@ -38,6 +38,9 @@ users = table(
     Column("so_dien_thoai", String(20)),
     Column("anh_dai_dien", String(500)),
     Column("trang_thai", String(30), nullable=False, server_default="HOAT_DONG"),
+    Column("email_da_xac_minh", Boolean, nullable=False, server_default=text("0")),
+    Column("so_lan_dang_nhap_sai", Integer, nullable=False, server_default=text("0")),
+    Column("khoa_dang_nhap_den", DateTime),
     timestamp(), timestamp("ngay_cap_nhat"),
     CheckConstraint("trang_thai IN ('HOAT_DONG', 'KHOA', 'DA_XOA')", name="ck_nguoi_dung_trang_thai"),
 )

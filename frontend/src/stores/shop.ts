@@ -7,6 +7,8 @@ import type { Address, CartLine, DemoOrder } from '../types/shop'
 type ShopStore = {
   promoUsage: Record<string, number>
   userId: string | null
+  permission?:string
+  label?:string
   role: 'customer' | 'admin' | null
   authRequired: boolean
   requestAuth: () => void
@@ -39,7 +41,7 @@ type ShopStore = {
   setAvatar: (avatar: string | undefined) => void
   signIn: (
     value: boolean,
-    identity?: { id: string; name: string; email: string; role: 'customer' | 'admin' },
+    identity?: import('../services/auth').AuthIdentity,
   ) => void
   placeDemoOrder: (order: DemoOrder) => void
 }
@@ -172,7 +174,7 @@ export const useShop = create<ShopStore>()(
             accounts,
             demoSignedIn: false,
             userId: null,
-            role: null,
+            role: null,permission:undefined,label:undefined,
             cart: [],
             addresses: [],
             orders: [],
@@ -205,12 +207,12 @@ export const useShop = create<ShopStore>()(
           accounts,
           demoSignedIn: true,
           userId: user.id,
-          role: user.role,
+          role: user.role,permission:identity?.permission,label:identity?.label,
           authRequired: false,
           cart: saved?.cart ?? [],
           addresses: saved?.addresses ?? (user.id === 'customer-demo' ? initialAddresses : []),
           orders: saved?.orders ?? (user.id === 'customer-demo' ? initialOrders : []),
-          profile: saved?.profile ?? {
+          profile: { ...saved?.profile,avatar:saved?.profile.avatar??identity?.avatar??undefined,
             name: user.name,
             email: user.email,
             phone: user.id === 'customer-demo' ? '0900000000' : '',

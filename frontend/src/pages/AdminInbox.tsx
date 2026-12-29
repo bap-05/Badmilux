@@ -149,7 +149,7 @@ export type Chat = {
 export function useReadNotes() {
   const { team } = useTeam()
   return useAdminData<string[]>(
-    'badmilux-admin-read-' + (sessionStorage.getItem('admin-preview') || team.owner),
+    'badmilux-admin-read-' + team.actor,
     [],
   )
 }

@@ -407,3 +407,21 @@
     transition: none !important;
   }
 }
+
+.password-requirements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.password-requirements li { display: flex; align-items: flex-start; gap: 7px; }
+.password-requirements .is-missing { color: #68756d; }
+.password-requirements .is-met { color: #245b3b; font-weight: 600; }
+.password-requirements li > span:first-child { flex: none; }
+@media (max-width: 480px) {
+  .password-requirements { grid-template-columns: 1fr; }
+}
