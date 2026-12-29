@@ -40,10 +40,18 @@ def get_product(session: Session, slug: str) -> Product | None:
     return session.scalar(public_details().where(Product.slug == slug))
 
 
-def list_products(session: Session) -> list[Product]:
-    return list(
-        session.scalars(public_details().order_by(Product.featured.desc(), Product.id))
-    )
+def list_products(session: Session, category: str | None = None) -> list[Product]:
+    query = public_details()
+    if category:
+        branch = select(Category.id).where(
+            Category.name == category, Category.active.is_(True)
+        ).cte("selected_category_branch", recursive=True)
+        branch = branch.union_all(
+            select(Category.id).join(branch, Category.parent_id == branch.c.id)
+            .where(Category.active.is_(True))
+        )
+        query = query.where(Product.category_id.in_(select(branch.c.id)))
+    return list(session.scalars(query.order_by(Product.featured.desc(), Product.id)))
 
 
 def reserved_quantities(

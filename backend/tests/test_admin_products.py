@@ -210,8 +210,13 @@ def test_category_tree_and_brand_visibility(workspace):
     assert client.delete(brand_path).status_code == 409
     public = "/api/v1/products/" + item["slug"]
     assert client.get(public).status_code == 200
+    products = "/api/v1/products"
+    for name in (parent["name"], child["name"]):
+        assert [p["id"] for p in client.get(products, params={"category": name}).json()] == [item["slug"]]
+    assert client.get(products, params={"category": "Danh mục không tồn tại"}).json() == []
     assert client.put(root_path, json=dict(parent, active=False)).is_success
     assert client.get(public).status_code == 404
+    assert client.get(products, params={"category": child["name"]}).json() == []
     assert not any(c["id"] == child["id"] for c in client.get("/api/v1/categories").json())
     assert child["name"] not in client.get("/api/v1/home").json()["categories"]
     assert child["name"] not in [c["name"] for c in client.get(base + "/options").json()["categories"]]

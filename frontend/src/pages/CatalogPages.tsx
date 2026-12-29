@@ -32,6 +32,7 @@ import {
 import { FilterButton } from '../layouts/StoreLayout'
 import {
   fetchCatalog,
+  fetchCategoryNames,
   fetchProduct,
   productVisitId,
   recordProductView,
@@ -54,32 +55,53 @@ function normalize(value: string) {
 
 export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const category = params.get('category') ?? ''
   const campaign = usePromotion()
   const displayPrice = (product: CardProduct) =>
     cartApiEnabled ? product.price : offer(product, product.variantLabel, campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
   const live = Boolean(import.meta.env.VITE_API_BASE_URL)
-  const [catalog, setCatalog] = useState<CardProduct[] | 'unavailable' | null>(null)
+  const [result, setResult] = useState<{
+    category: string
+    products: CardProduct[] | 'unavailable'
+  } | null>(null)
+  const [categoryNames, setCategoryNames] = useState<string[]>([])
+  const catalog = result?.category === category ? result.products : null
   useEffect(() => {
     if (!live) return
     const controller = new AbortController()
-    fetchCatalog(controller.signal)
+    fetchCatalog(controller.signal, category)
       .then((data) => {
-        if (!controller.signal.aborted) setCatalog(data.map(toCatalogCard))
+        if (!controller.signal.aborted) setResult({ category, products: data.map(toCatalogCard) })
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCatalog('unavailable')
+        if (!controller.signal.aborted) setResult({ category, products: 'unavailable' })
+      })
+    return () => controller.abort()
+  }, [live, category])
+  useEffect(() => {
+    if (!live) return
+    const controller = new AbortController()
+    fetchCategoryNames(controller.signal)
+      .then((names) => {
+        if (!controller.signal.aborted) setCategoryNames(names)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCategoryNames([])
       })
     return () => controller.abort()
   }, [live])
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [category])
   const entries = live
     ? Array.isArray(catalog)
       ? visibleProducts(catalog)
       : []
     : visibleProducts(rawProducts)
   const categoryOptions = live
-    ? [...new Set(entries.map((item) => item.category))]
+    ? [...new Set([...categoryNames, ...entries.map((item) => item.category)])]
     : categories.filter((c) => !hiddenCategories().has(c))
   const brandOptions = [...new Set(entries.map((item) => item.brand))]
   const budgetMax = Math.max(
@@ -87,7 +109,6 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
     ...entries.map((item) => Math.ceil(item.price / 100_000) * 100_000),
   )
   const query = params.get('q') ?? '',
-    category = params.get('category') ?? '',
     brand = params.get('brand') ?? '',
     collection = params.get('collection') ?? '',
     sort = params.get('sort') ?? 'featured',
@@ -102,7 +123,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   }
   const filtered = entries.filter(
     (product) =>
-      (!category || category === product.category) &&
+      (live || !category || category === product.category) &&
       (!brand || brand === product.brand) &&
       (!collection || collection === product.style) &&
       displayPrice(product) <= budget &&
@@ -183,7 +204,16 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   )
   return (
     <div className="container page-space">
-      <Breadcrumb items={[{ label: search ? 'Tìm kiếm' : 'Sản phẩm' }]} />
+      <Breadcrumb
+        items={
+          category
+            ? [
+                { label: search ? 'Tìm kiếm' : 'Sản phẩm', to: search ? '/tim-kiem' : '/san-pham' },
+                { label: category },
+              ]
+            : [{ label: search ? 'Tìm kiếm' : 'Sản phẩm' }]
+        }
+      />
       <div className="catalog-intro">
         <p className="eyebrow">THE BADMILUX COLLECTION</p>
         <h1>
@@ -210,8 +240,14 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
         <aside className="desktop-filters">{filters}</aside>
         <div>
           <div className="catalog-toolbar">
-            <span>
-              <strong>{filtered.length}</strong> sản phẩm
+            <span aria-live="polite">
+              {live && catalog === null ? (
+                'Đang tải sản phẩm…'
+              ) : (
+                <>
+                  <strong>{filtered.length}</strong> sản phẩm
+                </>
+              )}
             </span>
             <FilterButton onClick={() => setFiltersOpen(true)} />
             <Select
@@ -254,8 +290,16 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
             </div>
           ) : (
             <EmptyState
-              title="Chưa tìm thấy người đồng đội phù hợp"
-              description="Thử một từ khóa khác hoặc đặt lại bộ lọc."
+              title={
+                category && entries.length === 0
+                  ? 'Danh mục chưa có sản phẩm'
+                  : 'Chưa tìm thấy sản phẩm phù hợp'
+              }
+              description={
+                category && entries.length === 0
+                  ? 'Bạn có thể chọn danh mục khác để tiếp tục xem.'
+                  : 'Thử một từ khóa khác hoặc đặt lại bộ lọc.'
+              }
             />
           )}
           <Pagination
