@@ -247,7 +247,7 @@ export function AddressesPage() {
   )
 }
 export function OrdersPage() {
-  const { orders } = useCustomerOrders()
+  const { orders, loading, failed } = useCustomerOrders()
   const [params, setParams] = useSearchParams()
   const active = states.find((status) => status === params.get('status')) || ''
   const visible = active ? orders.filter((order) => order.status === active) : orders
@@ -280,6 +280,7 @@ export function OrdersPage() {
     }
   }, [active, orders.length])
 
+  if(loading)return <p>Đang tải đơn hàng…</p>
   function filter(status: string) {
     const next = new URLSearchParams(params)
     if (status) next.set('status', status)
@@ -315,6 +316,7 @@ export function OrdersPage() {
           <ChevronRight size={18} />
         </button>
       </div>
+      {failed&&<p role="alert">Không tải được đơn Racket Studio.</p>}
       {visible.length ? (
         visible.map((order) => (
           <article className="order-card" key={order.id}>

@@ -88,36 +88,148 @@
   display: flex;
   justify-content: space-between;
 }
-.studio .commerce select.order-state {
-  max-width: 230px;
+
+.studio .commerce .order-list .order-segments {
+  flex: 1 0 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin-bottom: 5px;
+}
+.studio .order-list .order-segments button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+}
+.studio .order-list table {
+  font-variant-numeric: tabular-nums;
+}
+.studio .order-list :is(th, td):first-child {
+  width: 46px;
+}
+.studio .order-list td {
+  vertical-align: middle;
+  height: 68px;
+}
+.studio .order-list [data-field='status'] {
+  width: 280px;
+}
+.studio .order-list [data-field='total'] {
+  text-align: right;
+  white-space: nowrap;
+}
+.studio .order-list [data-field='date'] {
+  text-align: center;
+  white-space: nowrap;
+}
+.studio .order-list td[data-field='total'],
+.studio .commerce .order-list button.cell-name {
   font-weight: 600;
-  border-radius: 9px;
-  --tone: #d7950c;
-  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--tone) 50%, var(--border));
+}
+.studio .commerce .order-list button.cell-name {
+  color: var(--ink-focus);
+  white-space: nowrap;
+}
+.studio .order-buyer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 164px;
+  font-weight: 500;
+}
+.studio .order-buyer > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--ink-focus);
+  background: color-mix(in srgb, var(--ink-focus) 11%, var(--surface));
+  font-weight: 600;
+}
+.studio .order-buyer small,
+.studio .order-badge small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.studio .commerce .order-badge {
+  --tone: #dd9109;
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 9px;
+  width: 252px;
+  max-width: 100%;
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 550;
   color: var(--text);
-  opacity: 1;
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--surface));
 }
-.studio .commerce select.order-state[data-state='Đã xác nhận'] {
-  --tone: #388aff;
+.studio .order-badge::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
 }
-.studio .commerce select.order-state[data-state='Đang chuẩn bị'] {
+.studio .order-badge svg {
+  margin-left: auto;
+  flex: none;
+}
+.studio .commerce .order-badge select.order-state {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.studio .order-badge:focus-within {
+  outline: 2px solid var(--ink-focus);
+  outline-offset: 2px;
+}
+.studio .commerce .order-badge:has(select:enabled):hover {
+  border-color: var(--tone);
+}
+.studio .commerce .order-badge select:disabled {
+  cursor: default;
+}
+.studio .order-badge[data-state='Đã xác nhận'] {
+  --tone: #4285ed;
+}
+.studio .order-badge[data-state='Đang chuẩn bị'] {
   --tone: #9151ef;
 }
-.studio .commerce select.order-state[data-state='Đang giao'] {
-  --tone: #ed7813;
+.studio .order-badge[data-state='Đang giao'] {
+  --tone: #0296cf;
 }
-.studio .commerce select.order-state:is([data-state='Hoàn thành'], [data-state='Đã giao']) {
-  --tone: #17ae72;
+.studio .order-badge[data-state='Đã giao'] {
+  --tone: #0da398;
 }
-.studio
-  .commerce
-  select.order-state:is(
-    [data-state='Đã hủy'],
-    [data-state='Giao thất bại'],
-    [data-state='Hoàn hàng']
-  ) {
-  --tone: #e04655;
+.studio .order-badge[data-state='Hoàn thành'] {
+  --tone: #16a34a;
+}
+.studio .order-badge[data-state='Giao thất bại'] {
+  --tone: #dc2626;
+}
+.studio .order-badge[data-state='Hoàn hàng'] {
+  --tone: #ef7613;
+}
+.studio .order-badge[data-state='Hoàn tiền'] {
+  --tone: #6964ee;
+}
+.studio .order-badge[data-state='Đã hủy'] {
+  --tone: #ec4262;
 }
 .studio .commerce .steps.order-progress {
   grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));

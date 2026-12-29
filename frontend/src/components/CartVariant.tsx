@@ -12,7 +12,15 @@ import { ProductArt } from './ProductArt'
 import { Button, Modal } from './ui'
 
 export function CartVariant({ line }: { line: CartLine }) {
-  if (!needsVariant(line)) return <>{line.variant}</>
+  if (!needsVariant(line))
+    return (
+      <>
+        {line.variant}
+        {line.designSummary && (
+          <small style={{ display: 'block', overflowWrap: 'anywhere' }}>{line.designSummary}</small>
+        )}
+      </>
+    )
   return (
     <>
       {line.variant === 'Tiêu chuẩn' ? 'Chưa chọn phiên bản' : line.variant}{' '}

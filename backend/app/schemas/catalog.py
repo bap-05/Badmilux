@@ -23,6 +23,7 @@ class VariantResponse(CatalogResponse):
     price: int
     original_price: int
     stock: int
+    color: str | None = None
     weight: str | None
     size: str | None
     specifications: dict[str, str] | None

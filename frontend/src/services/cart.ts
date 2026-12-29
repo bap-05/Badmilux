@@ -14,6 +14,7 @@ const snapshot = z.object({
   subtotal: amount,
   items: z.array(
     z.object({
+      designSummary: z.string().nullish(),
       lineId: id,
       variantId: id,
       sku: z.string(),
@@ -26,7 +27,9 @@ const snapshot = z.object({
       unitPrice: amount,
       lineTotal: amount,
       canCheckout: z.boolean(),
-      issueCode: z.enum(['NOT_FOR_SALE', 'OUT_OF_STOCK', 'INSUFFICIENT_STOCK']).nullable(),
+      issueCode: z
+        .enum(['DESIGN_UNAVAILABLE', 'NOT_FOR_SALE', 'OUT_OF_STOCK', 'INSUFFICIENT_STOCK'])
+        .nullable(),
     }),
   ),
 })
@@ -40,8 +43,18 @@ export async function fetchCart(signal: AbortSignal) {
   return snapshot.parse((await api.get('/cart', { ...config, signal })).data)
 }
 
-export async function addItem(variantId: number, quantity: number) {
-  return snapshot.parse((await api.post('/cart/items', { variantId, quantity }, config)).data)
+export type Design = {
+  stringId: number
+  gripId?: number
+  tension: number
+  stringColor: string
+  gripColor?: string
+  note: string
+}
+export async function addItem(variantId: number, quantity: number, design?: Design) {
+  return snapshot.parse(
+    (await api.post('/cart/items', { variantId, quantity, design }, config)).data,
+  )
 }
 
 export async function changeQuantity(lineId: number, quantity: number) {

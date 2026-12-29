@@ -1,4 +1,5 @@
 """Integration tests for the disposable MySQL instance in compose.cart-test.yml."""
+
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from os import getenv
@@ -6,14 +7,14 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import func, insert, select, update
-
 from app.api.v1.endpoints import auth
 from app.db.session import SessionLocal, engine
 from app.main import app
 from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
-from app.models.shop import carts, order_items, orders, reservations, roles
+from app.models.shop import cart_items, carts, order_items, orders, reservations, roles
+from fastapi.testclient import TestClient
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 pytestmark = pytest.mark.skipif(
     getenv("BADMILUX_CART_TEST") != "1"
@@ -32,9 +33,13 @@ def customer():
     with SessionLocal.begin() as db:
         if not db.scalar(select(roles.c.id).where(roles.c.ten_vai_tro == "KHACH")):
             db.execute(insert(roles).values(ten_vai_tro="KHACH"))
-        uid = auth.create_customer(db, email, "Cart Test", auth.passwords.hash(password))
+        uid = auth.create_customer(
+            db, email, "Cart Test", auth.passwords.hash(password)
+        )
     client = TestClient(app, headers=ORIGIN)
-    result = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    result = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": password}
+    )
     assert result.status_code == 200
     return client, uid
 
@@ -53,24 +58,43 @@ def variants():
         category = Category(slug=key, name=key)
         brand = Brand(name=key)
         product = Product(
-            name="Vợt thử", description="Test", slug=key, category=category,
-            brand=brand, specifications={},
+            name="Vợt thử",
+            description="Test",
+            slug=key,
+            category=category,
+            brand=brand,
+            specifications={},
         )
         product.variants = [
-            ProductVariant(sku=key + label, label=label, price=price, original_price=300, stock=5)
+            ProductVariant(
+                sku=key + label, label=label, price=price, original_price=300, stock=5
+            )
             for label, price in [("3U", 100), ("4U", 200)]
         ]
         db.add(product)
         db.flush()
         first, second = product.variants
-        db.add(ProductImage(product_id=product.id, variant_id=first.id, url="cover", position=1,
-                            is_cover=True))
-        db.add(ProductImage(product_id=product.id, variant_id=second.id, url="4u", position=1))
+        db.add(
+            ProductImage(
+                product_id=product.id,
+                variant_id=first.id,
+                url="cover",
+                position=1,
+                is_cover=True,
+            )
+        )
+        db.add(
+            ProductImage(
+                product_id=product.id, variant_id=second.id, url="4u", position=1
+            )
+        )
     yield first, second
     # Keep synthetic catalog entries out of the public home/catalog tests.
     with SessionLocal.begin() as db:
         db.execute(update(Brand).where(Brand.id == brand.id).values(active=False))
-        db.execute(update(Category).where(Category.id == category.id).values(active=False))
+        db.execute(
+            update(Category).where(Category.id == category.id).values(active=False)
+        )
 
 
 def add(client, variant, quantity=1):
@@ -93,7 +117,10 @@ def test_empty_cart_and_sku_quantities(buyer, variants):
     both = add(client, second, 2).json()
     assert both["totalQuantity"] == 7
     assert both["subtotal"] == 900
-    assert [(i["sku"], i["image"]) for i in both["items"]] == [(first.sku, "cover"), (second.sku, "4u")]
+    assert [(i["sku"], i["image"]) for i in both["items"]] == [
+        (first.sku, "cover"),
+        (second.sku, "4u"),
+    ]
     assert both["items"][0]["lineTotal"] == 500
     path = f"{ITEMS}/{line['lineId']}"
     assert client.patch(path, json={"quantity": 1}).json()["subtotal"] == 500
@@ -110,8 +137,16 @@ def test_cart_is_private_and_rejects_client_pricing(buyer, variants):
     for qty in (0, -1, 1.5, True, "1", 2**31):
         assert add(client, first, qty).status_code == 422
     for extra in ({"unitPrice": 1}, {"userId": 2}, {"discount": 100}):
-        assert client.post(ITEMS, json={"variantId": first.id, "quantity": 1, **extra}).status_code == 422
-    assert client.post(ITEMS, json={"variantId": 2**63 - 1, "quantity": 1}).status_code == 404
+        assert (
+            client.post(
+                ITEMS, json={"variantId": first.id, "quantity": 1, **extra}
+            ).status_code
+            == 422
+        )
+    assert (
+        client.post(ITEMS, json={"variantId": 2**63 - 1, "quantity": 1}).status_code
+        == 404
+    )
     assert client.get(CART).json()["items"] == []
 
     line = add(client, first).json()["items"][0]
@@ -123,7 +158,10 @@ def test_cart_is_private_and_rejects_client_pricing(buyer, variants):
         assert other.patch(path, json={"quantity": 2}).status_code == 404
         assert other.delete(path).status_code == 404
     assert client.patch(path, json={"quantity": 0}).status_code == 422
-    assert client.delete(path, headers={"Origin": "https://untrusted.invalid"}).status_code == 403
+    assert (
+        client.delete(path, headers={"Origin": "https://untrusted.invalid"}).status_code
+        == 403
+    )
     assert client.get(CART).json()["items"] == [line]
     assert client.post("/api/v1/auth/logout").status_code == 200
     assert client.get(CART).status_code == 401
@@ -162,7 +200,11 @@ def test_recheck_price_stock_and_sale_status(buyer, variants):
     path = f"{ITEMS}/{line['lineId']}"
     add(client, second)
     with SessionLocal.begin() as db:
-        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(stock=2, price=150))
+        db.execute(
+            update(ProductVariant)
+            .where(ProductVariant.id == first.id)
+            .values(stock=2, price=150)
+        )
     result = client.get(CART).json()
     item = result["items"][0]
     assert (item["quantity"], item["available"], item["unitPrice"]) == (4, 2, 150)
@@ -172,15 +214,26 @@ def test_recheck_price_stock_and_sale_status(buyer, variants):
     assert client.get(CART).json()["items"][0]["quantity"] == 4
     assert client.patch(path, json={"quantity": 2}).json()["subtotal"] == 500
     with SessionLocal.begin() as db:
-        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(stock=0))
+        db.execute(
+            update(ProductVariant).where(ProductVariant.id == first.id).values(stock=0)
+        )
     assert add(client, first).json()["detail"]["issueCode"] == "OUT_OF_STOCK"
     assert client.get(CART).json()["items"][0]["issueCode"] == "OUT_OF_STOCK"
     with SessionLocal.begin() as db:
-        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(active=False))
-    assert client.patch(path, json={"quantity": 1}).json()["detail"]["issueCode"] == "NOT_FOR_SALE"
+        db.execute(
+            update(ProductVariant)
+            .where(ProductVariant.id == first.id)
+            .values(active=False)
+        )
+    assert (
+        client.patch(path, json={"quantity": 1}).json()["detail"]["issueCode"]
+        == "NOT_FOR_SALE"
+    )
     assert client.delete(path).json()["totalQuantity"] == 1
     with SessionLocal.begin() as db:
-        db.execute(update(Product).where(Product.id == first.product_id).values(active=False))
+        db.execute(
+            update(Product).where(Product.id == first.product_id).values(active=False)
+        )
     assert add(client, second).status_code == 409
     assert client.get(CART).json()["items"][0]["issueCode"] == "NOT_FOR_SALE"
 
@@ -189,19 +242,39 @@ def test_same_available_quantity_as_catalog(buyer, variants):
     client, uid = buyer
     first, _ = variants
     with SessionLocal.begin() as db:
-        oid = db.execute(insert(orders).values(
-            nguoi_dung_id=uid, ma_don_hang=uuid4().hex, khoa_xac_nhan=uuid4().hex,
-            ten_nguoi_nhan="Test", so_dien_thoai="0900000000", dia_chi_giao_hang="Test",
-            email_nhan="test@example.test", tien_hang=200, tong_tien=200, trang_thai="CHO_XAC_NHAN",
-        )).lastrowid
-        item_id = db.execute(insert(order_items).values(
-            don_hang_id=oid, bien_the_id=first.id, ma_sku=first.sku, ten_san_pham="Test",
-            mo_ta_bien_the={}, so_luong=2, don_gia=100,
-        )).lastrowid
-        db.execute(insert(reservations).values(
-            chi_tiet_don_hang_id=item_id, so_luong=2, trang_thai="DANG_GIU",
-            het_han_luc=auth.now() + timedelta(days=1),
-        ))
+        oid = db.execute(
+            insert(orders).values(
+                nguoi_dung_id=uid,
+                ma_don_hang=uuid4().hex,
+                khoa_xac_nhan=uuid4().hex,
+                ten_nguoi_nhan="Test",
+                so_dien_thoai="0900000000",
+                dia_chi_giao_hang="Test",
+                email_nhan="test@example.test",
+                tien_hang=200,
+                tong_tien=200,
+                trang_thai="CHO_XAC_NHAN",
+            )
+        ).lastrowid
+        item_id = db.execute(
+            insert(order_items).values(
+                don_hang_id=oid,
+                bien_the_id=first.id,
+                ma_sku=first.sku,
+                ten_san_pham="Test",
+                mo_ta_bien_the={},
+                so_luong=2,
+                don_gia=100,
+            )
+        ).lastrowid
+        db.execute(
+            insert(reservations).values(
+                chi_tiet_don_hang_id=item_id,
+                so_luong=2,
+                trang_thai="DANG_GIU",
+                het_han_luc=auth.now() + timedelta(days=1),
+            )
+        )
     line = add(client, first, 2).json()["items"][0]
     catalog = client.get("/api/v1/products/" + line["slug"]).json()
     assert line["available"] == catalog["variants"][0]["stock"] == 3
@@ -210,9 +283,11 @@ def test_same_available_quantity_as_catalog(buyer, variants):
     assert rejected.json()["detail"]["available"] == 3
     assert client.get(CART).json()["items"] == [line]
     with SessionLocal.begin() as db:
-        db.execute(update(reservations).where(
-            reservations.c.chi_tiet_don_hang_id == item_id
-        ).values(trang_thai="DA_NHA"))
+        db.execute(
+            update(reservations)
+            .where(reservations.c.chi_tiet_don_hang_id == item_id)
+            .values(trang_thai="DA_NHA")
+        )
     assert add(client, first, 3).json()["totalQuantity"] == 5
 
 
@@ -229,6 +304,204 @@ def test_concurrent_first_add_and_stock_limit(buyer, variants):
         results = list(executor.map(attempt, range(4)))
     assert sorted(results) == [200, 200, 409, 409]
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(carts).where(carts.c.nguoi_dung_id == uid)) == 1
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(carts)
+                .where(carts.c.nguoi_dung_id == uid)
+            )
+            == 1
+        )
     result = client.get(CART).json()
     assert len(result["items"]) == 1 and result["totalQuantity"] == 4
+
+
+def test_racket_configuration_uniqueness(buyer, variants):
+    client, uid = buyer
+    first, second = variants
+    with SessionLocal.begin() as db:
+        cid = db.execute(insert(carts).values(nguoi_dung_id=uid)).lastrowid
+        oid = db.execute(
+            insert(orders).values(
+                nguoi_dung_id=uid,
+                ma_don_hang=uuid4().hex,
+                khoa_xac_nhan=uuid4().hex,
+                ten_nguoi_nhan="Test",
+                so_dien_thoai="0900000000",
+                dia_chi_giao_hang="Test",
+                email_nhan="test@example.test",
+                tien_hang=200,
+                tong_tien=200,
+                trang_thai="CHO_XAC_NHAN",
+            )
+        ).lastrowid
+        for table, fields in [
+            (cart_items, {"gio_hang_id": cid}),
+            (
+                order_items,
+                {
+                    "don_hang_id": oid,
+                    "ma_sku": first.sku,
+                    "ten_san_pham": "Test",
+                    "mo_ta_bien_the": {},
+                    "don_gia": 100,
+                },
+            ),
+        ]:
+            line = insert(table).values(**fields, bien_the_id=first.id, so_luong=1)
+            for config in (
+                {"bien_the_day_id": second.id, "muc_cang_kg": 10.5},
+                {"bien_the_day_id": second.id, "muc_cang_kg": 11.5},
+                {},
+            ):
+                db.execute(line.values(**config))
+                with pytest.raises(IntegrityError) as error, db.begin_nested():
+                    db.execute(line.values(**config))
+                assert error.value.orig.args[0] == 1062
+
+    assert add(client, first).is_success
+    with SessionLocal() as db:
+        assert db.scalars(
+            select(cart_items.c.so_luong)
+            .where(cart_items.c.gio_hang_id == cid)
+            .order_by(cart_items.c.id)
+        ).all() == [1, 1, 2]
+
+
+def test_studio_cod(buyer, variants):
+    client, uid = buyer
+    first, _ = variants
+    with SessionLocal.begin() as db:
+        racket = db.get(Product, first.product_id)
+        racket.category.name = "Vợt cầu lông"
+        racket.specifications = {"other": "keep"}
+        slug = racket.slug
+        parts = []
+        for name in ("Dây cước", "Quấn cán"):
+            key = uuid4().hex
+            p = Product(
+                name=name,
+                slug=key,
+                description="Test",
+                brand=racket.brand,
+                specifications={},
+                category=Category(slug=key, name=name),
+            )
+            p.variants = [
+                ProductVariant(
+                    sku=key,
+                    label="A",
+                    color="Đen",
+                    stock=1,
+                    price=200,
+                    original_price=200,
+                )
+            ]
+            db.add(p)
+            db.flush()
+            parts.append(p.variants[0].id)
+    design = {
+        "stringId": parts[0],
+        "gripId": parts[1],
+        "stringColor": "Đen",
+        "gripColor": "Đen",
+        "tension": 12,
+        "note": "abc",
+    }
+    payload = {"variantId": first.id, "quantity": 1, "design": design}
+    base = "/api/v1/studio/settings"
+    route = base + "/" + slug
+    assert client.post(ITEMS, json=payload).status_code == 409
+    assert client.delete(route).status_code == 403
+    assert client.get(base).status_code == 403
+    app.dependency_overrides[auth.current] = lambda: {"id": str(uid), "permission": "ADMIN"}
+    try:
+        for fee in (70000, 80000):
+            assert client.put(route, json=dict(fee=fee, minimum=9, maximum=11)).is_success
+            entry = next(x for x in client.get(base).json() if x["id"] == slug)
+            assert int(entry["settings"]["fee"]) == fee
+    finally:
+        del app.dependency_overrides[auth.current]
+    assert client.post(ITEMS, json=payload).status_code == 422
+    design["tension"] = 10.5
+    line = client.post(ITEMS, json=payload).json()["items"][0]
+    app.dependency_overrides[auth.current] = lambda: {"id": str(uid), "permission": "ADMIN"}
+    try:
+        assert client.delete(route).is_success
+        with SessionLocal() as db:
+            assert db.get(Product, first.product_id).specifications == {"other": "keep"}
+    finally:
+        del app.dependency_overrides[auth.current]
+    assert client.get(CART).json()["items"][0]["issueCode"] == "DESIGN_UNAVAILABLE"
+    app.dependency_overrides[auth.current] = lambda: {"id": str(uid), "permission": "ADMIN"}
+    try:
+        assert client.put(route, json=dict(fee=80000, minimum=9, maximum=11)).is_success
+    finally:
+        del app.dependency_overrides[auth.current]
+    assert "10.5" in line["designSummary"] and line["unitPrice"] == 80500
+    assert client.post(ITEMS, json=payload).status_code == 409
+    url = "/api/v1/studio"
+    body = {
+        "key": str(uuid4()),
+        "name": "Test",
+        "phone": "0900000000",
+        "address": "Địa chỉ",
+        "items": [{"id": line["lineId"], "quantity": 1, "price": 1}],
+    }
+    assert client.post(url + "/checkout", json=body).status_code == 409
+    body["items"][0]["price"] = 80500
+    code = client.post(url + "/checkout", json=body).json()["id"]
+    assert client.post(url + "/checkout", json=body).json()["id"] == code
+    assert not client.get(CART).json()["items"]
+    item = client.get(url + "/orders").json()[0]["items"][0]
+    assert item["work"] == "CHO_CANG" and item["designSummary"] == line["designSummary"]
+    from app.repositories.catalog import reserved_quantities
+
+    with SessionLocal() as db:
+        assert reserved_quantities(db, parts) == dict.fromkeys(parts, 1)
+    assert client.get(url + "/queue").status_code == 403
+    app.dependency_overrides[auth.current] = lambda: {
+        "id": str(uid),
+        "permission": "ADMIN",
+    }
+    try:
+        path = url + "/orders/" + code
+        assert client.get(url + "/queue?work=CHO_CANG").json()[0]["id"] == code
+        assert client.patch(path + "?stage=DA_XAC_NHAN").is_success
+        with SessionLocal() as db:
+            assert db.get(ProductVariant, parts[0]).stock == 0
+        work = url + "/queue/" + code + "/items/" + item["key"]
+        for status in ("DANG_CANG", "HOAN_THANH"):
+            assert client.patch(work + "?stage=" + status).is_success
+        assert client.patch(path + "?stage=DA_HUY").is_success
+        assert client.patch(path + "?stage=DA_HUY").status_code == 409
+        with SessionLocal() as db:
+            assert db.get(ProductVariant, parts[0]).stock == 1
+    finally:
+        del app.dependency_overrides[auth.current]
+    design.pop("gripId")
+    design.pop("gripColor")
+    new = client.post(ITEMS, json=payload).json()["items"][0]
+    body["key"] = str(uuid4())
+    body["items"][0].update(id=new["lineId"], price=80300)
+    code = client.post(url + "/checkout", json=body).json()["id"]
+    item = client.get(url + "/orders").json()[0]["items"][0]
+    path = url + "/orders/" + code
+    assert client.patch(path + "?stage=THU_COD").status_code == 403
+    app.dependency_overrides[auth.current] = lambda: {
+        "id": str(uid),
+        "permission": "ADMIN",
+    }
+    try:
+        for status in ("DA_XAC_NHAN", "DANG_DONG_GOI"):
+            assert client.patch(path + "?stage=" + status).is_success
+        assert client.patch(path + "?stage=DANG_GIAO").status_code == 409
+        for status in ("DANG_CANG", "HOAN_THANH"):
+            assert client.patch(
+                url + "/queue/" + code + "/items/" + item["key"] + "?stage=" + status
+            ).is_success
+        for status in ("DANG_GIAO", "DA_GIAO", "THU_COD"):
+            assert client.patch(path + "?stage=" + status).is_success
+    finally:
+        del app.dependency_overrides[auth.current]
+    assert client.patch(path + "?stage=HOAN_THANH").is_success

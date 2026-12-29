@@ -18,7 +18,14 @@ def get_or_create_cart_for_update(session: Session, owner_id: int) -> int:
 def line_for_variant(session: Session, cart_id: int, variant_id: int):
     return session.execute(
         select(cart_items)
-        .where(cart_items.c.gio_hang_id == cart_id, cart_items.c.bien_the_id == variant_id)
+        .where(
+            cart_items.c.gio_hang_id == cart_id, cart_items.c.bien_the_id == variant_id,
+            cart_items.c.bien_the_day_id.is_(None), cart_items.c.muc_cang_kg.is_(None),
+            cart_items.c.bien_the_quan_can_id.is_(None),
+            func.coalesce(cart_items.c.mau_day, "") == "",
+            func.coalesce(cart_items.c.mau_quan_can, "") == "",
+            func.coalesce(cart_items.c.ghi_chu, "") == "",
+        )
         .with_for_update()
     ).first()
 
@@ -43,7 +50,8 @@ def variant_details():
         select(
             ProductVariant.id.label("variant_id"), ProductVariant.sku, ProductVariant.label,
             ProductVariant.price, ProductVariant.stock, Product.id.label("product_id"),
-            Product.slug, Product.name,
+            Product.slug, Product.name, Category.name.label("category"), Product.specifications,
+            ProductVariant.color, ProductVariant.specifications.label("options"),
             and_(ProductVariant.active, Product.active, Brand.active, Category.active).label("on_sale"),
         )
         .select_from(ProductVariant)
@@ -62,7 +70,10 @@ def variant_for_update(session: Session, variant_id: int):
 def list_lines(session: Session, owner_id: int):
     return session.execute(
         variant_details()
-        .add_columns(cart_items.c.id.label("line_id"), cart_items.c.so_luong.label("quantity"))
+        .add_columns(cart_items.c.id.label("line_id"), cart_items.c.so_luong.label("quantity"),
+                     cart_items.c.bien_the_day_id, cart_items.c.bien_the_quan_can_id,
+                     cart_items.c.muc_cang_kg, cart_items.c.mau_day, cart_items.c.mau_quan_can,
+                     cart_items.c.ghi_chu)
         .join(cart_items, cart_items.c.bien_the_id == ProductVariant.id)
         .join(carts, carts.c.id == cart_items.c.gio_hang_id)
         .where(carts.c.nguoi_dung_id == owner_id)

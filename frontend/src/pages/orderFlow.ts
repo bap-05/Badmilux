@@ -1,4 +1,7 @@
-﻿import { adminResources, type AdminRow as Row } from '../mocks/admin'
+﻿import { useEffect, useState } from 'react'
+import { api } from '../services/api'
+import { cartApiEnabled } from '../services/cart'
+import { adminResources, type AdminRow as Row } from '../mocks/admin'
 import { catalogKey, initialCatalog, useAdminData, variants } from './adminData'
 import { priceCart, useShop } from '../stores/shop'
 import type { CartLine, DemoOrder } from '../types/shop'
@@ -184,6 +187,21 @@ export function registerCheckout(order: DemoOrder) {
 }
 export function useCustomerOrders(token?: string) {
   const { orders, userId } = useShop()
+  const [remote, setRemote] = useState<{ owner: string; items: DemoOrder[]; error?: boolean }>()
+  const [version, reload] = useState(0)
+  const owner = cartApiEnabled && !token && userId ? String(userId) : ''
+  useEffect(() => {
+    if (!owner) return
+    const c = new AbortController()
+    api
+      .get<DemoOrder[]>('/studio/orders', { withCredentials: true, signal: c.signal })
+      .then(({ data }) => setRemote({ owner, items: data }))
+      .catch(() => {
+        if (!c.signal.aborted) setRemote({ owner, items: [], error: true })
+      })
+    return () => c.abort()
+  }, [owner, version])
+  const live = owner && remote?.owner === owner ? remote : undefined
   const [rows] = useAdminData<Row[]>(orderKey, adminResources['don-hang'].rows)
   const shared = rows.filter((r) => (token ? r.token === token : userId && r.customer === userId))
   const list: DemoOrder[] = shared.map((r) => ({
@@ -200,7 +218,16 @@ export function useCustomerOrders(token?: string) {
     paymentStatus: r.paymentStatus,
   }))
   return {
-    orders: token ? list : [...list, ...orders.filter((o) => !shared.some((r) => r.id === o.id))],
+    loading: !!owner && !live,
+    failed: live?.error,
+    refresh: () => reload((i) => i + 1),
+    orders: token
+      ? list
+      : [
+          ...(live?.items ?? []),
+          ...list,
+          ...orders.filter((o) => !shared.some((r) => r.id === o.id)),
+        ],
     shared,
   }
 }
