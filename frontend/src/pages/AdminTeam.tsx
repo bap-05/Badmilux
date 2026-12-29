@@ -1,3 +1,4 @@
+import { TeamSecurity } from './TeamSecurity'
 import { createContext, useContext, type ReactNode, useCallback } from 'react'
 import { teamRequest } from '../services/auth'
 import { useShop } from '../stores/shop'
@@ -204,6 +205,7 @@ export function TeamPage() {
     <div className="team">
       <div className="admin-page-heading">
         <h1>Tài khoản</h1>
+        {owner && <TeamSecurity mode="invite" />}
       </div>
       <section className="admin-panel current-account">
         <span className="initial">
@@ -242,7 +244,20 @@ export function TeamPage() {
           Ủy quyền · {stamp(t.temp.start)} → {stamp(t.temp.end)}
         </p>
       )}
-      {t.next && <p>Người kế nhiệm · {person(t.next)?.name} · Chưa chuyển quyền.</p>}
+      {t.next && (
+        <section className="linebar admin-panel">
+          <strong>Người kế nhiệm · {person(t.next)?.name}</strong>
+          <span className="grow" />
+          {owner && (
+            <TeamSecurity
+              key={t.next}
+              mode="transfer"
+              target={t.next}
+              recipient={person(t.next)?.name}
+            />
+          )}
+        </section>
+      )}
       <Tabs
         options={owner ? tabs : tabs.slice(0, 2)}
         value={tab}

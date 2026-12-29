@@ -263,10 +263,6 @@ class Login(BaseModel):
     password: str = Field(min_length=8, max_length=256)
 
 
-class Register(Login):
-    name: str = Field(min_length=1, max_length=150)
-
-
 def create_customer(db, email, name, encoded=None, avatar=None):
     if len(email) > 254:
         raise HTTPException(400, "Email quá dài.")
@@ -277,6 +273,7 @@ def create_customer(db, email, name, encoded=None, avatar=None):
         insert(users).values(
             ho_ten=name.strip()[:150],
             email=email.lower(),
+            email_da_xac_minh=True,
             vai_tro_id=rid,
             mat_khau_bam=encoded,
             anh_dai_dien=avatar,
@@ -284,26 +281,25 @@ def create_customer(db, email, name, encoded=None, avatar=None):
     ).lastrowid
 
 
-@router.post("/register")
-def register(
-    data: Register, request: Request, response: Response, db=Depends(database)
-):
-    throttle(("register", request.client.host), 10)
-    try:
-        uid = create_customer(db, data.email, data.name, passwords.hash(data.password))
-        return issue(db, response, uid)
-    except IntegrityError:
-        raise HTTPException(409, "Email đã được sử dụng.")
-
-
 @router.post("/login")
 def login(data: Login, request: Request, response: Response, db=Depends(database)):
     throttle(("ip", request.client.host), 60)
     throttle(("email", digest(data.email.lower())), 8)
-    row = db.execute(select(users).where(users.c.email == data.email.lower())).first()
+    row = db.execute(select(users).where(users.c.email == data.email.lower()).with_for_update()).first()
+    if row and row.khoa_dang_nhap_den and row.khoa_dang_nhap_den > now():
+        raise HTTPException(429, "Tài khoản tạm khóa đăng nhập 15 phút do nhập sai mật khẩu.")
     ok = verify(row.mat_khau_bam if row and row.mat_khau_bam else dummy, data.password)
     if not ok or not row:
+        if row and row.mat_khau_bam:
+            count = row.so_lan_dang_nhap_sai + 1
+            db.execute(update(users).where(users.c.id == row.id).values(
+                so_lan_dang_nhap_sai=count if count < 5 else 0,
+                khoa_dang_nhap_den=now()+timedelta(minutes=15) if count >= 5 else None))
+            db.commit()
         raise HTTPException(401, "Email hoặc mật khẩu không đúng.")
+    if not row.email_da_xac_minh:
+        raise HTTPException(403, "Hãy xác minh email trước khi đăng nhập.")
+    db.execute(update(users).where(users.c.id == row.id).values(so_lan_dang_nhap_sai=0, khoa_dang_nhap_den=None))
     return issue(db, response, row.id)
 
 

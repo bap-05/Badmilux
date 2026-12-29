@@ -18,6 +18,7 @@ from app.services.email import EmailDeliveryError, send_otp_email
 from app.services.otp import configured_otp_secret, issue_otp, verify_otp
 
 router = APIRouter()
+email_router = APIRouter()
 COOKIE = "badmilux_session"
 
 
@@ -72,7 +73,7 @@ def _identity(row):
             "role": "admin" if row["ten_vai_tro"] == "ADMIN" else "customer"}
 
 
-@router.post("/register", status_code=202)
+@email_router.post("/register", status_code=202)
 def register(body: Registration, db: Session = Depends(get_db)):
     role = db.execute(select(roles.c.id).where(roles.c.ten_vai_tro == "KHACH")).scalar_one_or_none()
     if role is None:
@@ -97,7 +98,7 @@ def register(body: Registration, db: Session = Depends(get_db)):
     return {"detail": "Verification email sent"}
 
 
-@router.post("/verify-registration")
+@email_router.post("/verify-registration")
 def verify_registration(body: Verification, db: Session = Depends(get_db)):
     user = db.execute(select(users.c.id, users.c.email_da_xac_minh).where(
         users.c.email == body.email, users.c.trang_thai == "HOAT_DONG"
@@ -165,7 +166,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     return {"detail": "Signed out"}
 
 
-@router.post("/resend-registration", status_code=202)
+@email_router.post("/resend-registration", status_code=202)
 def resend_registration(body: EmailBody, db: Session = Depends(get_db)):
     from app.services.otp import OtpCooldownError
     row = db.execute(select(users.c.id, users.c.email_da_xac_minh).where(
@@ -195,7 +196,7 @@ class PasswordReset(Verification):
         return Registration.valid_registration_password(value)
 
 
-@router.post("/forgot-password", status_code=202)
+@email_router.post("/forgot-password", status_code=202)
 def forgot_password(body: EmailBody, db: Session = Depends(get_db)):
     """Return the same response whether or not the address is eligible."""
     from app.services.otp import OtpCooldownError
@@ -222,7 +223,7 @@ def forgot_password(body: EmailBody, db: Session = Depends(get_db)):
     return reply
 
 
-@router.post("/reset-password")
+@email_router.post("/reset-password")
 def reset_password(body: PasswordReset, db: Session = Depends(get_db)):
     user = db.execute(select(users.c.id).where(
         users.c.email == body.email,
@@ -247,3 +248,6 @@ def reset_password(body: PasswordReset, db: Session = Depends(get_db)):
     ).values(thu_hoi_luc=timestamp))
     db.commit()
     return {"detail": "Password updated"}
+
+# Standalone compatibility for the email service tests. Production mounts email_router only.
+router.include_router(email_router)

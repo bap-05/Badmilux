@@ -1,3 +1,4 @@
+import { TeamSecurity } from './TeamSecurity'
 import { useState, type FormEvent } from 'react'
 import {
   Activity,
@@ -85,6 +86,7 @@ export function AdminProfile(props: Props) {
         </dl>
         {editable && (
           <div className="staff-actions">
+            <TeamSecurity mode="email" recipient={person.email} />
             <button className="positive" onClick={() => open('profile')}>
               <Pencil />
               Chỉnh sửa thông tin
@@ -214,6 +216,7 @@ function ProfileDialog({ person, mode, close, reload }: Props & { mode: Mode; cl
         ) : (
           <>
             <div className="staff-actions">
+              <TeamSecurity mode="email" recipient={person.email} />
               <span className="initial">
                 <Avatar person={{ ...person, avatar }} />
               </span>

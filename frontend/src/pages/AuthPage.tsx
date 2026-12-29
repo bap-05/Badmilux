@@ -70,6 +70,7 @@ function PasswordField({ confirm = false, registration = false, onPasswordChange
 }
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
+  const location = useLocation()
   const [error, setError] = useState(() => {
     const result = new URLSearchParams(location.search).get('oauth')
     if (result === 'exists') return 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức ban đầu.'
@@ -78,7 +79,6 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     return result ? 'Đăng nhập chưa thành công. Vui lòng thử lại.' : ''
   })
   const [busy, setBusy] = useState(false)
-  const location = useLocation()
   const [message, setMessage] = useState(() => (location.state as { message?: string } | null)?.message ?? '')
   const [password, setPassword] = useState('')
   const [params] = useSearchParams()
@@ -202,6 +202,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <Input
                 label="Địa chỉ email"
                 name="email"
+                defaultValue={isRegister ? new URLSearchParams(location.hash.slice(1)).get('email') || '' : ''}
+                readOnly={isRegister && new URLSearchParams(location.hash.slice(1)).has('invite')}
                 type="email"
                 autoComplete={mode === 'login' ? 'username' : 'email'}
                 placeholder={

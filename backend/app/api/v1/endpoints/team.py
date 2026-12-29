@@ -269,6 +269,7 @@ def change(target: int, data: Change, user=Depends(member), db=Depends(database)
             )
         else:
             ensure(not pending)
+            ensure(p.email_da_xac_minh, "Tài khoản chưa xác minh email.", 409)
             kind = {
                 "Bổ nhiệm quản lý": MANAGER,
                 "Admin tạm thời": TEMP,
@@ -306,9 +307,7 @@ def change(target: int, data: Change, user=Depends(member), db=Depends(database)
                         "Cần chọn khoảng thời gian.",
                         400,
                     )
-                    start = max(
-                        stamp, data.start.astimezone(timezone.utc).replace(tzinfo=None)
-                    )
+                    start = max(stamp, data.start.astimezone(timezone.utc).replace(tzinfo=None)).replace(microsecond=0)
                     end = data.end.astimezone(timezone.utc).replace(tzinfo=None)
                     ensure(
                         end.replace(microsecond=0) > start,

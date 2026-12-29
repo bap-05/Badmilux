@@ -3,21 +3,23 @@
 The caller owns the database transaction and sends the returned code privately.
 Do not expose the code in API responses or logs.
 """
-from datetime import datetime, timedelta, timezone
+
 import hashlib
 import hmac
 import secrets
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
 from app.models.shop import otps, users
 
-PURPOSES = frozenset({"DANG_KY", "QUEN_MAT_KHAU"})
+PURPOSES = frozenset(
+    {"DANG_KY", "QUEN_MAT_KHAU", "EMAIL_CU", "EMAIL_MOI", "CHUYEN_ADMIN"}
+)
 EXPIRY_MINUTES = 5
 MAX_ATTEMPTS = 5
 RESEND_SECONDS = 60
@@ -71,32 +73,68 @@ def issue_otp(session: Session, user_id: int, purpose: str, secret: bytes) -> st
     _digest(secret, user_id, purpose, "000000")
     now = _now()
     # Lock the parent row to serialize concurrent issuance for the same account.
-    user = session.execute(select(users.c.id).where(users.c.id == user_id).with_for_update()).first()
+    user = session.execute(
+        select(users.c.id).where(users.c.id == user_id).with_for_update()
+    ).first()
     if user is None:
         raise ValueError("Unknown user")
     latest = session.execute(
-        select(otps.c.ngay_tao).where(
-            otps.c.nguoi_dung_id == user_id, otps.c.muc_dich == purpose
-        ).order_by(otps.c.ngay_tao.desc(), otps.c.id.desc()).limit(1)
+        select(otps.c.ngay_tao)
+        .where(otps.c.nguoi_dung_id == user_id, otps.c.muc_dich == purpose)
+        .order_by(otps.c.ngay_tao.desc(), otps.c.id.desc())
+        .limit(1)
+        .with_for_update()
     ).scalar_one_or_none()
     if latest is not None and (now - latest).total_seconds() < RESEND_SECONDS:
         raise OtpCooldownError("Please wait before requesting another code")
-    session.execute(update(otps).where(
-        otps.c.nguoi_dung_id == user_id, otps.c.muc_dich == purpose,
-        otps.c.da_su_dung_luc.is_(None),
-    ).values(da_su_dung_luc=now))
+    session.execute(
+        update(otps)
+        .where(
+            otps.c.nguoi_dung_id == user_id,
+            otps.c.muc_dich == purpose,
+            otps.c.da_su_dung_luc.is_(None),
+        )
+        .values(da_su_dung_luc=now)
+    )
     code = f"{secrets.randbelow(1_000_000):06d}"
-    session.execute(insert(otps).values(
-        nguoi_dung_id=user_id, muc_dich=purpose,
-        ma_otp_bam=_digest(secret, user_id, purpose, code),
-        ngay_tao=now, het_han_luc=now + timedelta(minutes=EXPIRY_MINUTES),
-        so_lan_thu=0,
-    ))
+    session.execute(
+        insert(otps).values(
+            nguoi_dung_id=user_id,
+            muc_dich=purpose,
+            ma_otp_bam=_digest(secret, user_id, purpose, code),
+            ngay_tao=now,
+            het_han_luc=now + timedelta(minutes=EXPIRY_MINUTES),
+            so_lan_thu=0,
+        )
+    )
     return code
 
 
-def verify_otp(session: Session, user_id: int, purpose: str, code: str, secret: bytes) -> bool:
-    """Consume a valid code once, or increment failed attempts.
+def verify_otp(
+    session: Session, user_id: int, purpose: str, code: str, secret: bytes
+) -> bool:
+    return verify_batch(session, user_id, {purpose: code}, secret)
+
+
+def verify_batch(
+    session: Session, user_id: int, codes: dict[str, str], secret: bytes
+) -> bool:
+    if not codes:
+        return False
+    passed = [
+        _check(session, user_id, purpose, code, secret)
+        for purpose, code in codes.items()
+    ]
+    if not all(passed):
+        return False
+    session.execute(
+        update(otps).where(otps.c.id.in_(passed)).values(da_su_dung_luc=_now())
+    )
+    return True
+
+
+def _check(session, user_id, purpose, code, secret):
+    """Return a matching row ID or increment failed attempts.
 
     Commit the caller's transaction even on a False result to retain attempts.
     A successful result is not itself a login or a password-reset authorization.
@@ -105,15 +143,35 @@ def verify_otp(session: Session, user_id: int, purpose: str, code: str, secret: 
         raise ValueError("Unsupported OTP purpose")
     _digest(secret, user_id, purpose, "000000")
     now = _now()
-    session.execute(select(users.c.id).where(users.c.id == user_id).with_for_update()).first()
-    row = session.execute(select(otps).where(
-        otps.c.nguoi_dung_id == user_id, otps.c.muc_dich == purpose,
-        otps.c.da_su_dung_luc.is_(None),
-    ).order_by(otps.c.ngay_tao.desc(), otps.c.id.desc()).limit(1).with_for_update()).mappings().first()
+    session.execute(
+        select(users.c.id).where(users.c.id == user_id).with_for_update()
+    ).first()
+    row = (
+        session.execute(
+            select(otps)
+            .where(
+                otps.c.nguoi_dung_id == user_id,
+                otps.c.muc_dich == purpose,
+                otps.c.da_su_dung_luc.is_(None),
+            )
+            .order_by(otps.c.ngay_tao.desc(), otps.c.id.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        .mappings()
+        .first()
+    )
     if row is None or row["het_han_luc"] <= now or row["so_lan_thu"] >= MAX_ATTEMPTS:
         return False
     valid_format = len(code) == 6 and code.isascii() and code.isdigit()
-    valid = valid_format and hmac.compare_digest(row["ma_otp_bam"], _digest(secret, user_id, purpose, code))
-    values = {"da_su_dung_luc": now} if valid else {"so_lan_thu": row["so_lan_thu"] + 1}
-    session.execute(update(otps).where(otps.c.id == row["id"]).values(**values))
-    return bool(valid)
+    valid = valid_format and hmac.compare_digest(
+        row["ma_otp_bam"], _digest(secret, user_id, purpose, code)
+    )
+    if valid:
+        return row["id"]
+    session.execute(
+        update(otps)
+        .where(otps.c.id == row["id"])
+        .values(so_lan_thu=row["so_lan_thu"] + 1)
+    )
+    return False

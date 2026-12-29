@@ -55,17 +55,8 @@ export function AccountLayout() {
             <NavLink to="/tai-khoan/yeu-thich">
               <Heart size={18} /> Sản phẩm yêu thích
             </NavLink>
-            <button
-              onClick={() => {
-                void import('../services/auth')
-                  .then(({ authService }) => authService.logout())
-                  .then(() => {
-                    signIn(false)
-                    notify('Đã đăng xuất.')
-                  })
-                  .catch(() => notify('Không thể đăng xuất. Vui lòng thử lại.'))
-              }}
-            >
+            <button onClick={()=>void logout(true)}>Thoát mọi thiết bị</button>
+            <button onClick={()=>void logout()}>
               <LogOut size={18} /> Thoát phiên
             </button>
           </nav>

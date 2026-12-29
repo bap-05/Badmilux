@@ -87,3 +87,7 @@ def send_order_notification(recipient: str, order: OrderEmailDetails, *, setting
         f"Tổng tiền: {total} VND\n\nCảm ơn bạn đã lựa chọn Badmilux.\n\nBadmilux"
     )
     _send(recipient, "Badmilux - Thông báo đơn hàng", body, settings or EmailSettings())
+
+
+def send_sandbox_message(address: str, subject: str, body: str) -> None:
+    _send(address, subject, body, EmailSettings())

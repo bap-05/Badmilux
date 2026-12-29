@@ -11,7 +11,6 @@ function pending(): Pending | null {
 }
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300))
 export const localAuth: AuthService = {
-  async logout() {},
   async submit(mode, fields) {
     await pause()
     const email = (fields.email ?? '').trim().toLowerCase()
