@@ -1,0 +1,62 @@
+name: badmilux-cart-local
+
+# Standalone development stack. No shared database, env files or certificates.
+services:
+  cart-mysql:
+    extends:
+      file: compose.cart-test.yml
+      service: cart-mysql
+    networks: [private]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        WORKDIR /app
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt
+    depends_on:
+      cart-mysql:
+        condition: service_healthy
+    networks: [private, web]
+    ports:
+      - "127.0.0.1:8011:8000"
+    environment:
+      DATABASE_URL: mysql+pymysql://cart_test:${CART_TEST_KEY:?Set CART_TEST_KEY}@cart-mysql/badmilux_cart_test?charset=utf8mb4
+      JWT_SECRET: cart-local-${CART_TEST_KEY}
+      FRONTEND_URL: http://127.0.0.1:5180
+      CORS_ORIGINS: '["http://127.0.0.1:5180"]'
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/alembic:/app/alembic:ro
+      - ./backend/alembic.ini:/app/alembic.ini:ro
+      - ./backend/scripts:/app/scripts:ro
+      - ./database/seeds/catalog.json:/seeds/catalog.json:ro
+      - ./database/seeds/home.json:/seeds/home.json:ro
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        python -m app.db.seed_catalog /seeds/catalog.json
+        python -m app.db.seed_home /seeds/home.json
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  frontend:
+    build: ./frontend
+    depends_on: [api]
+    networks: [web]
+    ports:
+      - "127.0.0.1:5180:5173"
+    environment:
+      VITE_API_BASE_URL: http://127.0.0.1:8011/api/v1
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend/src:/app/src:ro
+
+networks:
+  private:
+    internal: true
+  web:

@@ -7,66 +7,65 @@ import { useAdminData } from './adminData'
 import { cardSetting } from './AdminPaymentMethods'
 import { usePromotion } from '../utils/promotions'
 import { CartPrices } from '../components/OfferPrice'
+import { CartVariant } from '../components/CartVariant'
+import { CartItemCheck, CartSelectAll } from '../components/CartChecks'
+import { CartImage, CartQuantity, CartStatus } from '../components/CartControls'
+import { useCart } from '../stores/cart'
+import { cartApiEnabled } from '../services/cart'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, CheckCircle2, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { Check, CheckCircle2, MapPin, ShoppingBag, Trash2 } from 'lucide-react'
 import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
 import { Badge, Breadcrumb, Button, EmptyState, Input } from '../components/ui'
-import { priceCart, useShop } from '../stores/shop'
+import { cartSummary, useShop } from '../stores/shop'
 import { money, shortDate } from '../utils/format'
+import { productPath } from '../utils/catalogCards'
 
 export function CartPage() {
-  const { cart, updateQuantity, removeFromCart } = useShop()
+  const { cart, totalQuantity, status, removeFromCart } = useCart()
   usePromotion()
-  const { items, total } = priceCart(cart)
+  const summary = cartSummary(cart)
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Giỏ hàng' }]} />
       <div className="page-heading">
         <p className="eyebrow">READY FOR THE COURT</p>
         <h1>Hành trang cho cuộc chơi.</h1>
-        <p>{cart.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm trong giỏ hàng của bạn.</p>
+        <p>{totalQuantity} sản phẩm trong giỏ hàng của bạn.</p>
       </div>
-      {!cart.length ? (
+      {status === 'error' || (!cart.length && status !== 'ready') ? (
+        <CartStatus />
+      ) : !cart.length ? (
         <EmptyState title="Giỏ hàng của bạn đang trống" />
       ) : (
         <div className="cart-layout">
           <div className="cart-lines">
-            {items.map((line) => {
-              const product = products.find((item) => item.id === line.productId)!
+            <CartSelectAll summary={summary} />
+            {summary.rows.map((row) => {
+              const { line, name, product, warning } = row
+              const href = productPath(line.productId, line.variantId)
               return (
                 <div className="cart-line" key={line.key}>
-                  <Link className="cart-art" to={`/san-pham/${product.id}`}>
-                    <ProductArt product={product} />
+                  <CartItemCheck row={row} />
+                  <Link className="cart-art" to={href}>
+                    <CartImage line={line} product={product} />
                   </Link>
                   <div className="cart-line-info">
-                    <span className="eyebrow">{product.brand}</span>
+                    <span className="eyebrow">{line.sku ?? product?.brand}</span>
                     <h2>
-                      <Link to={`/san-pham/${product.id}`}>{product.name}</Link>
+                      <Link to={href}>{name}</Link>
                     </h2>
-                    <p>{line.variant}</p>
+                    <p>
+                      <CartVariant line={line} />
+                    </p>
+                    {warning && <span className="cart-warning">{warning}</span>}
                     <CartPrices line={line} />
                   </div>
                   <div className="cart-line-actions">
-                    <div className="quantity">
-                      <button
-                        aria-label={`Giảm ${product.name}`}
-                        disabled={line.quantity === 1}
-                        onClick={() => updateQuantity(line.key, line.quantity - 1)}
-                      >
-                        <Minus size={15} />
-                      </button>
-                      <span>{line.quantity}</span>
-                      <button
-                        aria-label={`Tăng ${product.name}`}
-                        onClick={() => updateQuantity(line.key, line.quantity + 1)}
-                      >
-                        <Plus size={15} />
-                      </button>
-                    </div>
+                    <CartQuantity line={line} name={name} />
                     <strong>{money(line.lineTotal)}</strong>
-                    <button className="text-link remove" onClick={() => removeFromCart(line.key)}>
+                    <button className="text-link remove" disabled={status !== 'ready'} onClick={() => removeFromCart(line.key)}>
                       <Trash2 size={14} /> Xóa
                     </button>
                   </div>
@@ -78,23 +77,33 @@ export function CartPage() {
             </Link>
           </div>
           <aside className="order-summary">
-            <h2>Tóm tắt giỏ hàng</h2>
+            <h2>Sản phẩm đã chọn</h2>
             <div className="summary-row">
               <span>Tạm tính</span>
-              <strong>{money(total)}</strong>
+              <strong>{money(summary.subtotal)}</strong>
             </div>
             <div className="summary-row">
               <span>Giao hàng dự kiến</span>
-              <span>{money(total >= 2000000 ? 0 : 30000)}</span>
+              <span>{money(summary.shipping)}</span>
             </div>
-            <div className="summary-row total">
+            <div className="summary-row total" aria-live="polite">
               <span>Tổng dự kiến</span>
-              <strong>{money(total + (total >= 2000000 ? 0 : 30000))}</strong>
+              <strong>{money(summary.total)}</strong>
             </div>
-            <Link className="btn btn-primary full-width" to="/thanh-toan">
-              <ShoppingBag size={18} /> Thanh toán
-            </Link>
-            <p className="demo-note">Kiểm tra lựa chọn của bạn trước khi tiếp tục.</p>
+            {summary.items.length && status === 'ready' ? (
+              <Link className="btn btn-primary full-width" to="/thanh-toan">
+                <ShoppingBag size={18} /> Thanh toán
+              </Link>
+            ) : (
+              <Button className="full-width" disabled>
+                <ShoppingBag size={18} /> Thanh toán
+              </Button>
+            )}
+            <p className="demo-note">
+              {summary.items.length
+                ? 'Sản phẩm chưa chọn sẽ được giữ trong giỏ.'
+                : 'Chọn sản phẩm để thanh toán.'}
+            </p>
           </aside>
         </div>
       )}
@@ -104,21 +113,20 @@ export function CartPage() {
 export function CheckoutPage() {
   const [paymentResult, setPaymentResult] = useState('success')
   const [paymentError, setPaymentError] = useState('')
-  const { cart, profile, addresses, placeDemoOrder } = useShop(),
-    navigate = useNavigate()
+  const [completedOrderId, setCompletedOrderId] = useState('')
+  const { profile, addresses, placeDemoOrder } = useShop()
+  const { cart, status } = useCart()
   const [cardPublished] = useAdminData(cardSetting, true)
   const [requestedPayment, setPayment] = useState('cod'),
     [addressId, setAddressId] = useState(addresses.find((item) => item.isDefault)?.id ?? 'new')
   const payment = cardPublished ? requestedPayment : 'cod'
   const address = addresses.find((item) => item.id === addressId)
   usePromotion()
-  const { items, total: subtotal } = priceCart(cart),
-    shipping = subtotal >= 2000000 ? 0 : 30000,
-    total = subtotal + shipping
+  const { items, subtotal, shipping, total } = cartSummary(cart)
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setPaymentError('')
-    if (import.meta.env.PROD) {
+    if (cartApiEnabled || import.meta.env.PROD) {
       setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.')
       return
     }
@@ -158,8 +166,12 @@ export function CheckoutPage() {
       setPaymentError((error as Error).message)
       return
     }
-    navigate(`/dat-hang-thanh-cong/${id}`)
+    setCompletedOrderId(id)
   }
+  if (completedOrderId) return <Navigate to={`/dat-hang-thanh-cong/${completedOrderId}`} replace />
+  if (status === 'error' || (status !== 'ready' && !items.length))
+    return <div className="container page-space"><CartStatus /></div>
+  if (cart.length && !items.length) return <Navigate to="/gio-hang" replace />
   if (!cart.length)
     return (
       <div className="container page-space">
@@ -252,7 +264,7 @@ export function CheckoutPage() {
                   </span>
                 </label>
               ))}
-            {payment === 'card' && (
+            {payment === 'card' && !cartApiEnabled && (
               <div className="demo-card">
                 <span>BADMILUX / PAYMENT</span>
                 <strong>•••• •••• •••• 0000</strong>
@@ -280,12 +292,12 @@ export function CheckoutPage() {
         <aside className="order-summary">
           <h2>Lựa chọn của bạn</h2>
           {items.map((line) => {
-            const product = products.find((item) => item.id === line.productId)!
+            const product = products.find((item) => item.id === line.productId)
             return (
               <div className="checkout-item" key={line.key}>
-                <ProductArt product={product} />
+                <CartImage line={line} product={product} />
                 <div>
-                  <strong>{product.name}</strong>
+                  <strong>{line.name ?? product?.name ?? line.productId}</strong>
                   <small>
                     <CartPrices line={line} />
                   </small>
@@ -311,7 +323,8 @@ export function CheckoutPage() {
             <input type="checkbox" required />
             <span>Tôi đã kiểm tra sản phẩm và thông tin nhận hàng.</span>
           </label>
-          <Button className="full-width" type="submit">
+          {cartApiEnabled && <p role="status">Chưa kết nối dịch vụ tạo đơn. Sản phẩm vẫn được giữ trong giỏ.</p>}
+          <Button className="full-width" type="submit" disabled={cartApiEnabled || status !== 'ready'}>
             Xác nhận đơn hàng
           </Button>
           {paymentError && (

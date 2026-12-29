@@ -21,11 +21,18 @@ export type Product = {
   speed: number
 }
 export type CartLine = {
- name?:string
- unitPrice?:number
- lineTotal?:number
+  name?: string
+  unitPrice?: number
+  lineTotal?: number
+  lineId?: number
+  sku?: string
+  image?: string | null
+  canCheckout?: boolean
+  issueCode?: import('../services/cart').CartItem['issueCode']
   key: string
   productId: string
+  variantId?: number
+  stock?: number
   quantity: number
   variant: string
   extraPrice: number

@@ -3,15 +3,15 @@
 ## 1. Mốc bàn giao và cách dùng
 
 - Nhánh triển khai **`feature/nom-cart`** tách ngày 29/12/2026 từ [DEV tại `eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995). Mốc rà soát ban đầu là [`f1aec00`](https://github.com/bap-05/Badmilux/commit/f1aec008d80445082e5ecf6d22413e057b832b90) ngày 28/12/2026.
-- **Tiến độ P1.** Đã xây dựng bốn API giỏ hàng theo SKU ở mục 7 và kiểm thử qua FastAPI trên MySQL 8.4 riêng ở mục 8. Frontend vẫn dùng giỏ demo. Tiếp theo là nối dữ liệu thật cho ba điểm thêm hàng, giỏ nhanh, badge và trang giỏ sau khi phối hợp với người phụ trách UI.
+- **Tiến độ P1.** Đã nối bốn API giỏ theo SKU với dấu +, Xem nhanh, trang chi tiết, biểu tượng giỏ, giỏ nhanh và trang giỏ. Khách chọn dòng hợp lệ để xem lại ở checkout. API báo giá, tạo đơn và thanh toán còn chờ tích hợp. Cách thử trên MySQL độc lập ở mục 8.
 - **Đề xuất** là phương án thảo luận. **Cần xác nhận** là quyết định còn mở ở mục 9, gồm phí giao hàng, khuyến mãi và các bước liên quan đến tạo đơn. Khi tiếp tục, kiểm tra nhánh, trạng thái Git, thay đổi trên DEV và phân công các màn hình ở mục 3.
 - Tài liệu dùng chung gồm [README](../README.md), [Frontend](../frontend/README.md), [tài khoản và email](../backend/docs/email-account.md), [dịch vụ email](../backend/docs/email-service.md) và [COD](../backend/docs/cod.md).
 
 ### Kiến trúc đã xác minh
 
-- [Compose của ứng dụng](../docker-compose.yml) chạy frontend Vite cổng 5173 và Backend FastAPI cổng 8000 với MySQL Aiven dùng chung. Khi thử ghi dữ liệu, dùng [Compose thử nghiệm riêng](../compose.cart-test.yml) theo mục 8.
+- [Compose của ứng dụng](../docker-compose.yml) chạy Vite cổng 5173 và FastAPI cổng 8000 với MySQL Aiven dùng chung. Dùng [Compose cho giao diện và API](../compose.cart-local.yml) hoặc [Compose kiểm thử Backend](../compose.cart-test.yml) ở mục 8 để thử ghi trên MySQL độc lập.
 - Đường dẫn Backend dưới đây tính từ `backend/app/`. `main.py` gắn `api/v1/router.py` tại /api/v1. Nhánh này có health, products, brands, home, auth, payments và cart. [Giỏ hàng](../backend/app/api/v1/endpoints/cart.py) dùng `current()` và cùng SQLAlchemy Session với xác thực. Xem [schema](../backend/app/schemas/cart.py), [service](../backend/app/services/cart.py) và [repository](../backend/app/repositories/cart.py). Hai endpoint COD hiện trả 503 do còn chờ tích hợp xác thực.
-- Frontend tính từ `frontend/src/`. React, TypeScript, Vite, React Router qua `routes/AppRoutes.tsx`, Zustand persist ở `stores/shop.ts`, kiểu ở `types/shop.ts`. `services/auth.ts` đồng bộ phiên bằng cookie JWT. Khi nối giỏ, gửi cookie với `withCredentials: true` cho các lệnh Axios tới API cần đăng nhập, phối hợp với Anh Quân về làm mới phiên và xóa dữ liệu hiển thị khi đổi tài khoản.
+- Frontend tính từ `frontend/src/`. React, TypeScript, Vite, React Router qua `routes/AppRoutes.tsx`. [services/cart.ts](../frontend/src/services/cart.ts) gửi cookie bằng Axios với `withCredentials: true`. [stores/cart.ts](../frontend/src/stores/cart.ts) đồng bộ giỏ từ API, làm mới phiên qua `services/auth.ts` khi gặp 401 và bỏ phản hồi cũ khi đổi tài khoản. `stores/shop.ts` giữ dữ liệu demo riêng.
 - [README frontend](../frontend/README.md) mô tả bản demo cũ. Thực tế Axios `services/api.ts` đã được `services/catalog.ts`, `services/home.ts` dùng. GET /products và /products/{slug} có dữ liệu thật, id chuỗi là slug, productId là ID sản phẩm, variants[].id là ID biến thể, sku là mã hiển thị. Không suy SKU từ nhãn. Đơn demo đã chia sẻ một phần giữa khách và Admin qua `pages/orderFlow.ts`, useAdminData và sự kiện admin-data.
 
 ## 2. Phạm vi và phối hợp
@@ -30,12 +30,12 @@
 
 | STT | Màn hình và file liên quan | Đã xác minh tại mốc rà soát | Nội dung cần phối hợp và nghiệm thu |
 |---|---|---|---|
-| 1 | **Thẻ sản phẩm** · `components/ProductCard.tsx`, `utils/catalogCards.ts` | Dấu + gọi addToCart(id, variantLabel). defaultVariant chọn giá thấp nhất. browseOnly và canQuickAdd phụ thuộc mock, giá và tồn. | Nhấn dấu + trên sản phẩm nhiều biến thể phải mở hộp chọn. Chỉ có một biến thể thì thêm trực tiếp. Gửi đúng ID biến thể và số lượng 1 qua API chung, bỏ phụ thuộc mock khi tích hợp. |
-| 2 | **Xem nhanh** · `layouts/StoreLayout.tsx` | QuickView tìm mock theo id, chỉ truyền product.id nên store mặc định “Tiêu chuẩn”. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Cả hai dùng chung hộp chọn khi có nhiều biến thể, số lượng 1. Yêu cầu đăng nhập khi khách bấm Mua ngay. |
-| 3 | **Chi tiết sản phẩm** · `/san-pham/:id`, `pages/CatalogPages.tsx` | Có chọn biến thể, số lượng, kiểm tra selected.stock. Phụ thuộc demoProduct, gửi nhãn và chênh giá so với mock. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Dùng selected.id và đúng quantity, kiểm tra đăng nhập khi Mua ngay. Đồng bộ trạng thái hết hàng và bố cục trên điện thoại. |
-| 4 | **Giỏ hàng nhanh** · `layouts/StoreLayout.tsx` | Icon đếm tổng số lượng. Drawer có ProductArt, tăng/giảm, xóa, tạm tính và hai liên kết. Còn thiếu phí và tổng dự kiến. | Hiển thị ngay tại từng dòng thông báo hết hàng, số lượng còn lại nếu thiếu tồn hoặc ngừng bán theo mục 5. Cho khách sửa số lượng hoặc xóa. Giữ liên kết Xem giỏ hàng và Tiến hành thanh toán. |
-| 5 | **Trang giỏ hàng** · `/gio-hang`, `pages/CommercePages.tsx` | Có tăng/giảm, xóa và tóm tắt toàn giỏ. Client tính phí 30.000 dưới 2 triệu, còn lại 0. | Bổ sung ô tích từng dòng và **Chọn tất cả sản phẩm hợp lệ**. Hiện cảnh báo tồn kho theo dòng, tính tiền hàng, ưu đãi, phí và tổng theo các dòng đã chọn. |
-| 6 | **Racket Studio** · `/ca-nhan-hoa`, `pages/ExperiencePages.tsx` | BuilderPage gọi addToCart demo với cấu hình và phụ phí. Nút hiện có nhãn “Thêm thiết kế vào giỏ”. | Tạm vô hiệu hóa đúng nút này, giữ nút tại chỗ và giữ nguyên giao diện, lựa chọn tùy chỉnh, xem trước, tính tổng dự kiến cùng mọi chức năng còn lại. Chờ nhóm hoàn thiện và thống nhất DB trước khi tích hợp API. |
+| 1 | **Thẻ sản phẩm** · `components/ProductCard.tsx`, `utils/catalogCards.ts` | Dấu + mở hộp chọn khi có nhiều biến thể. Với một biến thể, thêm trực tiếp qua API theo ID và số lượng 1. | Kiểm tra các sản phẩm chỉ có trong catalog API và trường hợp chỉ còn một trong nhiều biến thể có hàng. |
+| 2 | **Xem nhanh** · `components/CartVariant.tsx` | Liên kết cuối hộp là **Xem chi tiết**. Nút Thêm vào giỏ mở hộp chọn khi có nhiều biến thể. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Cả hai dùng chung hộp chọn khi có nhiều biến thể, số lượng 1. Yêu cầu đăng nhập khi khách bấm Mua ngay. |
+| 3 | **Chi tiết sản phẩm** · `/san-pham/:id`, `pages/CatalogPages.tsx` | Thêm vào giỏ gửi đúng ID biến thể và số lượng khách chọn qua API, kể cả sản phẩm ngoài danh mục demo. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Dùng selected.id và đúng quantity, kiểm tra đăng nhập khi Mua ngay. Đồng bộ trạng thái hết hàng và bố cục trên điện thoại. |
+| 4 | **Giỏ hàng nhanh** · `layouts/StoreLayout.tsx` | Dùng số lượng, ảnh và giá từ API. Có chọn dòng, sửa số lượng, xóa, cảnh báo tồn kho, tạm tính, phí và tổng dự kiến. | Hiển thị ngay tại từng dòng thông báo hết hàng, số lượng còn lại nếu thiếu tồn hoặc ngừng bán theo mục 5. Cho khách sửa số lượng hoặc xóa. Giữ liên kết Xem giỏ hàng và Tiến hành thanh toán. |
+| 5 | **Trang giỏ hàng** · `/gio-hang`, `pages/CommercePages.tsx` | Đã nối lấy, sửa và xóa dòng, đồng bộ ô chọn và cảnh báo với giỏ nhanh. | Kiểm tra ô tích từng dòng và **Chọn tất cả sản phẩm hợp lệ**. Hiện cảnh báo tồn kho theo dòng, tính tiền hàng, ưu đãi, phí và tổng theo các dòng đã chọn. |
+| 6 | **Racket Studio** · `/ca-nhan-hoa`, `pages/ExperiencePages.tsx` | Đã vô hiệu hóa “Thêm thiết kế vào giỏ”. | Giữ nguyên giao diện, lựa chọn tùy chỉnh, xem trước, tính tổng dự kiến cùng mọi chức năng còn lại. Chờ nhóm hoàn thiện và thống nhất DB trước khi tích hợp API. |
 | 7 | **Sổ địa chỉ** · `/tai-khoan/dia-chi`, `pages/AccountPages.tsx`, `components/AddressFields.tsx` | CRUD local, tự đặt địa chỉ đầu tiên và chọn lại khi xóa mặc định. Tỉnh/phường/đường ghép một dòng, có xử lý dữ liệu cũ. | Nôm nối API chung, giữ bộ chọn và ánh xạ tên địa bàn sang mã. Chỉ đổi mặc định khi khách yêu cầu. Khóa xóa địa chỉ mặc định và thông báo “Vui lòng đặt địa chỉ khác làm mặc định trước khi xóa địa chỉ này.” |
 | 8 | **Đơn hàng của tôi** · `/tai-khoan/don-hang`, `pages/AccountPages.tsx`, `pages/OrderStatus.tsx` | Có bộ lọc trạng thái qua URL và thẻ đơn demo. | Hiển thị đầy đủ trạng thái đơn và thanh toán thực tế, lọc theo dữ liệu Backend và chỉ cho phép các thao tác hợp lệ với từng đơn. |
 | 9 | **Chi tiết đơn hàng** · `/tai-khoan/don-hang/:id`, `pages/CommercePages.tsx` | Có tiến trình, một số đơn demo có nút hủy hoặc xác nhận nhận hàng. `/nhan-hang/:token` nằm ngoài RequireSession, tra local. | Hiển thị **Mua lại**, **Hủy đơn** kèm lý do, **Đã nhận hàng**, **Chưa nhận hàng** và **Yêu cầu hoàn sản phẩm** theo điều kiện. Chỉ chủ đơn đăng nhập thao tác xác nhận tại đây. Token demo không cấp quyền xem hoặc xác nhận đơn. |
@@ -43,9 +43,9 @@
 | 11 | **Form yêu cầu hoàn sản phẩm** · mở từ chi tiết đơn | Chưa thấy form yêu cầu hoàn riêng cho khách. | Chọn lý do, tải minh chứng, ghi chú, gửi yêu cầu và theo dõi trạng thái. Cho chọn dòng và số lượng nếu nhóm duyệt hoàn một phần. |
 | 12 | **Quản lý đơn hàng Admin** · `/admin/don-hang`, `pages/AdminPages.tsx`, `pages/AdminCommerce.tsx` | Danh sách đã bỏ cột Sản phẩm. Chi tiết có ảnh theo SKU. Có tìm/lọc, xem, StatusPicker, liên kết nhận hàng, thêm đơn và hoàn tiền demo. | Xử lý hủy đơn kèm lý do, báo chưa nhận và yêu cầu hoàn sản phẩm. Khóa thao tác theo quyền và trạng thái, hiển thị lịch sử và kết quả từng hồ sơ. Nếu giữ liên kết nhận hàng, chỉ dẫn tới trang chi tiết có kiểm tra đăng nhập và chủ đơn. Thêm đơn thuộc phạm vi bổ sung ở mục 8. |
 | 13 | **Form chỉnh sửa đơn Admin** · `pages/OrderEditor.tsx`, `pages/AdminCommerce.tsx` | Bút sửa qua query edit, cho chọn SKU, số lượng, người nhận, địa chỉ và tính lại tiền. Đã có kiểm tra editable. Tìm khách qua API nhưng còn dùng ID theo email, địa chỉ và lưu đơn demo. | Dùng quyền và trạng thái thực để khóa cả bút sửa, form và thao tác lưu khi hết điều kiện. Nếu trạng thái đổi trong khi mở form, hiển thị xung đột và tải lại đơn. Chặn sửa làm đổi tiền đã thu theo mục 5. |
-| 14 | **Menu tài khoản** · `pages/AccountPages.tsx` | “Thoát phiên” gọi logout(), “Thoát mọi thiết bị” gọi logout(true). | Nôm đổi nhãn thành “Đăng xuất”, giữ cả hai hàm xử lý và cập nhật tên nút trong `frontend/tests/access.spec.ts`. |
+| 14 | **Menu tài khoản** · `pages/AccountPages.tsx` | Chỉ hiển thị nút **Đăng xuất** gọi `logout()` cho phiên hiện tại. | Kiểm tra trong `frontend/tests/access.spec.ts` rằng nút chỉ gọi `POST /api/v1/auth/logout`. |
 
-**Dữ liệu chung cho hai giỏ.** Giỏ nhanh và trang giỏ dùng cùng phản hồi server cho ảnh, tên, SKU/nhãn, đơn giá, số lượng, ưu đãi, tạm tính, phí và tổng dự kiến. Đồng bộ lựa chọn theo dòng, giữ badge đếm tổng số lượng trong giỏ, xử lý chờ tải, lỗi và thử lại. Áp dụng cùng quy tắc cảnh báo và chặn thanh toán dòng lỗi ở mục 5.
+**Dữ liệu chung cho hai giỏ.** API cung cấp ảnh, tên, SKU, nhãn, đơn giá, thành tiền, số lượng, tồn và trạng thái từng dòng. Biểu tượng giỏ đếm toàn bộ số lượng. Giỏ nhanh và trang giỏ đồng bộ lựa chọn, tạm tính, cảnh báo theo mục 5 và thao tác tải lại khi lỗi. Phí giao hàng hiện là ước tính của giao diện. Chờ API báo giá để xác nhận phí và ưu đãi.
 
 ### Checkout và trang kết quả đặt hàng
 
@@ -53,10 +53,10 @@
 
 | Trang | Đã xác minh tại mốc rà soát | Phần Nôm tích hợp |
 |---|---|---|
-| Checkout `/thanh-toan` | Chỉ nhận giỏ có hàng. Có chọn địa chỉ mặc định/khác/mới, ghi chú, checkbox, tóm tắt và COD/thẻ mô phỏng. registerCheckout lấy email profile. Chặn submit ở PROD, DEV sinh mã theo giờ và placeDemoOrder xóa cả giỏ. | Kiểm tra phiên, nhận đúng các dòng CART đã chọn hoặc SKU và số lượng BUY_NOW, kể cả giỏ rỗng và khi tải lại. Nối sổ địa chỉ, xử lý lựa chọn lưu, dùng email tài khoản mà không thêm ô nhập. Cấp SKU, chiết khấu, phí, tổng và lỗi theo dòng từ báo giá. Kiểm tra xác nhận, chống gửi lặp và tạo đơn theo mục 5. |
+| Checkout `/thanh-toan` | Hiển thị đúng dòng đã chọn từ giỏ API, giữ lựa chọn khi tải lại. Khóa xác nhận đơn khi dùng giỏ API để tránh tạo đơn demo hoặc xóa sản phẩm. | Kiểm tra phiên, nhận đúng các dòng CART đã chọn hoặc SKU và số lượng BUY_NOW, kể cả giỏ rỗng và khi tải lại. Nối sổ địa chỉ, xử lý lựa chọn lưu, dùng email tài khoản mà không thêm ô nhập. Cấp SKU, chiết khấu, phí, tổng và lỗi theo dòng từ báo giá. Kiểm tra xác nhận, chống gửi lặp và tạo đơn theo mục 5. |
 | Kết quả `/dat-hang-thanh-cong/:id` | Checkout demo điều hướng đến trang này sau khi tạo đơn local. | Tải lại đơn đúng chủ tài khoản. Cung cấp mã đơn, dữ liệu đơn, phương thức và trạng thái thanh toán thật để hiển thị đúng COD chưa thu, Stripe chờ, lỗi hoặc thành công. |
 
-**Điểm phải thay khi tích hợp.** Store dùng khóa productId + nhãn, cộng tồn theo sản phẩm, cắt số lượng bằng Math.min, priceCart dùng mock và ưu đãi local. registerCheckout dò SKU bằng chuỗi thuộc tính, useCustomerOrders trộn bản ghi Admin với đơn local. writeOrder tự chỉnh kho, lượt ưu đãi và trạng thái. Không chạy song song các tác động demo này với API thật. Giữ state giao diện, loại dữ liệu nghiệp vụ demo khỏi quá trình khôi phục phiên thật, không ảnh hưởng yêu thích hay so sánh.
+**Phân tách dữ liệu.** Giỏ API dùng `lineId` để sửa và xóa, `variantId` để thêm và `lineTotal` để tính tạm tính theo lựa chọn. Luồng đơn demo vẫn có `registerCheckout` dò SKU bằng chuỗi thuộc tính, useCustomerOrders trộn bản ghi Admin với đơn local. writeOrder tự chỉnh kho, lượt ưu đãi và trạng thái. Không chạy song song các tác động demo này với API thật. Giữ state giao diện, loại dữ liệu nghiệp vụ demo khỏi quá trình khôi phục phiên thật, không ảnh hưởng yêu thích hay so sánh.
 
 ## 4. Đối chiếu model và Alembic đã xác minh
 
@@ -211,7 +211,7 @@ Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự ki�
 
 GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `NOT_FOR_SALE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK` hoặc null. Khi thêm/sửa vượt tồn hoặc ngừng bán, HTTP 409 trả `detail` gồm `message`, `variantId`, `lineId` (có thể null), `issueCode` và `available`. Đề xuất dùng cùng cách báo lỗi cho báo giá và đặt hàng.
 
-401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe. Chỉ tích hợp API Racket Studio sau khi nhóm hoàn thiện và thống nhất DB. Trong thời gian chờ, cần vô hiệu hóa nút thêm thiết kế vào giỏ để chặn cả API giỏ thường lẫn addToCart demo. API Admin tạo đơn thay khách chỉ được xem xét theo điều kiện ở mục 8.
+401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe. Chỉ tích hợp API Racket Studio sau khi nhóm hoàn thiện và thống nhất DB. Trong thời gian chờ, đã vô hiệu hóa nút thêm thiết kế vào giỏ để chặn cả API giỏ thường lẫn addToCart demo. API Admin tạo đơn thay khách chỉ được xem xét theo điều kiện ở mục 8.
 
 ## 8. Thứ tự triển khai và nghiệm thu
 
@@ -240,9 +240,53 @@ set "CART_TEST_KEY="
 
 **Kết quả ngày 29/12/2026.** 55 bài kiểm thử Backend đạt, gồm 8 ca trong [test_cart.py](../backend/tests/test_cart.py). Các ca giỏ kiểm tra đăng nhập và quyền sở hữu, giá và ảnh theo SKU, thêm/cập nhật/xóa, khôi phục giao dịch bị từ chối, hàng ngừng bán, thay đổi tồn và phần đã giữ. Khi 4 yêu cầu cùng thêm 2 sản phẩm vào giỏ trống với tồn 5, 2 yêu cầu thành công, 2 nhận 409, giỏ có một dòng với số lượng 4.
 
+### Chạy giao diện với API giỏ và MySQL riêng bằng CMD
+
+Từ thư mục gốc repository, chạy các lệnh sau nếu chưa có bản thử. [compose.cart-local.yml](../compose.cart-local.yml) tạo các container riêng và nạp dữ liệu mẫu. Dữ liệu MySQL nằm trong bộ nhớ, mất khi dừng container MySQL. Giữ cửa sổ CMD để dùng lại biến `CART_TEST_KEY` khi tắt bản thử.
+
+```cmd
+cd /d E:\126\CNM\Badmilux\DEV
+set "CART_TEST_KEY=cart-local-%RANDOM%-%RANDOM%-%RANDOM%-%RANDOM%-%RANDOM%-%RANDOM%"
+docker compose -f compose.cart-local.yml up -d --build
+```
+
+Sau khi [Swagger](http://127.0.0.1:8011/docs) sẵn sàng, tạo một khách thử bằng lệnh dưới đây. Mỗi lần chạy sẽ tạo tài khoản mới và in thông tin đăng nhập trong CMD. Dùng lại cùng tài khoản để kiểm tra giỏ giữa các trình duyệt.
+
+```cmd
+docker exec badmilux-cart-local-api-1 python -m scripts.cart_local_customer
+```
+
+[Đăng nhập vào bản thử](http://127.0.0.1:5180/dang-nhap?next=/san-pham) rồi thử thêm hàng. Giữ tên máy `127.0.0.1` cho cả giao diện và API để cookie hoạt động. Khi có `VITE_API_BASE_URL`, giỏ dùng API và không tự chuyển sang giỏ demo khi lỗi. Giao diện tải giỏ khi đăng nhập, mở giỏ nhanh, vào trang giỏ hoặc checkout và khi cửa sổ được kích hoạt lại.
+
+Bộ [Playwright tích hợp](../frontend/cart-integration/cart.spec.ts) cần Docker, Chrome, các gói Frontend và bản thử đang chạy. Bộ này dùng khách thử riêng, thay đổi tồn và trạng thái một SKU mẫu rồi khôi phục. Chạy từ thư mục gốc repository.
+
+```cmd
+cd frontend
+npm run test:e2e -- --config playwright.cart.config.ts --reporter=list
+cd ..
+```
+
+Khi không dùng nữa, chạy `docker compose -f compose.cart-local.yml down` từ thư mục gốc trong cửa sổ CMD đã đặt khóa, sau đó `set "CART_TEST_KEY="`.
+
+### Kiểm thử chọn biến thể và chọn dòng thanh toán trên Frontend
+
+Trước đây Xem nhanh chỉ gửi mã sản phẩm nên giỏ tự điền “Tiêu chuẩn”. Giỏ dùng nhãn làm khóa, khiến cùng một mặt hàng bị tách dòng. Trên nhánh này, dấu + và nút Thêm vào giỏ ở Xem nhanh mở chung [hộp chọn phiên bản](../frontend/src/components/CartVariant.tsx) nếu có nhiều biến thể, kể cả khi chỉ một biến thể còn hàng. Với một biến thể, hai nút thêm trực tiếp nếu còn hàng. Trang chi tiết dùng phiên bản và số lượng khách đã chọn. Backend gộp các lượt thêm cùng `variantId` của một khách thành một dòng.
+
+**Giỏ demo cũ.** Giao diện không tự gửi các dòng cũ lên máy chủ. Khi chạy demo, với các dòng sản phẩm thường đã lưu trước bản sửa, giỏ giữ nguyên số lượng và yêu cầu khách **Chọn lại phiên bản** vì dữ liệu cũ chỉ có nhãn. Sau khi khách xác nhận, hai dòng cùng ID biến thể được gộp nếu tổng số lượng không vượt tồn. Khách cũng có thể điều chỉnh số lượng hoặc xóa dòng cũ. Dòng thiếu mã vẫn ở trong giỏ và không cản trở việc mua những dòng hợp lệ khác.
+
+**Chọn sản phẩm thanh toán.** Dòng mới chưa được tích. Có thể chọn từng dòng hoặc tất cả dòng hợp lệ. Giỏ API chỉ lưu khóa lựa chọn `lineId:variantId` trong `sessionStorage` theo tài khoản và tab. Các dòng mất hiệu lực bị bỏ tích, vẫn giữ nguyên biến thể và số lượng. Khách chủ động giảm về mức khả dụng hoặc xóa. Tạm tính dùng `lineTotal` của các dòng đã chọn. Phí dự kiến 30.000 đồng nếu có lựa chọn dưới 2 triệu đồng, các trường hợp khác bằng 0. Checkout chỉ hiển thị phần đã chọn và chưa tạo đơn. Kiểm thử COD và thẻ mô phỏng chỉ áp dụng cho giỏ demo.
+
+Các ca Playwright [chọn biến thể](../frontend/tests/cart-variants.spec.ts) và [chọn sản phẩm thanh toán](../frontend/tests/cart-selection.spec.ts) dùng phiên đăng nhập và dữ liệu giả lập. Chạy bằng CMD từ thư mục `frontend` đã cài các gói theo `package-lock.json`, có Chrome trên máy. Dùng cổng riêng để tách khỏi ứng dụng đang chạy.
+
+```cmd
+cmd /d /c "set VITE_API_BASE_URL=/api/v1&&set VITE_CART_MODE=demo&&set PLAYWRIGHT_PORT=5198&&set CI=true&&npm run test:e2e -- tests/cart-variants.spec.ts tests/cart-selection.spec.ts --reporter=list"
+```
+
+**Kết quả ngày 29/12/2026.** Đạt 7/7 kiểm thử tích hợp trên MySQL riêng và 12/12 kiểm thử giao diện với dữ liệu giả lập. Đã kiểm tra ba cách thêm cùng SKU, tách hai SKU cùng sản phẩm, giữ lựa chọn khi tải lại checkout, sửa và xóa giữa hai trình duyệt, đổi tài khoản, làm mới phiên, thay đổi tồn và ngừng bán. Khi mất phản hồi sau khi máy chủ đã ghi, giao diện tải lại giỏ và nhắc khách kiểm tra số lượng, không tự gửi lại yêu cầu thêm.
+
 ### Checklist nghiệp vụ và giao diện còn cần kiểm thử xuyên suốt
 
-Khi nối Frontend, mở rộng Playwright `frontend/tests/access.spec.ts` và `frontend/tests/storefront.spec.ts`. Các bài kiểm thử demo hiện có chưa xác minh giao dịch thật. Dùng MySQL thử nghiệm độc lập và môi trường thanh toán thử của Nam.
+Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `frontend/tests/storefront.spec.ts` cho các nghiệp vụ còn lại. Kiểm thử giỏ trên MySQL riêng chưa xác minh giao dịch thanh toán. Dùng môi trường thanh toán thử của Nam.
 
 - [ ] Thử dấu +, Thêm vào giỏ và Mua ngay ở Xem nhanh với một biến thể và nhiều biến thể. Một biến thể thì thực hiện trực tiếp với số lượng 1. Nhiều biến thể thì chỉ thực hiện sau khi khách chọn, dùng đúng SKU kể cả khi SKU đó không rẻ nhất. Đóng hộp chọn thì không đổi giỏ hay mở checkout. Chi tiết chọn SKU khác và số lượng > 1. Sản phẩm chỉ có trên API, hai SKU cùng sản phẩm, SKU cùng nhãn khác sản phẩm đều đúng.
 - [ ] Đã có 2, khả dụng 3, thêm 2 phải báo lỗi và giữ 2. Thử 0, âm, phân số, hết hàng, ngừng bán, lỗi mạng, hai tab cộng đồng thời. Không cắt số lượng âm thầm.
@@ -252,7 +296,7 @@ Khi nối Frontend, mở rộng Playwright `frontend/tests/access.spec.ts` và `
 - [ ] Để một dòng lỗi cạnh một dòng hợp lệ. Thử sửa hoặc xóa từ từng giao diện, kiểm tra đồng bộ khi mở lại. Nếu SKU được bán lại và đủ tồn, tải lại giỏ phải gỡ cảnh báo và giữ số lượng đã lưu.
 - [ ] Thay đổi tồn hoặc ngừng bán giữa lúc lấy giỏ và cập nhật, giữa cập nhật và báo giá, rồi giữa báo giá và xác nhận. Gọi trực tiếp API với dòng không hợp lệ để kiểm tra Backend từ chối, trả đúng dòng và tồn mới. Xác nhận thất bại phải giữ nguyên giỏ, không tạo đơn, giữ tồn hay khởi tạo thanh toán.
 - [ ] Drawer, trang, badge trùng sau thêm/sửa/xóa/reload/đổi tài khoản. Kiểm tra ảnh, phí, ưu đãi giới hạn, tổng, hai liên kết và giỏ rỗng. Kiểm tra chọn tất cả với giỏ có cả dòng hợp lệ và dòng lỗi, rồi giỏ không có dòng hợp lệ. Chỉ cộng tiền các dòng hợp lệ đã chọn.
-- [ ] Racket Studio vẫn hiển thị nút “Thêm thiết kế vào giỏ” ở trạng thái vô hiệu hóa. Kiểm tra bằng chuột và bàn phím, giỏ và badge giữ nguyên, không gọi API giỏ hoặc hàm thêm demo. Thử đổi vợt, dây, màu, mức căng và quấn cán, kiểm tra xem trước và tổng dự kiến. Khi triển khai, cập nhật phần Studio của bài Playwright `advisor uses answers and builder carries customization to cart` trong `frontend/tests/storefront.spec.ts` đang kỳ vọng thêm cấu hình thành công.
+- [ ] Racket Studio vẫn hiển thị nút “Thêm thiết kế vào giỏ” ở trạng thái vô hiệu hóa. Kiểm tra bằng chuột và bàn phím, giỏ và badge giữ nguyên, không gọi API giỏ hoặc hàm thêm demo. Thử đổi vợt, dây, màu, mức căng và quấn cán, kiểm tra xem trước và tổng dự kiến. Đã cập nhật kỳ vọng về nút này trong `frontend/tests/storefront.spec.ts`.
 - [ ] Chọn A và bỏ chọn B trên trang giỏ, mở giỏ nhanh và kiểm tra tổng tiền, sau đó quay lại trang giỏ và đổi lựa chọn. Chỉ tính tiền, ưu đãi, phí, tạo dòng đơn và giữ tồn cho phần đã tích. Thử bỏ chọn hết, dòng đang chọn chuyển sang hết hàng và bỏ chọn dòng lỗi để mua phần hợp lệ.
 - [ ] Mua lại đơn có SKU đổi giá, hết hàng, ngừng bán và thiếu tồn do đã có sẵn trong giỏ. Chỉ thêm các dòng đủ điều kiện theo giá hiện tại, báo từng lỗi, giữ nguyên các dòng khác. Thử khi tất cả đều lỗi và khi gửi lại cùng requestKey. Khách được sửa và chọn lại trước khi đặt.
 - [ ] Mua ngay từ Xem nhanh và chi tiết khi giỏ rỗng hoặc đã có cùng SKU. Tải lại checkout vẫn đúng sản phẩm, biến thể và số lượng. Thử giá hoặc tồn thay đổi trước khi tải lại. Quay lại, hủy, đặt COD và trả Stripe thành công đều giữ nguyên giỏ. Preview không ghi đơn/giữ tồn.
@@ -297,7 +341,7 @@ Khi nối Frontend, mở rộng Playwright `frontend/tests/access.spec.ts` và `
    - Lưu mã địa bàn cùng thông tin địa chỉ chi tiết.
    - Email nhận thông báo đơn hàng bắt buộc lấy từ tài khoản đang đăng nhập. Giữ nguyên giao diện checkout không có ô nhập email riêng. Khách không thể chọn email khác cho đơn hàng.
    - Không cho phép xóa địa chỉ đang là mặc định. Khách phải đặt địa chỉ khác làm mặc định trước khi xóa địa chỉ cũ.
-   - Nôm đổi nhãn “Thoát phiên” thành “Đăng xuất” và giữ nguyên logic đăng xuất.
+   - Nôm bỏ nút “Thoát mọi thiết bị” khỏi menu tài khoản, đổi nhãn “Thoát phiên” thành “Đăng xuất” và giữ nguyên logic đăng xuất phiên hiện tại.
 
 ### Câu 5. Phí giao hàng và khuyến mãi
 

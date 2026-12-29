@@ -55,9 +55,8 @@ export function AccountLayout() {
             <NavLink to="/tai-khoan/yeu-thich">
               <Heart size={18} /> Sản phẩm yêu thích
             </NavLink>
-            <button onClick={()=>void logout(true)}>Thoát mọi thiết bị</button>
-            <button onClick={()=>void logout()}>
-              <LogOut size={18} /> Thoát phiên
+            <button onClick={() => void logout()}>
+              <LogOut size={18} /> Đăng xuất
             </button>
           </nav>
         </aside>
