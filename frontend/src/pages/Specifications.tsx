@@ -1,16 +1,26 @@
 import { useState } from 'react'
 import { categories } from '../mocks/catalog'
 import type { AdminRow } from '../mocks/admin'
+const labels: Record<string, string> = {
+  style: 'Lối chơi',
+  weight: 'Trọng lượng',
+  balance: 'Cân bằng',
+  flex: 'Độ cứng',
+  power: 'Sức mạnh',
+  speed: 'Tốc độ',
+  control: 'Kiểm soát',
+}
 const fields = [
-  ['Lối chơi', 'Cân bằng', 'Độ cứng', 'Sức mạnh', 'Tốc độ', 'Kiểm soát'],
+  Object.keys(labels),
   ['Chất liệu', 'Loại đế', 'Công nghệ'],
   ['Chất liệu', 'Kiểu dáng', 'Giới tính'],
   ['Độ đàn hồi', 'Độ bền', 'Đường kính'],
   ['Dung tích', 'Số ngăn', 'Chất liệu'],
 ]
 export function ProductFields({ row, category }: { row?: AdminRow; category: string }) {
-  const options = fields[categories.findIndex((x) => x === category)] ?? ['Thông số tùy chỉnh']
   const [specs, set] = useState<Record<string, string>>(() => JSON.parse(row?.specs || '{}'))
+  const defaults = fields[categories.findIndex((x) => x === category)] ?? ['Thông số tùy chỉnh']
+  const options = [...new Set([...defaults, ...Object.keys(specs)])]
   return (
     <>
       <label>
@@ -27,9 +37,9 @@ export function ProductFields({ row, category }: { row?: AdminRow; category: str
       <strong style={{ gridColumn: '1/-1' }}>Thông số kỹ thuật</strong>
       {options.map((k) => (
         <label key={k}>
-          {k}
+          {labels[k] ?? k}
           <input
-            type={['Sức mạnh', 'Tốc độ', 'Kiểm soát'].includes(k) ? 'number' : 'text'}
+            type={['power', 'speed', 'control'].includes(k) ? 'number' : 'text'}
             min={0}
             max={100}
             value={specs[k] || ''}

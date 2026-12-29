@@ -1,13 +1,12 @@
 import { OrderTabs, StudioQueue, StudioSettings } from './StudioQueue'
 import { ProductFields } from './Specifications'
-import { settings } from './brandSettings'
+import { productError, useAdminProducts } from '../services/adminProducts'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
 import { states as orderStates, stages, lines, labelStatus } from './orderFlow'
 import { AdminImage, CoverPicker } from './AdminImages'
 import { galleryOf, images as photos, productCover, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
-import { fetchCatalog, type CatalogProduct } from '../services/catalog'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ChevronLeft,
@@ -23,7 +22,7 @@ import {
   Check,
 } from 'lucide-react'
 import { adminResources, type AdminRow as Row } from '../mocks/admin'
-import { products, brands, categories } from '../mocks/catalog'
+import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
 import { useLocalData } from '../hooks/useLocalData'
@@ -31,8 +30,8 @@ import { useLocalData } from '../hooks/useLocalData'
 const available = (r: Row) =>
   variants(r)
     .filter((v) => v.active !== false)
-    .reduce((sum, v) => sum + v.stock, 0)
-const canSell = (r: Row) => available(r) > 1 || (r.status === 'Đang bán' && available(r) === 1)
+    .reduce((sum, v) => sum + Math.max(0, v.stock - v.held), 0)
+const canSell = (r: Row) => available(r) > 1 || r.status === 'Đang bán'
 const status = (r: Row) => (r.status === 'Đang bán' && available(r) <= 0 ? 'Hết hàng' : r.status)
 function State({ value }: { value: string }) {
   return (
@@ -73,6 +72,40 @@ function Stats({ items, joined = false }: { items: (string | number)[][]; joined
     </div>
   )
 }
+function Classification({ row, change }: { row?: Row; change: (name: string) => void }) {
+  const { brands, categories } = useAdminProducts()
+  return (
+    <>
+      {(['category', 'brand'] as const).map((key) => {
+        const choices = key === 'category' ? categories : brands
+        const id = row?.[key + '_id']
+        return (
+          <label key={key}>
+            {key === 'category' ? 'Danh mục' : 'Thương hiệu'}
+            <select
+              required
+              name={key + '_id'}
+              defaultValue={id}
+              onChange={(e) => {
+                if (key === 'category') change(e.target.selectedOptions[0].text)
+              }}
+            >
+              {id && !choices.some((x) => String(x.id) === id) && (
+                <option value={id}>{row?.[key]}</option>
+              )}
+              {choices.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      })}
+    </>
+  )
+}
+
 function Detail({
   item,
   row: r,
@@ -90,13 +123,13 @@ function Detail({
 }) {
   const [issue, setIssue] = useState('')
   const [categoryChoice, chooseCategory] = useState('')
-  const [categoriesList] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
-  const [catalog, update] = useCatalog()
+  const { saveProduct, rows } = useAdminProducts(!order)
+  const [catalog] = useCatalog()
+  const [saving, setSaving] = useState(false)
   const [draft, setDraft] = useState(productCover(r))
   const [editing, start] = useState(false)
   const [i, set] = useState(0),
-    images = photos(r),
-    p = products.find((x) => x.id === r.id)
+    images = photos(r)
   const [payments] = useLocalData('badmilux-admin-thanh-toan', adminResources['thanh-toan'].rows)
   const payment = payments.find((x) => x.order === r.id)
   return (
@@ -132,7 +165,7 @@ function Detail({
         {editing ? (
           <>
             <button onClick={() => start(false)}>Hủy</button>
-            <button type="submit" form="inline-product" className="solid">
+            <button disabled={saving} type="submit" form="inline-product" className="solid">
               Lưu sản phẩm
             </button>
           </>
@@ -293,8 +326,9 @@ function Detail({
                 id="inline-product"
                 className="admin-panel"
                 onInput={() => setIssue('')}
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault()
+                  if (saving) return
                   const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<
                     string,
                     string
@@ -302,65 +336,32 @@ function Detail({
                   if (
                     (data.status === 'Đang bán' && !canSell(r)) ||
                     !data.name.trim() ||
-                    catalog.some((x) => x.id !== r.id && (x.slug || x.id) === data.slug)
+                    rows.some((x) => x.id !== r.id && (x.slug || x.id) === data.slug)
                   )
                     return setIssue('Kiểm tra tên sản phẩm, đường dẫn và điều kiện mở bán.')
-                  if (
-                    update(
-                      catalog.map((x) =>
-                        x.id === r.id
-                          ? {
-                              ...r,
-                              ...data,
-
-                              ...productCover({ ...r, ...draft }),
-                            }
-                          : x,
-                      ),
-                    )
-                  ) {
+                  setSaving(true)
+                  try {
+                    await saveProduct({ ...r, ...data, ...draft })
                     set(0)
                     start(false)
+                  } catch (err) {
+                    setIssue(productError(err))
+                  } finally {
+                    setSaving(false)
                   }
                 }}
               >
                 <div className="pair">
                   <ProductIdentity row={r} />
-                  {[
-                    ['brand', 'Thương hiệu'],
-                    ['category', 'Danh mục'],
-
-                    ['status', 'Trạng thái'],
-                  ].map(([k, label]) => (
-                    <label key={k}>
-                      {label}
-                      <select
-                        name={k}
-                        defaultValue={r[k]}
-                        onChange={(e) => {
-                          if (k === 'category') chooseCategory(e.target.value)
-                        }}
-                      >
-                        {[
-                          ...new Set([
-                            r[k],
-                            ...(k === 'brand'
-                              ? [...brands, ...settings().map((b) => b.name)]
-                              : k === 'category'
-                                ? categoriesList.map((c) => c.name)
-                                : ['Tạm ẩn', 'Đang bán', 'Bản nháp']),
-                          ]),
-                        ].map((x) => (
-                          <option
-                            key={x}
-                            disabled={k === 'status' && x === 'Đang bán' && !canSell(r)}
-                          >
-                            {x}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
+                  <Classification row={r} change={chooseCategory} />
+                  <label>
+                    Trạng thái
+                    <select name="status" defaultValue={r.status}>
+                      <option>Tạm ẩn</option>
+                      <option disabled={!canSell(r)}>Đang bán</option>
+                      <option>Bản nháp</option>
+                    </select>
+                  </label>
                   <ProductFields row={r} category={categoryChoice || r.category} />
                 </div>
                 {issue && (
@@ -371,11 +372,7 @@ function Detail({
                 {!canSell(r) && <p>Cần ít nhất 2 sản phẩm trong kho để mở bán.</p>}
                 <label>
                   Mô tả
-                  <textarea
-                    name="description"
-                    rows={3}
-                    defaultValue={r.description ?? p?.description}
-                  />
+                  <textarea name="description" rows={3} defaultValue={r.description} />
                 </label>
               </form>
             ) : (
@@ -405,18 +402,11 @@ function Detail({
                   <div className="split">
                     <div>
                       <h3>Mô tả</h3>
-                      <p>{r.description ?? p?.description ?? 'Chưa có mô tả'}</p>
-                      <h3>Đặc điểm</h3>
-                      <p>
-                        {[p?.style, p?.balance, p?.flex, r.variants].filter(Boolean).join(' · ') ||
-                          '—'}
-                      </p>
+                      <p>{r.description || 'Chưa có mô tả'}</p>
                     </div>
                     <dl>
                       <dt>Đường dẫn</dt>
                       <dd>{r.slug || r.id}</dd>
-                      <dt>Trọng lượng</dt>
-                      <dd>{p?.weight || '—'}</dd>
                       <dt>Nhãn</dt>
                       <dd>{r.tag || '—'}</dd>
                       <dt>Nổi bật</dt>
@@ -452,8 +442,7 @@ function slugify(name: string) {
     .replace(/^-|-$/g, '')
 }
 function ProductIdentity({ row }: { row?: Row }) {
-  const [catalog] = useCatalog()
-  const [live, setLive] = useState<CatalogProduct[]>([])
+  const { rows: catalog } = useAdminProducts()
   const [name, setName] = useState(row?.name ?? '')
   const [custom, setCustom] = useState<string | undefined>(
     row?.slug ?? (row ? slugify(row.id) : undefined),
@@ -461,23 +450,13 @@ function ProductIdentity({ row }: { row?: Row }) {
   const slug = custom ?? slugify(name)
   const query = slugify(name)
   const others = catalog.filter((p) => p.id !== row?.id)
-  const exists =
-    others.some((p) => (p.slug || p.id) === slug) ||
-    live.some((p) => p.id !== row?.id && p.id === slug)
+  const exists = others.some((p) => p.slug === slug)
   const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)
   const error = exists
     ? 'Đường dẫn đã được sử dụng.'
     : !valid
       ? 'Dùng chữ thường không dấu, số và dấu gạch ngang.'
       : ''
-  useEffect(() => {
-    if (!import.meta.env.VITE_API_BASE_URL) return
-    const controller = new AbortController()
-    fetchCatalog(controller.signal)
-      .then(setLive)
-      .catch(() => setLive([]))
-    return () => controller.abort()
-  }, [])
   const entries = others.map((p) => ({
     id: p.id,
     name: p.name,
@@ -485,19 +464,7 @@ function ProductIdentity({ row }: { row?: Row }) {
     status: p.status,
     slug: p.slug || p.id,
     photo: photos(p)[0],
-    local: true,
   }))
-  for (const p of live)
-    if (p.id !== row?.id && !catalog.some((x) => x.id === p.id))
-      entries.push({
-        id: p.id,
-        name: p.name,
-        brand: p.brand,
-        status: 'Đang bán',
-        slug: p.id,
-        photo: p.images?.[0] || '',
-        local: false,
-      })
   const similar =
     query.length >= 2
       ? entries
@@ -550,11 +517,7 @@ function ProductIdentity({ row }: { row?: Row }) {
                 key={p.id}
                 target="_blank"
                 rel="noreferrer"
-                href={
-                  p.local
-                    ? '/admin/san-pham?id=' + encodeURIComponent(p.id)
-                    : '/san-pham/' + encodeURIComponent(p.id)
-                }
+                href={'/admin/san-pham?id=' + encodeURIComponent(p.id)}
               >
                 {p.photo && <AdminImage src={p.photo} alt="" />}
                 <span>
@@ -579,34 +542,41 @@ function ProductForm({
 }: {
   row?: Row
   back: () => void
-  submit: (r: Row) => string | undefined
+  submit: (r: Row) => Promise<void>
 }) {
   const [slugError, setSlugError] = useState('')
   const [cover, pickCover] = useState(row ? productCover(row) : { coverVariant: '', coverUrl: '' })
   const [chosen, setChosen] = useState(row?.category || '')
-  const [cats] = useLocalData('badmilux-admin-danh-muc', adminResources['danh-muc'].rows)
-  const [labels] = useLocalData('badmilux-admin-thuong-hieu', adminResources['thuong-hieu'].rows)
-  function save(e: FormEvent<HTMLFormElement>) {
+  const { categories } = useAdminProducts()
+  const [saving, setSaving] = useState(false)
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-    if (!data.name.trim()) return
-    const problem = submit({
-      ...row,
-      ...data,
-      id: row?.id || 'SP-' + crypto.randomUUID().slice(0, 8),
+    if (saving) return
+    if (!data.name.trim()) return setSlugError('Vui lòng nhập tên sản phẩm.')
+    setSaving(true)
+    try {
+      await submit({
+        ...row,
+        ...data,
+        id: row?.id || '',
 
-      ...cover,
-      price: row?.price || '0',
-      stock: row?.stock ?? '0',
-      status: !row
-        ? 'Tạm ẩn'
-        : (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft'
-          ? 'Bản nháp'
-          : data.status === 'Đang bán' && !canSell(row)
-            ? row.status
-            : data.status,
-    })
-    if (problem) setSlugError(problem)
+        ...cover,
+        price: row?.price || '0',
+        stock: row?.stock ?? '0',
+        status: !row
+          ? 'Tạm ẩn'
+          : (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft'
+            ? 'Bản nháp'
+            : data.status === 'Đang bán' && !canSell(row)
+              ? row.status
+              : data.status,
+      })
+    } catch (err) {
+      setSlugError(productError(err))
+    } finally {
+      setSaving(false)
+    }
   }
   return (
     <form className="record" onSubmit={save}>
@@ -619,8 +589,14 @@ function ProductForm({
         <button type="button" onClick={back}>
           Hủy
         </button>
-        {row && <button value="draft">Lưu nháp</button>}
-        <button className="solid">{row ? 'Lưu sản phẩm' : 'Tạo sản phẩm'}</button>
+        {row && (
+          <button disabled={saving} value="draft">
+            Lưu nháp
+          </button>
+        )}
+        <button disabled={saving} className="solid">
+          {row ? 'Lưu sản phẩm' : 'Tạo sản phẩm'}
+        </button>
       </div>
       <div className="split">
         <div>
@@ -634,17 +610,11 @@ function ProductForm({
                   {slugError}
                 </span>
               )}
-              <ProductFields row={row} category={chosen || cats[0]?.name || categories[0]} />{' '}
+              <ProductFields row={row} category={chosen || categories[0]?.name || ''} />{' '}
             </div>
             <label>
               Mô tả
-              <textarea
-                rows={5}
-                name="description"
-                defaultValue={
-                  row?.description ?? products.find((p) => p.id === row?.id)?.description
-                }
-              />
+              <textarea rows={5} name="description" defaultValue={row?.description} />
             </label>
           </section>
           <section>
@@ -680,30 +650,7 @@ function ProductForm({
           </section>
           <section>
             <h2>Phân loại</h2>
-            {['category', 'brand'].map((k, i) => (
-              <label key={k}>
-                {i ? 'Thương hiệu' : 'Danh mục'}
-                <select
-                  name={k}
-                  defaultValue={row?.[k]}
-                  onChange={(e) => {
-                    if (!i) setChosen(e.target.value)
-                  }}
-                >
-                  {[
-                    ...new Set([
-                      ...(i ? [...brands, ...settings().map((b) => b.name)] : []),
-                      ...(i ? labels : cats).map((g) => g.name),
-                      row?.[k],
-                    ]),
-                  ]
-                    .filter(Boolean)
-                    .map((g) => (
-                      <option key={g}>{g}</option>
-                    ))}
-                </select>
-              </label>
-            ))}
+            <Classification row={row} change={setChosen} />
           </section>
         </div>
       </div>
@@ -713,21 +660,20 @@ function ProductForm({
 export function AdminCommerce({
   kind,
   rows,
-  save,
-
   remove,
 }: {
   kind: keyof typeof adminResources
   rows: Row[]
-  save: (r: Row[]) => boolean
-
   remove: (r: Row) => void
 }) {
+  const { saveProduct } = useAdminProducts(kind === 'san-pham')
   const [catalog] = useCatalog(),
     summary = (r: Row) => catalog.find((x) => x.id === r.productId),
     order = kind === 'don-hang',
     [params, go] = useSearchParams(),
-    row = rows.find((r) => r.id === params.get('id')),
+    row =
+      rows.find((r) => r.id === params.get('id')) ??
+      (!order ? rows.find((r) => r.slug === params.get('id')) : undefined),
     [q, search] = useState(params.get('q') || ''),
     [filter, setFilter] = useState(''),
     [category, setCategory] = useState(''),
@@ -792,18 +738,21 @@ export function AdminCommerce({
   if (order && params.get('studio') === 'settings') return <StudioSettings />
   if(order&&params.has('studio'))return <StudioQueue/>
   if (order && params.has('create') && !params.has('id')) return <OrderEditor />
+  if (!order && params.has('id') && !row)
+    return (
+      <p role="alert">
+        Không tìm thấy sản phẩm. <button onClick={back}>Quay lại</button>
+      </p>
+    )
   if (!order && params.has('edit'))
     return (
       <div className="commerce">
         <ProductForm
           row={row}
           back={back}
-          submit={(r) => {
-            if (rows.some((x) => x.id !== r.id && (x.slug || x.id) === r.slug))
-              return 'Đường dẫn đã tồn tại.'
-            if (!row) r.options = '[]'
-            if (save(row ? rows.map((x) => (x.id === r.id ? r : x)) : [r, ...rows]))
-              go({ id: r.id }, { replace: true })
+          submit={async (r) => {
+            const id = await saveProduct(r)
+            go({ id }, { replace: true })
           }}
         />
       </div>

@@ -14,4 +14,6 @@ router = APIRouter()
 @router.get("", response_model=list[BrandResponse])
 def list_brands(db: Annotated[Session, Depends(get_db)], response: Response) -> list[BrandResponse]:
     response.headers["Cache-Control"] = "no-store"
-    return [BrandResponse.model_validate(brand) for brand in db.scalars(select(Brand).order_by(Brand.name))]
+    return [BrandResponse.model_validate(brand) for brand in db.scalars(
+        select(Brand).where(Brand.active.is_(True)).order_by(Brand.name)
+    )]

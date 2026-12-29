@@ -19,6 +19,7 @@ import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from '.
 import { useCatalog, useAdminData, variants, images } from './adminData'
 import { useSearchParams } from 'react-router-dom'
 import { AdminCommerce } from './AdminCommerce'
+import { productError, useAdminProducts } from '../services/adminProducts'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useLocation, useOutletContext } from 'react-router-dom'
 import {
@@ -500,6 +501,73 @@ function RankingPanel({
     </section>
   )
 }
+function ProductTable() {
+  const { rows, loading, error, reload, removeProduct } = useAdminProducts()
+  const [params, go] = useSearchParams()
+  const [deleting, setDeleting] = useState<AdminRow | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [issue, setIssue] = useState('')
+  const notify = useShop((s) => s.notify)
+
+  async function confirmDelete() {
+    if (!deleting || busy) return
+    setBusy(true)
+    try {
+      await removeProduct(deleting.id)
+      setDeleting(null)
+      if (params.has('id')) go({}, { replace: true })
+      notify('Đã xóa sản phẩm')
+    } catch (err) {
+      setIssue(productError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading) return <p>Đang tải sản phẩm…</p>
+  if (error)
+    return (
+      <p role="alert">
+        {productError(error)} <button onClick={() => void reload()}>Thử lại</button>
+      </p>
+    )
+  return (
+    <>
+      <AdminCommerce
+        kind="san-pham"
+        rows={rows}
+        remove={(row) => {
+          setIssue('')
+          setDeleting(row)
+        }}
+      />
+      <Modal
+        className="admin-modal"
+        open={!!deleting}
+        onClose={() => !busy && setDeleting(null)}
+        title="Xóa sản phẩm?"
+      >
+        <p>
+          Bạn muốn xóa <strong>{deleting?.name}</strong> khỏi cơ sở dữ liệu?
+        </p>
+        {issue && (
+          <p role="alert" className="form-issue">
+            {issue}
+          </p>
+        )}
+        <div className="button-row">
+          <Button variant="secondary" disabled={busy} onClick={() => setDeleting(null)}>
+            Giữ lại
+          </Button>
+          <Button disabled={busy} onClick={confirmDelete}>
+            Xác nhận xóa
+          </Button>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
 function ResourceTable({
   resourceKey,
   warehouse = false,
@@ -508,10 +576,7 @@ function ResourceTable({
   warehouse?: boolean
 }) {
   const resource = adminResources[resourceKey],
-    [stored, write] = useAdminData<AdminRow[]>(`badmilux-admin-${resourceKey}`, resource.rows)
-  const [catalog, writeProducts] = useCatalog()
-  const [rows, setRows] =
-    resourceKey === 'san-pham' ? ([catalog, writeProducts] as const) : ([stored, write] as const)
+    [rows, setRows] = useAdminData<AdminRow[]>(`badmilux-admin-${resourceKey}`, resource.rows)
   const { confirmOrder } = useMailbox()
   const currentRole = useOutletContext<string>()
   const readonly = resourceKey === 'thanh-toan'
@@ -584,8 +649,8 @@ function ResourceTable({
     )
   return (
     <>
-      {resourceKey === 'san-pham' || resourceKey === 'don-hang' ? (
-        <AdminCommerce kind={resourceKey} rows={rows} save={setRows} remove={setDeleting} />
+      {resourceKey === 'don-hang' ? (
+        <AdminCommerce kind={resourceKey} rows={rows} remove={setDeleting} />
       ) : (
         <>
           <div className="admin-page-heading">
@@ -783,6 +848,8 @@ function ResourceTable({
 export function AdminResourcePage() {
   const { resource } = useParams()
   const location = useLocation()
+  if (resource === 'san-pham')
+    return <ProductTable key={new URLSearchParams(location.search).get('q')} />
   if (resource === 'danh-muc') return <CategoryTree />
   if (resource === 'thuong-hieu') return <AdminBrands />
   if (resource === 'banner') return <AdminBanner />

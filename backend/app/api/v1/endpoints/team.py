@@ -1,16 +1,11 @@
-import base64
-import hashlib
-import time
 from datetime import datetime, timezone
 from typing import Literal
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import insert, select, update, func, or_, case
 
 from app.api.v1.endpoints.auth import (
-    cfg,
     database,
     require,
     staff,
@@ -21,6 +16,7 @@ from app.api.v1.endpoints.auth import (
     throttle,
 )
 from app.models.shop import users, roles, appointments as jobs, admin_log, sessions
+from app.services.catalog_images import upload_webp
 
 router = APIRouter(prefix="/team", tags=["team"])
 member = require(*staff)
@@ -337,39 +333,8 @@ class Profile(BaseModel):
     avatar: str | None = Field(default=None, max_length=2000000)
 
 
-def upload(value):
-    ensure(value.startswith("data:image/webp;base64,"), "Ảnh không hợp lệ.", 400)
-    try:
-        raw = base64.b64decode(value.split(",", 1)[1], validate=True)
-    except ValueError:
-        raise HTTPException(400, "Ảnh không hợp lệ.")
-    ensure(raw.startswith(b"RIFF") and raw[8:12] == b"WEBP", "Ảnh không hợp lệ.", 400)
-    ensure(
-        cfg.cloudinary_cloud_name
-        and cfg.cloudinary_api_key
-        and cfg.cloudinary_api_secret,
-        "Chưa cấu hình Cloudinary.",
-        503,
-    )
-    ts = str(int(time.time()))
-    sig = hashlib.sha256(
-        ("folder=badmilux/avatars&timestamp=" + ts + cfg.cloudinary_api_secret).encode()
-    ).hexdigest()
-    try:
-        res = httpx.post(
-            f"https://api.cloudinary.com/v1_1/{cfg.cloudinary_cloud_name}/image/upload",
-            files={"file": ("avatar.webp", raw, "image/webp")},
-            data=dict(
-                folder="badmilux/avatars",
-                timestamp=ts,
-                signature=sig,
-                api_key=cfg.cloudinary_api_key,
-            ),
-            timeout=10,
-        )
-        return res.raise_for_status().json()["secure_url"]
-    except (httpx.HTTPError, KeyError, ValueError):
-        raise HTTPException(502, "Không thể tải ảnh lên Cloudinary.")
+def upload(value: str) -> str:
+    return upload_webp(value, "badmilux/avatars")
 
 
 @router.post("/profile")

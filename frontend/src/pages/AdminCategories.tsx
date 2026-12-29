@@ -1,42 +1,56 @@
 import { useState } from 'react'
 import { ChevronRight, ChevronDown, Plus } from 'lucide-react'
-import { useAdminData } from './adminData'
-import { adminResources, type AdminRow } from '../mocks/admin'
-import { ancestors, categoryKey } from './categoryTree'
+import { useAdminCatalog } from '../services/adminCatalog'
+import { productError } from '../services/adminProducts'
+import type { AdminRow } from '../mocks/admin'
+import { ancestors } from './categoryTree'
+import { DeleteCatalogEntry } from './DeleteCatalogEntry'
 import { DataTable } from '../components/ui'
 import './BrandDialog.css'
 import './BrandList.css'
 export function CategoryTree() {
-  const [rows, save] = useAdminData(categoryKey, adminResources['danh-muc'].rows)
+  const { entries, save, remove, loading, error, reload } = useAdminCatalog('categories')
+  const rows: AdminRow[] = entries.map((entry) => ({
+    id: String(entry.id),
+    name: entry.name,
+    status: entry.active ? 'Hiển thị' : 'Ẩn',
+    parent: String(entry.parentId ?? ''),
+    description: entry.description ?? '',
+  }))
+  const [issue, setIssue] = useState('')
+  const [busy, setBusy] = useState(false)
   const [closed, collapse] = useState<string[]>([])
   const [draft, edit] = useState<AdminRow | null>(null)
   const [q, search] = useState('')
   const [word, type] = useState('')
   const original = rows.find((r) => r.id === draft?.id)
-  const hiding = draft?.status === 'Ẩn' && original?.status !== 'Ẩn'
+  const hiding = draft?.status === 'Ẩn' && original?.status === 'Hiển thị'
   const duplicate = rows.some(
     (r) => r.id !== draft?.id && r.name.toLowerCase() === draft?.name.trim().toLowerCase(),
   )
   function open(r: AdminRow) {
     edit(r)
+    setIssue('')
     type('')
   }
-  function branch(parent = '', depth = 0): AdminRow[] {
+  function branch(parent = ''): AdminRow[] {
     return rows
       .filter((r) => (r.parent || '') === parent)
-      .flatMap((r) => [r, ...(!q && closed.includes(r.id) ? [] : branch(r.id, depth + 1))])
+      .flatMap((r) => [r, ...(!q && closed.includes(r.id) ? [] : branch(r.id))])
   }
+  if (loading) return <p role="status">Đang tải danh mục…</p>
+  if (error)
+    return (
+      <p role="alert">
+        {error} <button onClick={() => void reload()}>Thử lại</button>
+      </p>
+    )
   const visible = branch().filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <div className="brand-manager">
       <div className="admin-page-heading">
         <h1>Danh mục</h1>
-        <button
-          className="solid"
-          onClick={() =>
-            open({ id: 'C-' + crypto.randomUUID().slice(0, 8), name: '', status: 'Hiển thị' })
-          }
-        >
+        <button className="solid" onClick={() => open({ id: '', name: '', status: 'Hiển thị' })}>
           <Plus size={16} />
           Thêm danh mục
         </button>
@@ -101,12 +115,14 @@ export function CategoryTree() {
                     >
                       {r.status === 'Ẩn' ? 'Hiện lại' : 'Ẩn'}
                     </button>
+                    <DeleteCatalogEntry name={r.name} remove={() => remove(Number(r.id))} />
                   </div>
                 </td>
               </tr>
             )
           })}
         </DataTable>
+        {!visible.length && <p className="table-empty">Không tìm thấy danh mục phù hợp.</p>}
       </section>
       {draft && (
         <dialog
@@ -114,20 +130,30 @@ export function CategoryTree() {
           ref={(d) => {
             if (d && !d.open) d.showModal()
           }}
-          onCancel={() => edit(null)}
+          onCancel={(e) => (busy ? e.preventDefault() : edit(null))}
         >
           <form
             className="stack-form"
-            onSubmit={(e) => {
+            onInput={() => setIssue('')}
+            onSubmit={async (e) => {
               e.preventDefault()
-              if (!draft.name.trim() || duplicate || (hiding && word !== 'confirm')) return
-              const next = {
-                ...draft,
-                name: draft.name.trim(),
-                original: original?.original || original?.name || draft.name.trim(),
-              }
-              if (save(original ? rows.map((r) => (r.id === next.id ? next : r)) : [...rows, next]))
+              if (busy || !draft.name.trim() || duplicate || (hiding && word !== 'confirm')) return
+              setBusy(true)
+              try {
+                await save(Number(draft.id), {
+                  name: draft.name.trim(),
+                  parentId: Number(draft.parent) || null,
+                  description: draft.description || null,
+                  active: draft.status !== 'Ẩn',
+                })
+                collapse([])
+                search('')
                 edit(null)
+              } catch (err) {
+                setIssue(productError(err))
+              } finally {
+                setBusy(false)
+              }
             }}
           >
             <h2>{original ? 'Chỉnh sửa' : 'Thêm'} danh mục</h2>
@@ -183,11 +209,21 @@ export function CategoryTree() {
                 <input autoComplete="off" value={word} onChange={(e) => type(e.target.value)} />
               </label>
             )}
+            {issue && (
+              <p role="alert" className="form-issue">
+                {issue}
+              </p>
+            )}
             <div className="linebar">
-              <button type="button" onClick={() => edit(null)}>
+              <button type="button" disabled={busy} onClick={() => edit(null)}>
                 Hủy
               </button>
-              <button className="solid" disabled={duplicate || (!!hiding && word !== 'confirm')}>
+              <button
+                className="solid"
+                disabled={
+                  busy || !draft.name.trim() || duplicate || (!!hiding && word !== 'confirm')
+                }
+              >
                 {hiding ? 'Xác nhận ẩn' : 'Lưu danh mục'}
               </button>
             </div>

@@ -2,7 +2,8 @@ import { logout } from '../services/auth'
 
 import { Suspense } from 'react'
 import { Alerts } from '../pages/AdminInbox'
-import { initialCatalog } from '../pages/adminData'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useAdminProducts } from '../services/adminProducts'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
@@ -62,8 +63,16 @@ export default function AdminLayout() {
   const id = useShop((s) => s.userId)
   return (
     <TeamProvider key={id}>
-      <Workspace />
+      <ProductWorkspace />
     </TeamProvider>
+  )
+}
+function ProductWorkspace() {
+  const [client] = useState(() => new QueryClient())
+  return (
+    <QueryClientProvider client={client}>
+      <Workspace />
+    </QueryClientProvider>
   )
 }
 function Workspace() {
@@ -77,11 +86,14 @@ function Workspace() {
     ['san-pham', 'danh-muc', 'thuong-hieu', 'bien-the'].includes(path),
   )
   const [q, search] = useState('')
+  const { rows: products } = useAdminProducts(!!q.trim())
   const full = !!permission && permission !== 'KHACH'
   const matches = ['don-hang', 'san-pham'].flatMap((k) => {
     const rows: (typeof adminResources)[string]['rows'] =
-      JSON.parse(localStorage.getItem('badmilux-admin-' + k) || 'null') ??
-      (k === 'san-pham' ? initialCatalog : adminResources[k].rows)
+      k === 'san-pham'
+        ? products
+        : (JSON.parse(localStorage.getItem('badmilux-admin-' + k) || 'null') ??
+          adminResources[k].rows)
     return rows
       .filter((r) => (r.id + ' ' + r.name).toLowerCase().includes(q.trim().toLowerCase()))
       .slice(0, 4)
@@ -92,7 +104,7 @@ function Workspace() {
             search('')
             toggle(false)
           }}
-          to={'/admin/' + k + '?q=' + encodeURIComponent(r.id)}
+          to={'/admin/' + k + (k === 'san-pham' ? '?id=' : '?q=') + encodeURIComponent(r.id)}
         >
           {r.id} · {r.name}
         </Link>
@@ -207,7 +219,12 @@ function Workspace() {
             </Suspense>
           )}
         </main>
-        <footer className="admin-footer">Badmilux · Dữ liệu mô phỏng trên trình duyệt</footer>
+        <footer className="admin-footer">
+          Badmilux ·{' '}
+          {['san-pham', 'bien-the', 'kho'].includes(path)
+            ? 'Quản lý sản phẩm'
+            : 'Không gian quản trị'}
+        </footer>
       </div>
     </div>
   )

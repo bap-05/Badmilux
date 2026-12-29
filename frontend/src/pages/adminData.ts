@@ -1,4 +1,4 @@
-import {notify} from '../components/feedback'
+import { notify } from '../components/feedback'
 import { useSyncExternalStore } from 'react'
 import { adminResources, type AdminRow as Row } from '../mocks/admin'
 import { categories } from '../mocks/catalog'
@@ -7,7 +7,8 @@ import { catalogMediaUrl } from '../utils/catalogMedia'
 
 const media: Record<string, { images?: string[]; source: string }> = metadata
 function originalImages(r: Row) {
-  const urls = r.photos === undefined ? media[r.id]?.images ?? [] : r.photos.split('\n').filter(Boolean)
+  const urls =
+    r.photos === undefined ? (media[r.id]?.images ?? []) : r.photos.split('\n').filter(Boolean)
   return urls.map(catalogMediaUrl)
 }
 export const catalogKey = 'badmilux-admin-san-pham'
@@ -43,10 +44,13 @@ export type Variant = {
   stock: number
   held: number
   price: number
-  name?:string
-  active?:boolean
-  originalPrice?:number
-  specs?:string
+  name?: string
+  active?: boolean
+  originalPrice?: number
+  specs?: string
+  specifications?: Record<string, string>
+  weight?: string | null
+  size?: string | null
   gallery?: string[]
   photo: string
   history: { date: string; delta: number; note: string }[]
@@ -73,7 +77,7 @@ export function variants(r: Row): Variant[] {
       stock,
       held: Math.min(stock, j),
       price: +r.price,
-      gallery: originalImages(r).slice(0,4),
+      gallery: originalImages(r).slice(0, 4),
       photo: originalImages(r)[0] || '',
       history: [{ date: 'Khởi tạo', delta: stock, note: 'Nhập đầu kỳ' }],
     }
@@ -120,16 +124,23 @@ export async function imageFile(f: File) {
   return c.toDataURL('image/webp', 0.76)
 }
 
-export function galleryOf(v: Variant) {
+export function galleryOf(v: Pick<Variant, 'gallery' | 'photo'>) {
   return v.gallery ?? (v.photo ? [v.photo] : [])
 }
 
-export function productCover(r: Row) {
+export function imageGroups(r: Row) {
   const options = variants(r)
-  const selected = options.find(v=>v.id===r.coverVariant && galleryOf(v).includes(r.coverUrl))
-  if (selected) return {coverVariant:selected.id, coverUrl:r.coverUrl}
-  const first = options.find(v=>galleryOf(v).length)
-  return {coverVariant:first?.id ?? '', coverUrl:first ? galleryOf(first)[0] : ''}
+  if (!r.sharedImages) return options
+  const gallery: string[] = JSON.parse(r.sharedImages)
+  return [{ id: '', sku: 'Ảnh chung', attrs: [r.name], gallery, photo: gallery[0] }, ...options]
+}
+
+export function productCover(r: Row) {
+  const options = imageGroups(r)
+  const selected = options.find((v) => v.id === r.coverVariant && galleryOf(v).includes(r.coverUrl))
+  if (selected) return { coverVariant: selected.id, coverUrl: r.coverUrl }
+  const first = options.find((v) => galleryOf(v).length)
+  return { coverVariant: first?.id ?? '', coverUrl: first ? galleryOf(first)[0] : '' }
 }
 
 export function images(r: Row) {
