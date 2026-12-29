@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, Eye, EyeOff, LoaderCircle, ArrowLeft } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Input } from '../components/ui'
 import { athletes } from '../components/bannerConfig'
-import { authService, type AuthMode, type AuthResult } from '../services/auth'
+import { authService, pendingAuthFlow, type AuthMode, type AuthResult } from '../services/auth'
 import { safeReturn } from '../routes/RequireSession'
 import { useShop } from '../stores/shop'
 
@@ -31,7 +31,19 @@ const copy = {
   },
 }
 
-function PasswordField({ confirm = false }: { confirm?: boolean }) {
+const passwordRules = (value: string) => [
+  { label: 'Ít nhất 8 ký tự', valid: Array.from(value).length >= 8 },
+  { label: 'Không quá 128 ký tự', valid: Array.from(value).length <= 128 },
+  { label: 'Có chữ hoa', valid: /\p{Lu}/u.test(value) },
+  { label: 'Có chữ thường', valid: /\p{Ll}/u.test(value) },
+  { label: 'Có ký tự đặc biệt (ví dụ: !, @, #)', valid: /[\p{P}\p{S}]/u.test(value) },
+]
+
+function PasswordField({ confirm = false, registration = false, onPasswordChange }: {
+  confirm?: boolean
+  registration?: boolean
+  onPasswordChange?: (value: string) => void
+}) {
   const [visible, setVisible] = useState(false)
   return (
     <div className="auth-password">
@@ -39,8 +51,9 @@ function PasswordField({ confirm = false }: { confirm?: boolean }) {
         label={confirm ? 'Nhập lại mật khẩu' : 'Mật khẩu'}
         name={confirm ? 'confirm' : 'password'}
         type={visible ? 'text' : 'password'}
-        autoComplete={confirm ? 'new-password' : 'off'}
-        minLength={8}
+        autoComplete={registration || confirm ? 'new-password' : 'current-password'}
+        aria-describedby={registration && !confirm ? 'password-requirements' : undefined}
+        onChange={registration && !confirm ? (event) => onPasswordChange?.(event.target.value) : undefined}
         placeholder="Tối thiểu 8 ký tự"
         required
       />
@@ -65,13 +78,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     return result ? 'Đăng nhập chưa thành công. Vui lòng thử lại.' : ''
   })
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const location = useLocation()
+  const [message, setMessage] = useState(() => (location.state as { message?: string } | null)?.message ?? '')
+  const [password, setPassword] = useState('')
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const reduced = useReducedMotion()
   const next = safeReturn(params.get('next'))
   const query = `?next=${encodeURIComponent(next)}`
   const isRegister = mode === 'register'
+  const isReset = mode === 'otp' && pendingAuthFlow() === 'forgot'
+  const needsNewPassword = isRegister || isReset
   const complete = (result: AuthResult) => {
     if (result.identity) {
       useShop.getState().signIn(true, result.identity)
@@ -79,7 +96,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         replace: true,
       })
     } else if (result.nextStep === 'otp') navigate(`/xac-thuc-otp${query}`)
-    else if (result.nextStep === 'login') navigate(`/dang-nhap${query}`)
+    else if (result.nextStep === 'login') navigate(`/dang-nhap${query}`, { replace: true, state: { message: result.message } })
   }
   const run = async (work: () => Promise<void>) => {
     if (busy) return
@@ -99,7 +116,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const fields = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
-    if (isRegister && fields.password !== fields.confirm) {
+    if (needsNewPassword && passwordRules(fields.password ?? '').some((rule) => !rule.valid)) {
+      setError('Mật khẩu chưa đáp ứng các yêu cầu bên dưới.')
+      return
+    }
+    if (needsNewPassword && fields.password !== fields.confirm) {
       setError('Mật khẩu xác nhận chưa khớp.')
       return
     }
@@ -163,8 +184,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         )}
         <div className="auth-heading">
           <span className="eyebrow">{isRegister ? 'MAKE IT YOURS' : 'WELCOME TO YOUR COURT'}</span>
-          <h2>{copy[mode].title}</h2>
-          <p>{copy[mode].text}</p>
+          <h2>{isReset ? 'Tạo mật khẩu mới.' : copy[mode].title}</h2>
+          <p>{isReset ? 'Nếu email đủ điều kiện, mã xác thực đã được gửi. Nhập mã và mật khẩu mới bên dưới.' : copy[mode].text}</p>
         </div>
         <form onSubmit={submit} className="auth-fields" aria-busy={busy}>
           <fieldset disabled={busy}>
@@ -179,16 +200,30 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             )}
             {mode !== 'otp' && (
               <Input
-                label={mode === 'login' ? 'Email' : 'Địa chỉ email'}
+                label="Địa chỉ email"
                 name="email"
                 type="email"
                 autoComplete={mode === 'login' ? 'username' : 'email'}
-                placeholder={mode === 'login' ? 'Email của bạn' : 'ban@example.com'}
+                placeholder={
+                  mode === 'login' ? 'Email của bạn' : 'ban@example.com'
+                }
                 required
               />
             )}
-            {(mode === 'login' || isRegister) && <PasswordField />}
-            {isRegister && <PasswordField confirm />}
+            {(mode === 'login' || needsNewPassword) && (
+              <PasswordField registration={needsNewPassword} onPasswordChange={setPassword} />
+            )}
+            {needsNewPassword && (
+              <ul id="password-requirements" className="password-requirements" aria-label="Yêu cầu mật khẩu">
+                {passwordRules(password).map((rule) => (
+                  <li key={rule.label} className={rule.valid ? 'is-met' : 'is-missing'}>
+                    <span aria-hidden="true">{rule.valid ? '✓' : '○'}</span>
+                    <span>{rule.label} — {rule.valid ? 'Đã đạt' : 'Chưa đạt'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {needsNewPassword && <PasswordField confirm registration />}
             {mode === 'login' && (
               <Link className="auth-forgot" to={`/quen-mat-khau${query}`}>
                 Quên mật khẩu?
@@ -220,6 +255,9 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <p className="form-error" role="alert">
                 {error}
               </p>
+            )}
+            {isRegister && error && sessionStorage.getItem('badmilux-pending-registration') && (
+              <Link className="auth-back" to={`/xac-thuc-otp${query}`}>Đã đăng ký? Đến trang xác minh email</Link>
             )}
             <button className="auth-submit" type="submit">
               {busy ? (
@@ -269,7 +307,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             onClick={() =>
               void run(async () => {
                 await authService.resend()
-                setMessage('Bạn có thể nhập mã xác thực mới.')
+                setMessage(isReset ? 'Nếu email đủ điều kiện, mã mới sẽ được gửi.' : 'Bạn có thể nhập mã xác thực mới.')
               })
             }
           >

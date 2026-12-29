@@ -194,7 +194,18 @@ function Workspace() {
               profile.name.slice(0, 1)
             )}
           </Link>
-          <button aria-label="Đăng xuất" onClick={() => void logout()}>
+          <button
+            aria-label="Đăng xuất"
+            onClick={() => {
+              void import('../services/auth')
+                .then(({ authService }) => authService.logout())
+                .then(() => {
+                  sessionStorage.removeItem('admin-preview')
+                  useShop.getState().signIn(false)
+                })
+                .catch(() => useShop.getState().notify('Không thể đăng xuất. Vui lòng thử lại.'))
+            }}
+          >
             <LogOut size={19} />
           </button>
         </header>
