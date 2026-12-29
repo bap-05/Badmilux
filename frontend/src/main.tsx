@@ -11,8 +11,12 @@ import './styles/auth.css'
 import './styles/account.css'
 
 import { syncAuth } from './services/auth'
+import { refreshCart } from './stores/cart'
 void syncAuth(true).then(() => {
-  window.addEventListener('focus', () => void syncAuth())
+  window.addEventListener('focus', async () => {
+    await syncAuth()
+    await refreshCart()
+  })
   window.setInterval(() => void syncAuth(), 60000)
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

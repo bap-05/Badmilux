@@ -1,4 +1,8 @@
-import { favoriteKey } from '../utils/catalogCards'
+import { favoriteKey, productPath } from '../utils/catalogCards'
+import { openCartProduct } from '../utils/cartSelection'
+import type { ProductDetail } from '../services/catalog'
+import { cartApiEnabled } from '../services/cart'
+import { useCartSaving } from '../stores/cart'
 import { usePromotion } from '../utils/promotions'
 import { Heart, Plus, Eye, GitCompareArrows } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -23,8 +27,10 @@ export type CardProduct = Pick<
   | 'weight'
 > & {
   image?: string
+  detail?: ProductDetail
   browseOnly?: boolean
   canQuickAdd?: boolean
+  canCompare?: boolean
   priceFromApi?: boolean
   variantId?: number
   defaultVariantId?: number
@@ -35,15 +41,15 @@ export type CardProduct = Pick<
 
 export function ProductCard({ product }: { product: CardProduct }) {
   const campaign = usePromotion()
-  const { favorites, toggleFavorite, setQuickView, addToCart, toggleCompare, compare } = useShop()
+  const saving = useCartSaving()
+  const { favorites, toggleFavorite, toggleCompare, compare } = useShop()
   const key = favoriteKey(
     product.id,
     product.variantId ?? 0,
     product.defaultVariantId ?? 0,
     favorites,
   )
-  const href =
-    '/san-pham/' + product.id + (product.variantId != null ? '?variant=' + product.variantId : '')
+  const href = productPath(product.id, product.showVariant ? product.variantId : undefined)
   return (
     <article className="product-card">
       <div className="product-image">
@@ -67,24 +73,26 @@ export function ProductCard({ product }: { product: CardProduct }) {
         {!product.browseOnly && (
           <div className="product-quick-actions">
             <button
-              onClick={() => setQuickView(product.id)}
+              onClick={() => openCartProduct(product.id, 'view', product.detail)}
               aria-label={`Xem nhanh ${product.name}`}
             >
               <Eye size={17} /> Xem nhanh
             </button>
-            <button
-              aria-label={`So sánh ${product.name}`}
-              aria-pressed={compare.includes(product.id)}
-              onClick={() => toggleCompare(product.id)}
-            >
-              <GitCompareArrows size={17} />
-            </button>
+            {product.canCompare !== false && (
+              <button
+                aria-label={`So sánh ${product.name}`}
+                aria-pressed={compare.includes(product.id)}
+                onClick={() => toggleCompare(product.id)}
+              >
+                <GitCompareArrows size={17} />
+              </button>
+            )}
           </div>
         )}
       </div>
       <div className="product-meta">
         <span>{product.brand}</span>
-        {product.priceFromApi && !campaign && product.originalPrice > product.price && (
+        {product.priceFromApi && (cartApiEnabled || !campaign) && product.originalPrice > product.price && (
           <span className="discount">
             −{Math.round((1 - product.price / product.originalPrice) * 100)}%
           </span>
@@ -101,7 +109,7 @@ export function ProductCard({ product }: { product: CardProduct }) {
       )}
       <div className="product-price">
         <div>
-          {product.priceFromApi && !campaign ? (
+          {product.priceFromApi && (cartApiEnabled || !campaign) ? (
             <>
               <strong>
                 {product.fromPrice && !product.showVariant ? 'Từ ' : ''}
@@ -116,8 +124,9 @@ export function ProductCard({ product }: { product: CardProduct }) {
         {!product.browseOnly && product.canQuickAdd !== false && (
           <button
             className="add-button"
+            disabled={saving}
             aria-label={`Thêm ${product.name} vào giỏ`}
-            onClick={() => addToCart(product.id, product.variantLabel)}
+            onClick={() => openCartProduct(product.id, 'add', product.detail)}
           >
             <Plus size={21} />
           </button>

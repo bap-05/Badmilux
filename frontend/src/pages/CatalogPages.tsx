@@ -38,9 +38,11 @@ import {
   type ProductDetail,
 } from '../services/catalog'
 import { useShop } from '../stores/shop'
+import { addCartItem, useCartSaving } from '../stores/cart'
+import { cartApiEnabled } from '../services/cart'
 import { money } from '../utils/format'
 import { offer, productOptions, usePromotion } from '../utils/promotions'
-import { favoriteKey, defaultVariant, toCatalogCard } from '../utils/catalogCards'
+import { favoriteKey, defaultVariant, demoDetails, toCatalogCard } from '../utils/catalogCards'
 
 function normalize(value: string) {
   return value
@@ -54,7 +56,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
   const campaign = usePromotion()
   const displayPrice = (product: CardProduct) =>
-    offer(product, product.variantLabel, campaign).price
+    cartApiEnabled ? product.price : offer(product, product.variantLabel, campaign).price
   const [filtersOpen, setFiltersOpen] = useState(false)
   const compare = useShop((state) => state.compare)
   const live = Boolean(import.meta.env.VITE_API_BASE_URL)
@@ -295,24 +297,7 @@ export function ProductPage() {
 
   const product = visibleProducts(rawProducts).find((item) => item.id === id)
   if (!product) return <NotFoundPage />
-  const labels = productOptions(product.category)
-  const { style, weight, balance, flex } = product
-  return (
-    <ProductDetails
-      product={{
-        ...product,
-        specifications: { style, weight, balance, flex },
-        variants: labels.map((label, index) => ({
-          id: index,
-          sku: '',
-          label,
-          price: product.price,
-          originalPrice: product.originalPrice,
-          stock: product.stock,
-        })),
-      }}
-    />
-  )
+  return <ProductDetails key={`${id}:${key}`} product={demoDetails(product)} />
 }
 
 function ApiProductPage({ slug }: { slug: string }) {
@@ -375,21 +360,25 @@ function ApiProductPage({ slug }: { slug: string }) {
 
 function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewFailed?: boolean }) {
   const [params] = useSearchParams()
-  const [variant, setVariant] = useState<number>(() =>
-      params.has('variant') ? Number(params.get('variant')) : defaultVariant(product).id,
+  const [variant, setVariant] = useState<number | null>(() =>
+      params.has('variant') ? Number(params.get('variant')) : null,
     ),
     [quantity, setQuantity] = useState(1),
     [image, setImage] = useState(0),
     [tab, setTab] = useState('Câu chuyện sản phẩm')
-  const { addToCart, favorites, toggleFavorite, compare, toggleCompare } = useShop()
-  const selected = product.variants.find((item) => item.id === variant) ?? defaultVariant(product)
-  const favorite = favoriteKey(product.id, selected.id, defaultVariant(product).id, favorites)
+  const { favorites, toggleFavorite, compare, toggleCompare } = useShop()
+  const saving = useCartSaving()
+  const selected =
+    product.variants.length === 1
+      ? product.variants[0]
+      : product.variants.find((item) => item.id === variant)
+  const lowest = defaultVariant(product)
+  const favorite = favoriteKey(product.id, selected?.id ?? lowest.id, lowest.id, favorites)
   const campaign = usePromotion()
-  const gallery = selected.images?.length ? selected.images : product.images
+  const gallery = selected?.images?.length ? selected.images : product.images
   const { style, balance, flex } = product.specifications
-  const weight = selected.weight ?? product.specifications.weight
+  const weight = selected?.weight ?? product.specifications.weight
   const demoProduct = visibleProducts(rawProducts).find((item) => item.id === product.id)
-  const canAddToCart = demoProduct && selected.price >= demoProduct.price
   return (
     <div className="container page-space">
       <Breadcrumb items={[{ label: 'Sản phẩm', to: '/san-pham' }, { label: product.name }]} />
@@ -435,12 +424,17 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
           {viewFailed && <p role="status">Chưa cập nhật lượt xem. Hãy tải lại trang để thử lại.</p>}
           <p>{product.description}</p>
           <div className="detail-price">
-            {campaign ? (
+            {!selected ? (
+              <strong>
+                {product.variants.some((item) => item.price !== lowest.price) && 'Từ '}
+                {money(lowest.price)}
+              </strong>
+            ) : campaign && !cartApiEnabled ? (
               <OfferPrice
                 product={{ ...product, price: selected.price }}
                 variant={selected.label}
               />
-            ) : product.views === undefined && demoProduct ? (
+            ) : !cartApiEnabled && product.views === undefined && demoProduct ? (
               <OfferPrice product={demoProduct} variant={selected.label} />
             ) : (
               <>
@@ -457,7 +451,9 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
             )}
           </div>
           <p className="stock">
-            {selected.stock > 0 ? (
+            {!selected ? (
+              'Chọn phiên bản để xem số lượng còn lại.'
+            ) : selected.stock > 0 ? (
               <>
                 <Check size={15} /> {selected.stock} sản phẩm trong kho
               </>
@@ -480,15 +476,16 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
                     setQuantity(1)
                     setImage(0)
                   }}
-                  className={selected.id === item.id ? 'selected' : ''}
-                  aria-pressed={selected.id === item.id}
+                  className={selected?.id === item.id ? 'selected' : ''}
+                  aria-pressed={selected?.id === item.id}
                 >
                   {item.label}
+                  {item.stock < 1 && ' · Hết hàng'}
                 </button>
               ))}
             </div>
           </div>
-          {demoProduct && (
+          {(cartApiEnabled || demoProduct) && (
             <div className="detail-buy">
               <div className="quantity">
                 <button
@@ -501,23 +498,15 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
                 <span>{quantity}</span>
                 <button
                   aria-label="Tăng số lượng"
-                  disabled={quantity >= selected.stock}
+                  disabled={!selected || quantity >= selected.stock}
                   onClick={() => setQuantity(quantity + 1)}
                 >
                   <Plus size={16} />
                 </button>
               </div>
               <Button
-                disabled={!canAddToCart || selected.stock < quantity}
-                onClick={() => {
-                  if (canAddToCart)
-                    addToCart(
-                      product.id,
-                      selected.label,
-                      selected.price - demoProduct.price,
-                      quantity,
-                    )
-                }}
+                disabled={saving || !selected || selected.stock < quantity}
+                onClick={() => selected && addCartItem(product.id, selected, quantity)}
               >
                 <ShoppingBag size={18} /> Thêm vào giỏ hàng
               </Button>
@@ -646,7 +635,7 @@ export function FavoritesPage({ inAccount = false }: { inAccount?: boolean }) {
             originalPrice: v.originalPrice,
             image: v.images?.[0] || p.images?.[0],
             showVariant: true,
-            canQuickAdd: false,
+            canQuickAdd: cartApiEnabled && p.variants.some((item) => item.stock > 0),
           })),
       )
     : visibleProducts(rawProducts).flatMap((p) =>

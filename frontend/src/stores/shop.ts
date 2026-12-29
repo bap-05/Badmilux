@@ -2,7 +2,79 @@ import { offer } from '../utils/promotions'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { initialAddresses, initialOrders, products } from '../mocks/catalog'
+import { visibleProducts } from '../pages/brandSettings'
+import type { CatalogVariant, ProductDetail } from '../services/catalog'
 import type { Address, CartLine, DemoOrder } from '../types/shop'
+
+type QuickView = {
+  product: ProductDetail
+  picking: boolean
+  selectedId?: number
+  replaceKey?: string
+}
+type CartSelection = { variant: CatalogVariant; quantity?: number; replaceKey?: string }
+export type CartEntry = CartLine & { selected?: boolean }
+type StudioDesign = `${string} · dây ${string} · ${number} kg · cán ${string}`
+
+function isDesign(line: CartLine) {
+  return line.variantId == null && line.variant.includes(' · dây ') && line.variant.includes(' kg · cán ')
+}
+
+export function needsVariant(line: CartLine) {
+  return line.variantId == null && !isDesign(line)
+}
+
+function quantityLimit(line: CartLine, cart: CartLine[]) {
+  if (line.stock != null) return line.stock
+  const stock = products.find((product) => product.id === line.productId)?.stock ?? 0
+  // Custom builds without a catalog SKU still share the demo product's stock.
+  if (!isDesign(line)) return stock
+  const others = cart
+    .filter((item) => item.productId === line.productId && item.key !== line.key)
+    .reduce((sum, item) => sum + item.quantity, 0)
+  return Math.max(0, stock - others)
+}
+
+function cartRows(cart: CartEntry[]) {
+  if (!cart.length) return []
+  const visible = cart.some((line) => line.lineId == null)
+    ? new Set(visibleProducts(products).map((product) => product.id))
+    : undefined
+  return cart.map(({ selected, ...line }) => {
+    const available = quantityLimit(line, cart)
+    let warning = ''
+    if (line.issueCode === 'NOT_FOR_SALE' || (line.lineId == null && !visible?.has(line.productId)))
+      warning = 'Sản phẩm không còn được bán'
+    else if (line.issueCode === 'OUT_OF_STOCK' || available < 1) warning = 'Hết hàng'
+    else if (line.issueCode === 'INSUFFICIENT_STOCK' || line.quantity > available)
+      warning = `Chỉ còn ${available} sản phẩm. Vui lòng điều chỉnh số lượng.`
+    const eligible = line.canCheckout !== false && !warning && !needsVariant(line) && line.quantity > 0
+    const product = products.find((item) => item.id === line.productId)
+    const name = line.name ?? product?.name ?? line.productId
+    return { line, product, name, warning, eligible, checked: eligible && selected === true }
+  })
+}
+
+export function cartSummary(cart: CartEntry[]) {
+  const rows = cartRows(cart)
+  // Allocate limited promotions to the checkout selection only, in cart order.
+  const selected = rows.filter((row) => row.checked).map((row) => row.line)
+  const { items, total: subtotal } = priceCart(selected)
+  const priced = new Map(items.map((item) => [item.key, item]))
+  const shipping = !items.length || subtotal >= 2_000_000 ? 0 : 30_000
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      line: priced.get(row.line.key) ?? priceCart([row.line]).items[0],
+    })),
+    items,
+    eligibleCount: rows.filter((row) => row.eligible).length,
+    selectedQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
+    subtotal,
+    shipping,
+    total: subtotal + shipping,
+  }
+}
 
 type ShopStore = {
   promoUsage: Record<string, number>
@@ -15,9 +87,9 @@ type ShopStore = {
   dismissAuth: () => void
   accounts: Record<
     string,
-    { cart: CartLine[]; addresses: Address[]; orders: DemoOrder[]; profile: ShopStore['profile'] }
+    { cart: CartEntry[]; addresses: Address[]; orders: DemoOrder[]; profile: ShopStore['profile'] }
   >
-  cart: CartLine[]
+  cart: CartEntry[]
   favorites: string[]
   compare: string[]
   addresses: Address[]
@@ -25,13 +97,18 @@ type ShopStore = {
   profile: { name: string; email: string; phone: string; avatar?: string }
   demoSignedIn: boolean
   cartOpen: boolean
-  quickView: string | null
+  quickView: QuickView | null
   toast: string
   notify: (message: string) => void
   setCartOpen: (open: boolean) => void
-  setQuickView: (id: string | null) => void
-  addToCart: (productId: string, variant?: string, extraPrice?: number, quantity?: number) => void
+  setQuickView: (view: QuickView | null) => void
+  addToCart: (
+    productId: string,
+    selection: CartSelection | StudioDesign,
+    designFee?: number,
+  ) => void
   updateQuantity: (key: string, quantity: number) => void
+  selectCartItems: (selected: boolean, key?: string) => void
   removeFromCart: (key: string) => void
   toggleFavorite: (id: string) => void
   toggleCompare: (id: string) => void
@@ -75,43 +152,68 @@ export const useShop = create<ShopStore>()(
         if (cartOpen && !get().demoSignedIn) return get().requestAuth()
         set({ cartOpen })
       },
-      setQuickView: (quickView) => set({ quickView }),
-      addToCart: (productId, variant = 'Tiêu chuẩn', extraPrice = 0, quantity = 1) => {
+      setQuickView: (quickView) => set({ quickView, cartOpen: false }),
+      addToCart: (productId, selection, designFee = 0) => {
         if (!get().demoSignedIn || !get().userId) return get().requestAuth()
+        const product = products.find((p) => p.id === productId)
+        if (!product || !Number.isFinite(designFee) || designFee < 0) return
+        const { cart } = get()
+        const choice = typeof selection === 'string' ? undefined : selection
+        const sku = choice?.variant
+        const variant = typeof selection === 'string' ? selection : selection.variant.label
+        const key = sku ? `${productId}#${sku.id}` : `${productId}-${variant}`
+        const previous = cart.find((item) => item.key === choice?.replaceKey)
         if (
-          !Number.isInteger(quantity) ||
-          quantity < 1 ||
-          !Number.isFinite(extraPrice) ||
-          extraPrice < 0
+          choice?.replaceKey &&
+          (!previous || previous.productId !== productId || !needsVariant(previous))
         )
           return
-        const product = products.find((p) => p.id === productId)
-        if (!product) return
-        const key = `${productId}-${variant}`
-        const line = get().cart.find((item) => item.key === key)
-        const total = get()
-          .cart.filter((item) => item.productId === productId)
-          .reduce((sum, item) => sum + item.quantity, 0)
-        const amount = Math.min(quantity, product.stock - total)
-        if (amount <= 0) return get().notify('Đã đạt số lượng tồn kho.')
+        const amount = previous?.quantity ?? choice?.quantity ?? 1
+        if (!Number.isInteger(amount) || amount < 1) return
+        const existing = cart.find((item) => item.key === key)
+        const quantity = (existing?.quantity ?? 0) + amount
+        const line: CartEntry = {
+          key,
+          productId,
+          variant,
+          variantId: sku?.id,
+          quantity,
+          stock: sku?.stock,
+          selected: existing?.selected ?? false,
+          extraPrice: sku ? sku.price - product.price : designFee,
+        }
+        const remaining = cart.filter((item) => item !== previous)
+        const stock = quantityLimit(line, remaining)
+        if (quantity > stock)
+          return get().notify(
+            stock ? `Chỉ còn ${stock} sản phẩm. Vui lòng điều chỉnh số lượng.` : 'Hết hàng',
+          )
         set({
-          cart: line
-            ? get().cart.map((item) =>
-                item.key === key ? { ...item, quantity: item.quantity + amount } : item,
-              )
-            : [...get().cart, { key, productId, variant, extraPrice, quantity: amount }],
+          cart: existing
+            ? remaining.map((item) => (item === existing ? line : item))
+            : [...remaining, line],
+          quickView: null,
         })
-        get().notify(`Đã thêm ${product.name} vào giỏ hàng`)
+        get().notify(
+          previous ? 'Đã cập nhật phiên bản trong giỏ' : `Đã thêm ${product.name} vào giỏ hàng`,
+        )
+      },
+      selectCartItems: (selected, key) => {
+        const { demoSignedIn, cart } = get()
+        if (!demoSignedIn) return
+        set({
+          cart: cartRows(cart).map(({ line, eligible, checked }) => ({
+            ...line,
+            selected: key == null || line.key === key ? selected && eligible : checked,
+          })),
+        })
       },
       updateQuantity: (key, quantity) => {
         if (!get().demoSignedIn || !Number.isInteger(quantity)) return
         const line = get().cart.find((item) => item.key === key)
         if (!line) return
-        const product = products.find((p) => p.id === line.productId)!
-        const others = get()
-          .cart.filter((item) => item.productId === line.productId && item.key !== key)
-          .reduce((sum, item) => sum + item.quantity, 0)
-        if (quantity < 1 || quantity > product.stock - others)
+        const stock = quantityLimit(line, get().cart)
+        if (quantity < 1 || (quantity > stock && quantity >= line.quantity))
           return get().notify('Số lượng nằm ngoài tồn kho.')
         set({ cart: get().cart.map((item) => (item.key === key ? { ...item, quantity } : item)) })
       },
@@ -221,9 +323,15 @@ export const useShop = create<ShopStore>()(
       },
       placeDemoOrder: (order) => {
         if (!get().demoSignedIn || !get().userId || !get().cart.length) return get().requestAuth()
+        const bought = new Map(order.items.map((item) => [item.key, item.quantity]))
         set({
           orders: [{ ...order, userId: get().userId! }, ...get().orders],
-          cart: [],
+          cart: get().cart.flatMap((line) => {
+            const amount = bought.get(line.key)
+            if (!amount) return [line]
+            if (amount >= line.quantity) return []
+            return [{ ...line, quantity: line.quantity - amount, selected: false }]
+          }),
         })
       },
     }),
@@ -251,12 +359,18 @@ export const useShop = create<ShopStore>()(
 export function priceCart(cart: CartLine[]) {
   const usage: Record<string, number> = {}
   const items = cart.map((line) => {
+    if (line.lineId != null && line.unitPrice != null && line.lineTotal != null) {
+      return {
+        ...line, base: line.unitPrice, unitPrice: line.unitPrice,
+        lineTotal: line.lineTotal, discounted: 0,
+      }
+    }
     const product = products.find((p) => p.id === line.productId)
     const base = (product?.price ?? 0) + line.extraPrice
     const deal =
       product &&
       offer(
-        { ...product, price: line.variant.includes(' · ') ? product.price : base },
+        { ...product, price: isDesign(line) ? product.price : base },
         line.variant,
         undefined,
         usage,

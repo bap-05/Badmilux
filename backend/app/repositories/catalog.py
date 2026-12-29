@@ -33,13 +33,18 @@ def list_products(session: Session) -> list[Product]:
     return list(session.scalars(public_details().order_by(Product.featured.desc(), Product.id)))
 
 
-def reserved_quantities(session: Session, variant_ids: list[int]) -> dict[int, int]:
+def reserved_quantities(
+    session: Session, variant_ids: list[int], *, lock: bool = False
+) -> dict[int, int]:
     statement = (
         select(order_items.c.bien_the_id, func.sum(reservations.c.so_luong))
         .join_from(reservations, order_items, reservations.c.chi_tiet_don_hang_id == order_items.c.id)
         .where(reservations.c.trang_thai == "DANG_GIU", order_items.c.bien_the_id.in_(variant_ids))
         .group_by(order_items.c.bien_the_id)
     )
+    if lock:
+        # A cart mutation needs the latest reservations even after waiting on another writer.
+        statement = statement.with_for_update(read=True)
     return {variant_id: int(quantity) for variant_id, quantity in session.execute(statement)}
 
 

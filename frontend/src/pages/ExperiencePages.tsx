@@ -8,7 +8,6 @@ import { advisorSteps, products } from '../mocks/catalog'
 import { Breadcrumb, Button, Select } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
 import { ProductCard } from '../components/ProductCard'
-import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
 
 export function AdvisorPage() {
@@ -161,7 +160,6 @@ export function BuilderPage() {
   const product = rackets.find((item) => item.id === id)!,
     stringPrice = string === 'Exbolt 65' ? 220000 : 180000,
     extraPrice = stringPrice + 50000 + 80000
-  const addToCart = useShop((state) => state.addToCart)
   if (!product) return <p>Chưa có vợt phù hợp.</p>
   return (
     <div className="container page-space">
@@ -275,16 +273,7 @@ export function BuilderPage() {
               <OfferPrice product={product} extra={extraPrice} />
             </div>
           </div>
-          <Button
-            className="full-width"
-            onClick={() =>
-              addToCart(
-                product.id,
-                `${string} · dây ${stringColor.name} · ${tension} kg · cán ${grip.name}`,
-                extraPrice,
-              )
-            }
-          >
+          <Button className="full-width" disabled title="Tạm thời chưa hỗ trợ thêm thiết kế vào giỏ">
             <ShoppingBag size={18} /> Thêm thiết kế vào giỏ
           </Button>
           <p className="demo-note">

@@ -88,8 +88,10 @@ test('search, filters, comparison, favorites persistence, quick view and cart dr
 test('checkout makes a local demo order and clears cart', async ({ page }) => {
   await login(page)
   await page.goto('/san-pham/astrox-100')
+  await page.getByRole('button', { name: '4U / G5', exact: true }).click()
   await page.getByRole('button', { name: 'Thêm vào giỏ hàng', exact: true }).click()
   await page.goto('/gio-hang')
+  await page.locator('.cart-line').getByRole('checkbox').check()
   await expect(page.locator('.order-summary .total')).toContainText('4.590.000')
   await page.getByRole('link', { name: 'Thanh toán', exact: true }).click()
   await page.getByRole('radio', { name: 'Thẻ ngân hàng', exact: false }).check()
@@ -175,7 +177,7 @@ test('admin tabs preserve the shell and support a single banner model', async ({
   }
 })
 
-test('advisor uses answers and builder carries customization to cart', async ({ page }) => {
+test('advisor uses answers and builder previews a design without adding it to the cart', async ({ page }) => {
   await login(page)
   await page.goto('/tu-van')
   for (const answer of [
@@ -201,10 +203,8 @@ test('advisor uses answers and builder carries customization to cart', async ({ 
   await page.getByRole('button', { name: 'Cán Cam đất', exact: true }).click()
   await page.getByLabel('Mức căng dây', { exact: false }).fill('11.5')
   await page.screenshot({ path: 'qa/builder-1440.png', fullPage: true })
-  await page.getByRole('button', { name: 'Thêm thiết kế vào giỏ' }).click()
-  await page.goto('/gio-hang')
-  await expect(page.locator('.cart-lines')).toContainText('dây Lime · 11.5 kg · cán Cam đất')
-  await expect(page.locator('.order-summary .total')).toContainText('1.570.000')
+  await expect(page.getByRole('button', { name: 'Thêm thiết kế vào giỏ' })).toBeDisabled()
+  await expect(page.locator('.builder-pricing .total')).toContainText('1.570.000')
 })
 
 test('registration validation, OTP simulation, and address CRUD', async ({ page }) => {
