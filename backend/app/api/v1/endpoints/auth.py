@@ -55,7 +55,7 @@ def guard(request: Request, response: Response):
     if len(cfg.jwt_secret) < 32:
         raise HTTPException(503, "Thiếu khóa JWT trên máy chủ.")
     if (
-        request.method == "POST"
+        request.method in {"POST", "PATCH", "PUT", "DELETE"}
         and request.headers.get("origin") not in cfg.cors_origins
     ):
         raise HTTPException(403, "Nguồn yêu cầu không hợp lệ.")
