@@ -1,0 +1,59 @@
+name: badmilux-cart-test
+
+# Standalone, disposable MySQL. No published ports, Aiven configuration or external network.
+services:
+  cart-mysql:
+    image: mysql:8.4
+    command: ["--skip-log-bin"]
+    environment:
+      MYSQL_DATABASE: badmilux_cart_test
+      MYSQL_USER: cart_test
+      MYSQL_PASSWORD: ${CART_TEST_KEY:?Set CART_TEST_KEY for this test run}
+      MYSQL_ROOT_PASSWORD: ${CART_TEST_KEY:?Set CART_TEST_KEY for this test run}
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+
+  tests:
+    # Use the same loopback interface as the disposable server for local-only auth tests.
+    network_mode: service:cart-mysql
+    build:
+      context: ./backend
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        WORKDIR /app
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt
+    depends_on:
+      cart-mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql+pymysql://cart_test:${CART_TEST_KEY}@127.0.0.1/badmilux_cart_test?charset=utf8mb4
+      BADMILUX_CART_TEST: "1"
+      BADMILUX_TEST_MYSQL: "1"
+      JWT_SECRET: cart-test-${CART_TEST_KEY}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/alembic:/app/alembic:ro
+      - ./backend/alembic.ini:/app/alembic.ini:ro
+      - ./backend/scripts:/app/scripts:ro
+      - ./backend/tests:/app/tests:ro
+      - ./database/seeds/catalog.json:/seeds/catalog.json:ro
+      - ./database/seeds/home.json:/seeds/home.json:ro
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        python -m app.db.seed_catalog /seeds/catalog.json
+        python -m app.db.seed_home /seeds/home.json
+        python -m pytest -q -rs -p no:cacheprovider tests
+
+networks:
+  default:
+    internal: true

@@ -1,0 +1,234 @@
+"""Integration tests for the disposable MySQL instance in compose.cart-test.yml."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from os import getenv
+from threading import Barrier
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, insert, select, update
+
+from app.api.v1.endpoints import auth
+from app.db.session import SessionLocal, engine
+from app.main import app
+from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
+from app.models.shop import carts, order_items, orders, reservations, roles
+
+pytestmark = pytest.mark.skipif(
+    getenv("BADMILUX_CART_TEST") != "1"
+    or engine.url.host != "127.0.0.1"
+    or engine.url.database != "badmilux_cart_test",
+    reason="Requires the isolated MySQL service in compose.cart-test.yml",
+)
+CART = "/api/v1/cart"
+ITEMS = CART + "/items"
+ORIGIN = {"Origin": "http://localhost:5173"}
+
+
+def customer():
+    email = f"{uuid4().hex}@example.com"
+    password = uuid4().hex
+    with SessionLocal.begin() as db:
+        if not db.scalar(select(roles.c.id).where(roles.c.ten_vai_tro == "KHACH")):
+            db.execute(insert(roles).values(ten_vai_tro="KHACH"))
+        uid = auth.create_customer(db, email, "Cart Test", auth.passwords.hash(password))
+    client = TestClient(app, headers=ORIGIN)
+    result = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert result.status_code == 200
+    return client, uid
+
+
+@pytest.fixture
+def buyer():
+    client, uid = customer()
+    with client:
+        yield client, uid
+
+
+@pytest.fixture
+def variants():
+    key = uuid4().hex
+    with SessionLocal.begin() as db:
+        category = Category(slug=key, name=key)
+        brand = Brand(name=key)
+        product = Product(
+            name="Vợt thử", description="Test", slug=key, category=category,
+            brand=brand, specifications={},
+        )
+        product.variants = [
+            ProductVariant(sku=key + label, label=label, price=price, original_price=300, stock=5)
+            for label, price in [("3U", 100), ("4U", 200)]
+        ]
+        db.add(product)
+        db.flush()
+        first, second = product.variants
+        db.add(ProductImage(product_id=product.id, variant_id=first.id, url="cover", position=1,
+                            is_cover=True))
+        db.add(ProductImage(product_id=product.id, variant_id=second.id, url="4u", position=1))
+    yield first, second
+    # Keep synthetic catalog entries out of the public home/catalog tests.
+    with SessionLocal.begin() as db:
+        db.execute(update(Brand).where(Brand.id == brand.id).values(active=False))
+        db.execute(update(Category).where(Category.id == category.id).values(active=False))
+
+
+def add(client, variant, quantity=1):
+    return client.post(ITEMS, json={"variantId": variant.id, "quantity": quantity})
+
+
+def test_empty_cart_and_sku_quantities(buyer, variants):
+    client, uid = buyer
+    first, second = variants
+    schema = client.get("/openapi.json").json()["components"]["schemas"]
+    assert set(schema["AddCartItem"]["required"]) == {"variantId", "quantity"}
+    response = client.get(CART)
+    assert response.json() == {"items": [], "totalQuantity": 0, "subtotal": 0}
+    assert response.headers["cache-control"] == "no-store"
+    with SessionLocal() as db:
+        assert not db.scalar(select(carts.c.id).where(carts.c.nguoi_dung_id == uid))
+
+    line = add(client, first, 2).json()["items"][0]
+    assert add(client, first, 3).json()["items"][0]["lineId"] == line["lineId"]
+    both = add(client, second, 2).json()
+    assert both["totalQuantity"] == 7
+    assert both["subtotal"] == 900
+    assert [(i["sku"], i["image"]) for i in both["items"]] == [(first.sku, "cover"), (second.sku, "4u")]
+    assert both["items"][0]["lineTotal"] == 500
+    path = f"{ITEMS}/{line['lineId']}"
+    assert client.patch(path, json={"quantity": 1}).json()["subtotal"] == 500
+    assert client.delete(path).json()["items"] == [both["items"][1]]
+    assert client.delete(path).status_code == 404
+
+
+def test_cart_is_private_and_rejects_client_pricing(buyer, variants):
+    client, _ = buyer
+    first, _ = variants
+    with TestClient(app, headers=ORIGIN) as guest:
+        assert guest.get(CART).status_code == 401
+        assert add(guest, first).status_code == 401
+    for qty in (0, -1, 1.5, True, "1", 2**31):
+        assert add(client, first, qty).status_code == 422
+    for extra in ({"unitPrice": 1}, {"userId": 2}, {"discount": 100}):
+        assert client.post(ITEMS, json={"variantId": first.id, "quantity": 1, **extra}).status_code == 422
+    assert client.post(ITEMS, json={"variantId": 2**63 - 1, "quantity": 1}).status_code == 404
+    assert client.get(CART).json()["items"] == []
+
+    line = add(client, first).json()["items"][0]
+    path = f"{ITEMS}/{line['lineId']}"
+    other, _ = customer()
+    with other:
+        assert other.get(CART).json()["items"] == []
+        add(other, first)
+        assert other.patch(path, json={"quantity": 2}).status_code == 404
+        assert other.delete(path).status_code == 404
+    assert client.patch(path, json={"quantity": 0}).status_code == 422
+    assert client.delete(path, headers={"Origin": "https://untrusted.invalid"}).status_code == 403
+    assert client.get(CART).json()["items"] == [line]
+    assert client.post("/api/v1/auth/logout").status_code == 200
+    assert client.get(CART).status_code == 401
+
+
+def test_rejected_first_add_rolls_back_cart_creation(buyer, variants):
+    client, uid = buyer
+    first, _ = variants
+    rejected = add(client, first, 6)
+    assert rejected.status_code == 409
+    assert rejected.json()["detail"]["issueCode"] == "INSUFFICIENT_STOCK"
+    with SessionLocal() as db:
+        assert db.scalar(select(carts.c.id).where(carts.c.nguoi_dung_id == uid)) is None
+    assert add(client, first, 5).json()["totalQuantity"] == 5
+
+
+@pytest.mark.parametrize("parent", [Brand, Category])
+def test_hidden_catalog_entries_remain_removable(parent, buyer, variants):
+    client, _ = buyer
+    first, _ = variants
+    line = add(client, first).json()["items"][0]
+    with SessionLocal.begin() as db:
+        product = db.get(Product, first.product_id)
+        entry = product.brand if parent is Brand else product.category
+        entry.active = False
+    hidden = client.get(CART).json()["items"][0]
+    assert hidden["issueCode"] == "NOT_FOR_SALE" and not hidden["canCheckout"]
+    assert add(client, first).status_code == 409
+    assert client.delete(f"{ITEMS}/{line['lineId']}").json()["items"] == []
+
+
+def test_recheck_price_stock_and_sale_status(buyer, variants):
+    client, _ = buyer
+    first, second = variants
+    line = add(client, first, 4).json()["items"][0]
+    path = f"{ITEMS}/{line['lineId']}"
+    add(client, second)
+    with SessionLocal.begin() as db:
+        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(stock=2, price=150))
+    result = client.get(CART).json()
+    item = result["items"][0]
+    assert (item["quantity"], item["available"], item["unitPrice"]) == (4, 2, 150)
+    assert item["issueCode"] == "INSUFFICIENT_STOCK" and not item["canCheckout"]
+    assert result["subtotal"] == second.price and result["totalQuantity"] == 5
+    assert client.patch(path, json={"quantity": 3}).status_code == 409
+    assert client.get(CART).json()["items"][0]["quantity"] == 4
+    assert client.patch(path, json={"quantity": 2}).json()["subtotal"] == 500
+    with SessionLocal.begin() as db:
+        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(stock=0))
+    assert add(client, first).json()["detail"]["issueCode"] == "OUT_OF_STOCK"
+    assert client.get(CART).json()["items"][0]["issueCode"] == "OUT_OF_STOCK"
+    with SessionLocal.begin() as db:
+        db.execute(update(ProductVariant).where(ProductVariant.id == first.id).values(active=False))
+    assert client.patch(path, json={"quantity": 1}).json()["detail"]["issueCode"] == "NOT_FOR_SALE"
+    assert client.delete(path).json()["totalQuantity"] == 1
+    with SessionLocal.begin() as db:
+        db.execute(update(Product).where(Product.id == first.product_id).values(active=False))
+    assert add(client, second).status_code == 409
+    assert client.get(CART).json()["items"][0]["issueCode"] == "NOT_FOR_SALE"
+
+
+def test_same_available_quantity_as_catalog(buyer, variants):
+    client, uid = buyer
+    first, _ = variants
+    with SessionLocal.begin() as db:
+        oid = db.execute(insert(orders).values(
+            nguoi_dung_id=uid, ma_don_hang=uuid4().hex, khoa_xac_nhan=uuid4().hex,
+            ten_nguoi_nhan="Test", so_dien_thoai="0900000000", dia_chi_giao_hang="Test",
+            email_nhan="test@example.test", tien_hang=200, tong_tien=200, trang_thai="CHO_XAC_NHAN",
+        )).lastrowid
+        item_id = db.execute(insert(order_items).values(
+            don_hang_id=oid, bien_the_id=first.id, ma_sku=first.sku, ten_san_pham="Test",
+            mo_ta_bien_the={}, so_luong=2, don_gia=100,
+        )).lastrowid
+        db.execute(insert(reservations).values(
+            chi_tiet_don_hang_id=item_id, so_luong=2, trang_thai="DANG_GIU",
+            het_han_luc=auth.now() + timedelta(days=1),
+        ))
+    line = add(client, first, 2).json()["items"][0]
+    catalog = client.get("/api/v1/products/" + line["slug"]).json()
+    assert line["available"] == catalog["variants"][0]["stock"] == 3
+    rejected = add(client, first, 2)
+    assert rejected.status_code == 409
+    assert rejected.json()["detail"]["available"] == 3
+    assert client.get(CART).json()["items"] == [line]
+    with SessionLocal.begin() as db:
+        db.execute(update(reservations).where(
+            reservations.c.chi_tiet_don_hang_id == item_id
+        ).values(trang_thai="DA_NHA"))
+    assert add(client, first, 3).json()["totalQuantity"] == 5
+
+
+def test_concurrent_first_add_and_stock_limit(buyer, variants):
+    client, uid = buyer
+    first, _ = variants
+    barrier = Barrier(4)
+
+    def attempt(_):
+        barrier.wait(timeout=10)
+        return add(client, first, 2).status_code
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        results = list(executor.map(attempt, range(4)))
+    assert sorted(results) == [200, 200, 409, 409]
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(carts).where(carts.c.nguoi_dung_id == uid)) == 1
+    result = client.get(CART).json()
+    assert len(result["items"]) == 1 and result["totalQuantity"] == 4

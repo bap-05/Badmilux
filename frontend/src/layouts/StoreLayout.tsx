@@ -1,6 +1,10 @@
 import { hiddenCategories } from '../pages/categoryTree'
 import { visibleProducts } from '../pages/brandSettings'
 import { ChatComposer } from '../components/ChatComposer'
+import { CartVariant, QuickView } from '../components/CartVariant'
+import { CartItemCheck, CartSelectAll } from '../components/CartChecks'
+import { CartImage, CartQuantity, CartStatus } from '../components/CartControls'
+import { useCart, useCartSync } from '../stores/cart'
 import { LookImage } from '../components/LookImage'
 import { useAdminData } from '../pages/adminData'
 import { conversationSeeds } from '../mocks/admin'
@@ -23,17 +27,16 @@ import {
   Instagram,
   Facebook,
   Send,
-  Minus,
-  Plus,
   Trash2,
   SlidersHorizontal,
   MessageCircle,
 } from 'lucide-react'
 import { categories, products } from '../mocks/catalog'
-import { useShop, priceCart } from '../stores/shop'
+import { cartSummary, useShop } from '../stores/shop'
 import { Button, Drawer, EmptyState, Input, Modal } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
+import { productPath } from '../utils/catalogCards'
 
 export function Logo() {
   return (
@@ -53,7 +56,8 @@ function Header() {
     [search, setSearch] = useState(false),
     [query, setQuery] = useState('')
   const navigate = useNavigate()
-  const { cart, favorites, demoSignedIn, role, profile, setCartOpen } = useShop()
+  const { favorites, demoSignedIn, role, profile, setCartOpen } = useShop()
+  const { totalQuantity } = useCart()
   const close = () => {
     setMenu(false)
     setMobile(false)
@@ -124,11 +128,11 @@ function Header() {
             </Link>
             <button
               className="icon-btn"
-              aria-label={`Giỏ hàng (${cart.reduce((sum, item) => sum + item.quantity, 0)})`}
+              aria-label={`Giỏ hàng (${totalQuantity})`}
               onClick={() => setCartOpen(true)}
             >
               <ShoppingBag size={21} />
-              <span className="count">{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>
+              <span className="count">{totalQuantity}</span>
             </button>
           </div>
         </div>
@@ -351,47 +355,45 @@ function Footer() {
   )
 }
 function CartDrawer() {
-  const { cart, cartOpen, setCartOpen, updateQuantity, removeFromCart } = useShop()
-  const { items, total } = priceCart(cart)
+  const { cartOpen, setCartOpen } = useShop()
+  const { cart, status, removeFromCart } = useCart()
+  const summary = cartSummary(cart)
   return (
     <Drawer open={cartOpen} onClose={() => setCartOpen(false)} title="Giỏ hàng của bạn">
-      {!cart.length ? (
+      {status === 'error' || (!cart.length && status !== 'ready') ? (
+        <CartStatus />
+      ) : !cart.length ? (
         <div onClick={() => setCartOpen(false)}>
           <EmptyState title="Sẵn sàng cho lựa chọn đầu tiên?" />
         </div>
       ) : (
         <>
+          <CartSelectAll summary={summary} />
           <div className="drawer-items">
-            {items.map((line) => {
-              const product = products.find((p) => p.id === line.productId)!
+            {summary.rows.map((row) => {
+              const { line, product, name, warning } = row
               return (
                 <div className="mini-cart-line" key={line.key}>
-                  <ProductArt product={product} />
+                  <CartItemCheck row={row} />
+                  <CartImage line={line} product={product} />
                   <div>
-                    <Link to={`/san-pham/${product.id}`} onClick={() => setCartOpen(false)}>
-                      {product.name}
+                    <Link
+                      to={productPath(line.productId, line.variantId)}
+                      onClick={() => setCartOpen(false)}
+                    >
+                      {name}
                     </Link>
-                    <small>{line.variant}</small>
+                    <small>
+                      <CartVariant line={line} />
+                    </small>
+                    {warning && <span className="cart-warning">{warning}</span>}
                     <CartPrices line={line} />
-                    <div className="quantity">
-                      <button
-                        aria-label={`Giảm ${product.name}`}
-                        onClick={() => updateQuantity(line.key, line.quantity - 1)}
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span>{line.quantity}</span>
-                      <button
-                        aria-label={`Tăng ${product.name}`}
-                        onClick={() => updateQuantity(line.key, line.quantity + 1)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
+                    <CartQuantity line={line} name={name} />
                   </div>
                   <button
                     className="icon-btn"
-                    aria-label={`Xóa ${product.name}`}
+                    aria-label={`Xóa ${name}`}
+                    disabled={status !== 'ready'}
                     onClick={() => removeFromCart(line.key)}
                   >
                     <Trash2 size={17} />
@@ -401,56 +403,36 @@ function CartDrawer() {
             })}
           </div>
           <div className="drawer-summary">
-            <div>
+            <div aria-live="polite">
               <span>Tạm tính</span>
-              <strong>{money(total)}</strong>
+              <strong>{money(summary.subtotal)}</strong>
             </div>
+            {summary.items.length > 0 && (
+              <small>
+                Phí giao hàng dự kiến {money(summary.shipping)} · Tổng dự kiến {money(summary.total)}
+              </small>
+            )}
             <Link className="btn btn-primary" to="/gio-hang" onClick={() => setCartOpen(false)}>
               Xem giỏ hàng
             </Link>
-            <Link className="btn btn-secondary" to="/thanh-toan" onClick={() => setCartOpen(false)}>
-              Tiến hành thanh toán
-            </Link>
-            <small>Sẵn sàng cho cuộc chơi tiếp theo.</small>
+            {summary.items.length && status === 'ready' ? (
+              <Link className="btn btn-secondary" to="/thanh-toan" onClick={() => setCartOpen(false)}>
+                Tiến hành thanh toán
+              </Link>
+            ) : (
+              <Button variant="secondary" disabled>
+                Tiến hành thanh toán
+              </Button>
+            )}
+            <small>
+              {summary.items.length
+                ? 'Sản phẩm chưa chọn sẽ được giữ trong giỏ.'
+                : 'Chọn sản phẩm để thanh toán.'}
+            </small>
           </div>
         </>
       )}
     </Drawer>
-  )
-}
-function QuickView() {
-  const { quickView, setQuickView, addToCart } = useShop()
-  const product = visibleProducts(products).find((item) => item.id === quickView)
-  return (
-    <Modal open={!!product} onClose={() => setQuickView(null)} title="Cận cảnh người đồng đội mới">
-      {product && (
-        <div className="quick-view">
-          <div className="quick-art">
-            <ProductArt product={product} />
-          </div>
-          <div>
-            <p className="eyebrow">{product.brand}</p>
-            <h2>{product.name}</h2>
-            <p>{product.description}</p>
-            <OfferPrice product={product} />
-            <p className="muted">
-              {product.weight} · {product.balance}
-            </p>
-            <Button onClick={() => addToCart(product.id)}>
-              <ShoppingBag size={18} /> Thêm vào giỏ
-            </Button>
-            <Link
-              className="text-link"
-              to={`/san-pham/${product.id}`}
-              onClick={() => setQuickView(null)}
-            >
-              Xem chi tiết và chọn biến thể
-            </Link>
-            <small className="demo-note">Khám phá chi tiết và lựa chọn phù hợp</small>
-          </div>
-        </div>
-      )}
-    </Modal>
   )
 }
 function ChatWidget() {
@@ -537,6 +519,7 @@ export function StoreLayout() {
   usePromotion()
   const { authRequired, dismissAuth, userId } = useShop()
   const location = useLocation()
+  useCartSync(location.pathname)
   const loginUrl = `/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`
   return (
     <>
@@ -555,8 +538,7 @@ export function StoreLayout() {
       ) && <ChatWidget key={userId ?? 'guest'} />}
       <Modal open={authRequired} onClose={dismissAuth} title="Đăng nhập để tiếp tục">
         <p>
-          Giỏ hàng và hội thoại được gắn với tài khoản của bạn. Đăng nhập để tiếp tục trải nghiệm mô
-          phỏng.
+          Giỏ hàng và hội thoại được gắn với tài khoản của bạn. Vui lòng đăng nhập để tiếp tục.
         </p>
         <div className="button-row">
           <Link className="btn btn-primary" to={loginUrl} onClick={dismissAuth}>
