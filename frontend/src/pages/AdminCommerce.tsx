@@ -3,7 +3,7 @@ import { settings } from './brandSettings'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
 import { editable, states as orderStates, stages, lines, labelStatus } from './orderFlow'
 import { AdminImage, CoverPicker } from './AdminImages'
-import { images as photos, productCover, useCatalog, variants } from './adminData'
+import { galleryOf, images as photos, productCover, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
 import { fetchCatalog, type CatalogProduct } from '../services/catalog'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -166,18 +166,33 @@ function Detail({
             <section>
               <h2>Sản phẩm trong đơn</h2>
               {r.items ? (
-                lines(r).map((line) => (
-                  <div className="linebar" key={line.key}>
-                    <div>
-                      {line.name || line.productId}
-                      <small>
-                        {line.variant} · {line.sku} × {line.quantity}
-                      </small>
+                lines(r).map((line) => {
+                  const product = catalog.find((x) => x.id === line.productId)
+                  const variant =
+                    product && line.sku && variants(product).find((v) => v.sku === line.sku)
+                  const photo = variant && galleryOf(variant)[0]
+                  return (
+                    <div className="linebar" key={line.key}>
+                      <span className="thumb">
+                        {photo ? (
+                          <AdminImage src={photo} alt={line.name || line.productId} />
+                        ) : product ? (
+                          <Picture r={product} />
+                        ) : (
+                          <ProductArt product={products.find((p) => p.id === line.productId)} />
+                        )}
+                      </span>
+                      <div>
+                        {line.name || line.productId}
+                        <small>
+                          {line.variant} · {line.sku} × {line.quantity}
+                        </small>
+                      </div>
+                      <span className="grow" />
+                      {money(line.lineTotal ?? 0)}
                     </div>
-                    <span className="grow" />
-                    {money(line.lineTotal ?? 0)}
-                  </div>
-                ))
+                  )
+                })
               ) : item ? (
                 <div className="linebar">
                   <span className="thumb">
@@ -719,11 +734,10 @@ export function AdminCommerce({
     [limit, size] = useState(10),
     [page, jump] = useState(1)
   const columns = order
-    ? ['id', 'product', 'name', 'total', 'date', 'status']
+    ? ['id', 'name', 'total', 'date', 'status']
     : ['name', 'category', 'brand', 'price', 'stock', 'status']
   const names: Record<string, string> = {
     id: 'Mã đơn',
-    product: 'Sản phẩm',
     name: order ? 'Khách hàng' : 'Sản phẩm',
     category: 'Danh mục',
     brand: 'Thương hiệu',
@@ -733,8 +747,7 @@ export function AdminCommerce({
     total: 'Tổng tiền',
     date: 'Ngày đặt',
   }
-  const value = (r: Row, k: string) =>
-    k === 'status' ? status(r) : k === 'product' ? summary(r)?.name || '—' : r[k] || ''
+  const value = (r: Row, k: string) => (k === 'status' ? status(r) : r[k] || '')
   const key = sort.replace('-', ''),
     hits = rows
       .filter(
@@ -747,7 +760,7 @@ export function AdminCommerce({
                 (inventory === 'empty' && +r.stock === 0) ||
                 (inventory === 'low' && +r.stock > 0 && +r.stock < 15) ||
                 (inventory === 'ready' && +r.stock >= 15)))) &&
-          [r.id, r.slug, ...columns.map((k) => value(r, k))]
+          [r.id, r.slug, order ? summary(r)?.name : '', ...columns.map((k) => value(r, k))]
             .join(' ')
             .toLowerCase()
             .includes(q.toLowerCase()),
@@ -1088,14 +1101,6 @@ export function AdminCommerce({
                         ) : (
                           money(+r[k])
                         )
-                      ) : k === 'product' && summary(r) ? (
-                        <span className="cell-name">
-                          <span className="thumb">
-                            <Picture r={summary(r)!} />
-                          </span>
-                          {value(r, k)}
-                          {lines(r).length > 1 ? ' +' + (lines(r).length - 1) : ''}
-                        </span>
                       ) : (
                         value(r, k)
                       )}

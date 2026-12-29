@@ -58,7 +58,7 @@ export const localAuth: AuthService = {
             },
           }
     }
-    const { readAdminTeam } = await import('../pages/AdminTeam')
+    const { readAdminTeam } = await import('./demoTeam')
     const team = readAdminTeam(),
       alias = email === 'admin' || email === 'admin@badmilux.demo'
     const member = team.people.find(

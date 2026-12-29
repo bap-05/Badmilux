@@ -10,10 +10,15 @@ import './styles/curated.css'
 import './styles/auth.css'
 import './styles/account.css'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>,
-)
+import { syncAuth } from './services/auth'
+void syncAuth(true).then(() => {
+  window.addEventListener('focus', () => void syncAuth())
+  window.setInterval(() => void syncAuth(), 60000)
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </React.StrictMode>,
+  )
+})

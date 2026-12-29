@@ -1,3 +1,4 @@
+import {logout} from '../services/auth'
 import { OrderStatus } from './OrderStatus'
 import { AddressFields } from '../components/AddressFields'
 import { useCustomerOrders, labelStatus, states } from './orderFlow'
@@ -27,7 +28,7 @@ import { useShop } from '../stores/shop'
 import { money, shortDate } from '../utils/format'
 import type { Address } from '../types/shop'
 export function AccountLayout() {
-  const { profile, demoSignedIn, role, signIn, notify } = useShop()
+  const { profile, demoSignedIn, role } = useShop()
   return (
     <div className="container page-space account-page">
       <Breadcrumb items={[{ label: 'Tài khoản' }]} />

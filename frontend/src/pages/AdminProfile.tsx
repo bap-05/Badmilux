@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   Activity,
   ArrowRight,
   Camera,
-  Check,
   Clock3,
   ImagePlus,
   KeyRound,
@@ -15,7 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import type { AdminRow } from '../mocks/admin'
-import { verifyAdminPassword, storeAdminPassword } from '../mocks/adminPassword'
+import { teamRequest } from '../services/auth'
+import { ask } from '../components/feedback'
 import { notify } from '../components/feedback'
 import { imageFile } from './adminData'
 import './AdminProfile.css'
@@ -26,8 +26,8 @@ type Props = {
   role: string
   editable: boolean
   logs?: string[]
-  save: (draft: Draft) => void
-  emailTaken: (email: string) => boolean
+  hasPassword: boolean
+  reload: () => Promise<void>
 }
 type Mode = 'profile' | 'password'
 
@@ -89,9 +89,25 @@ export function AdminProfile(props: Props) {
               <Pencil />
               Chỉnh sửa thông tin
             </button>
-            <button onClick={() => open('password')}>
-              <KeyRound />
-              Đổi mật khẩu
+            {props.hasPassword && (
+              <button onClick={() => open('password')}>
+                <KeyRound />
+                Đổi mật khẩu
+              </button>
+            )}
+            <button
+              onClick={async () => {
+                if (!(await ask('Đăng xuất tài khoản này trên tất cả thiết bị khác?'))) return
+                try {
+                  await teamRequest('logout-others', {})
+                  await props.reload()
+                  notify('Đã đăng xuất các thiết bị khác.')
+                } catch (e) {
+                  notify((e as Error).message)
+                }
+              }}
+            >
+              Thoát các thiết bị khác
             </button>
           </div>
         )}
@@ -127,366 +143,160 @@ export function AdminProfile(props: Props) {
   )
 }
 
-function demoCodes() {
-  const random = () => String(100000 + Math.floor(Math.random() * 900000))
-  const old = random()
-  let next = random()
-  while (next === old) next = random()
-  return { old, next, created: Date.now() }
-}
-
-function EmailCheck({
-  oldEmail,
-  newEmail,
-  complete,
-  back,
-}: {
-  oldEmail: string
-  newEmail: string
-  complete: () => void
-  back: () => void
-}) {
-  const [codes, setCodes] = useState(demoCodes)
-  const [now, setNow] = useState(Date.now)
+function ProfileDialog({ person, mode, close, reload }: Props & { mode: Mode; close: () => void }) {
+  const [busy, setBusy] = useState(false)
   const [issue, error] = useState('')
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const elapsed = Math.floor((now - codes.created) / 1000)
-  const left = Math.max(0, 300 - elapsed)
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    if (Date.now() - codes.created >= 300000) return error('Mã đã hết hạn. Vui lòng gửi lại mã.')
-    if (data.get('old') !== codes.old || data.get('next') !== codes.next)
-      return error('Mã chưa đúng. Hãy kiểm tra mã của từng địa chỉ.')
-    complete()
-  }
-  return (
-    <form key={codes.created} onSubmit={submit}>
-      <p className="staff-note">
-        Mô phỏng trên trình duyệt. Không có thư thật được gửi đi. Nhập đúng cả hai mã để lưu hồ sơ.
-      </p>
-      {(['old', 'next'] as const).map((k) => (
-        <div className="staff-code" key={k}>
-          <label htmlFor={'otp-' + k}>
-            {k === 'old' ? 'Email hiện tại' : 'Email mới'}
-            <strong>{k === 'old' ? oldEmail : newEmail}</strong>
-          </label>
-          <div>
-            <input
-              id={'otp-' + k}
-              name={k}
-              required
-              inputMode="numeric"
-              autoComplete="off"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              placeholder="6 chữ số"
-              onChange={() => error('')}
-            />
-            <span>
-              Mã demo <b>{codes[k]}</b>
-            </span>
-          </div>
-        </div>
-      ))}
-      <div className="staff-resend">
-        <span>
-          {left
-            ? 'Còn ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
-            : 'Mã đã hết hạn'}
-        </span>
-        <button
-          type="button"
-          disabled={elapsed < 60}
-          onClick={() => {
-            setCodes(demoCodes())
-            setNow(Date.now())
-            error('')
-          }}
-        >
-          Gửi lại mã{elapsed < 60 ? ' (' + (60 - elapsed) + 's)' : ''}
-        </button>
-      </div>
-      {issue && (
-        <p role="alert" className="form-issue">
-          {issue}
-        </p>
-      )}
-      <footer>
-        <button type="button" onClick={back}>
-          Quay lại
-        </button>
-        <button className="positive" disabled={!left}>
-          <Check />
-          Xác nhận và lưu
-        </button>
-      </footer>
-    </form>
-  )
-}
-
-function ProfileDialog({
-  person,
-  mode,
-  close,
-  save,
-  emailTaken,
-}: Props & { mode: Mode; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const file = useRef<HTMLInputElement>(null)
-  const [initial] = useState<Draft>({
-    name: person.name,
-    email: person.email,
-    phone: person.phone || '',
-    avatar: person.avatar || '',
-  })
-  const [draft, set] = useState(initial)
-  const [step, go] = useState<'edit' | 'review' | 'otp'>('edit')
-  const [issue, error] = useState('')
-  const [busy, wait] = useState(false)
+  const [avatar, setAvatar] = useState(person.avatar || '')
+  const [review, confirm] = useState(false)
   const password = mode === 'password'
-  const changedMail = initial.email.toLowerCase() !== draft.email.trim().toLowerCase()
-  const fields = ['name', 'email', 'phone'] as const
-  const labels = { name: 'Họ tên', email: 'Email', phone: 'Số điện thoại' }
-  const [passwords, setPasswords] = useState({ old: '', next: '', confirm: '' })
-  useEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
-  useEffect(() => {
-    dialog.current?.querySelector<HTMLElement>('form input:not([hidden]),footer .positive')?.focus()
-  }, [step])
-  function fail(e: unknown) {
-    error(e instanceof Error ? e.message : 'Chưa lưu được thay đổi.')
-  }
-  function back() {
-    error('')
-    go('edit')
-  }
-  function finish() {
-    try {
-      if (changedMail && step !== 'otp') return
-      if (emailTaken(draft.email)) throw Error('Email đã được sử dụng.')
-      save(draft)
-      close()
-      notify('Đã cập nhật hồ sơ.')
-    } catch (e) {
-      fail(e)
-    }
-  }
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
-    error('')
-    if (step === 'review') {
-      if (!password) return changedMail ? go('otp') : finish()
-      wait(true)
-      try {
-        await storeAdminPassword(person.id, passwords.next)
-        close()
-        notify('Đã đổi mật khẩu.')
-      } catch (e) {
-        fail(e)
-      } finally {
-        wait(false)
-      }
+    const data = new FormData(e.currentTarget)
+    const val = (key: string) => String(data.get(key) || '')
+    if (password && val('new') !== val('confirm')) return error('Mật khẩu xác nhận không khớp.')
+    if (!review) {
+      confirm(true)
       return
     }
-    if (password) {
-      const data = new FormData(e.currentTarget)
-      const values = {
-        old: String(data.get('old')),
-        next: String(data.get('next')),
-        confirm: String(data.get('confirm')),
-      }
-      if (values.next !== values.confirm) return error('Mật khẩu xác nhận chưa khớp.')
-      if (values.next === values.old) return error('Mật khẩu mới phải khác mật khẩu hiện tại.')
-      wait(true)
-      try {
-        if (!(await verifyAdminPassword(person.id, values.old)))
-          return error('Mật khẩu hiện tại chưa đúng.')
-        setPasswords(values)
-        go('review')
-      } catch (e) {
-        fail(e)
-      } finally {
-        wait(false)
-      }
-      return
+    setBusy(true)
+    try {
+      if (password) await teamRequest('password', { old: val('old'), new: val('new') })
+      else
+        await teamRequest('profile', {
+          name: val('name'),
+          phone: val('phone').trim(),
+          ...(avatar !== (person.avatar || '') ? { avatar } : {}),
+        })
+      await reload()
+      close()
+      notify('Đã lưu thay đổi.')
+    } catch (e) {
+      error((e as Error).message)
+      confirm(false)
+    } finally {
+      setBusy(false)
     }
-    const clean = {
-      ...draft,
-      name: draft.name.trim(),
-      email: changedMail ? draft.email.trim().toLowerCase() : initial.email,
-      phone: draft.phone.trim(),
-    }
-    if (!clean.name) return error('Vui lòng nhập họ tên.')
-    if (clean.phone && !/^\+?[0-9]{9,15}$/.test(clean.phone.replace(/[ ()-]/g, '')))
-      return error('Số điện thoại cần có từ 9 đến 15 chữ số.')
-    if (emailTaken(clean.email)) return error('Email đã được sử dụng.')
-    if (fields.every((k) => initial[k] === clean[k]) && clean.avatar === initial.avatar)
-      return error('Bạn chưa thay đổi thông tin nào.')
-    set(clean)
-    go('review')
   }
   return (
     <dialog
       className="staff-modal"
-      ref={dialog}
-      aria-labelledby="staff-title"
+      ref={(el) => {
+        if (el && !el.open) el.showModal()
+      }}
       onCancel={(e) => {
         e.preventDefault()
         if (!busy) close()
       }}
     >
       <div className="staff-title">
-        <h2 id="staff-title">
-          {step === 'otp'
-            ? 'Xác minh hai email'
-            : step === 'review'
-              ? 'Xác nhận thay đổi'
-              : password
-                ? 'Đổi mật khẩu'
-                : 'Chỉnh sửa thông tin'}
-        </h2>
-        <button disabled={busy} aria-label="Đóng" onClick={close}>
+        <h2>{password ? 'Đổi mật khẩu' : 'Chỉnh sửa thông tin'}</h2>
+        <button disabled={busy} onClick={close} aria-label="Đóng">
           <X />
         </button>
       </div>
-      {step === 'otp' ? (
-        <EmailCheck oldEmail={initial.email} newEmail={draft.email} complete={finish} back={back} />
-      ) : (
-        <form key={step} onSubmit={submit} onInput={() => error('')}>
-          {step === 'review' ? (
-            password ? (
-              <p>Bạn có muốn lưu mật khẩu mới cho tài khoản {person.email}?</p>
-            ) : (
-              <div className="staff-review">
-                {draft.avatar !== initial.avatar && (
-                  <div>
-                    <span>Ảnh đại diện</span>
-                    <strong>
-                      {draft.avatar ? <img src={draft.avatar} alt="Ảnh mới" /> : 'Gỡ ảnh đại diện'}
-                    </strong>
-                  </div>
-                )}
-                {fields
-                  .filter((k) => draft[k] !== initial[k])
-                  .map((k) => (
-                    <div key={k}>
-                      <span>{labels[k]}</span>
-                      <del>{initial[k] || 'Chưa cập nhật'}</del>
-                      <strong>{draft[k] || 'Chưa cập nhật'}</strong>
-                    </div>
-                  ))}
-                {changedMail && (
-                  <p className="staff-note">
-                    Bạn cần xác minh cả email hiện tại và email mới bằng hai mã OTP mô phỏng.
-                  </p>
-                )}
-              </div>
-            )
-          ) : password ? (
-            (['old', 'next', 'confirm'] as const).map((k, i) => (
-              <label key={k}>
-                {['Mật khẩu hiện tại', 'Mật khẩu mới', 'Xác nhận mật khẩu mới'][i]}
-                <input
-                  type="password"
-                  name={k}
-                  autoComplete={i ? 'new-password' : 'current-password'}
-                  defaultValue={passwords[k]}
-                  minLength={i ? 8 : undefined}
-                  placeholder={i === 1 ? 'Ít nhất 8 ký tự' : ''}
-                  required
-                />
-              </label>
-            ))
-          ) : (
-            <>
-              <div className="staff-upload">
-                <span className="staff-portrait">
-                  <Avatar person={draft} />
-                </span>
-                <div>
-                  <input
-                    ref={file}
-                    hidden
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0]
-                      e.target.value = ''
-                      if (!f) return
-                      wait(true)
-                      error('')
-                      try {
-                        const avatar = await imageFile(f)
-                        set((old) => ({ ...old, avatar }))
-                      } catch {
-                        error('Ảnh không hợp lệ. Hãy chọn PNG, JPG hoặc WebP tối đa 5 MB.')
-                      } finally {
-                        wait(false)
-                      }
-                    }}
-                  />
-                  <button type="button" disabled={busy} onClick={() => file.current?.click()}>
-                    <ImagePlus />
-                    {busy ? 'Đang xử lý…' : 'Chọn ảnh'}
-                  </button>
-                  {draft.avatar && (
-                    <button
-                      type="button"
+      <form onSubmit={save} onInput={() => error('')}>
+        {password ? (
+          ['old', 'new', 'confirm'].map((k, i) => (
+            <label key={k}>
+              {['Mật khẩu hiện tại', 'Mật khẩu mới', 'Nhập lại mật khẩu'][i]}
+              <input
+                name={k}
+                type="password"
+                required
+                minLength={i ? 8 : 1}
+                maxLength={256}
+                readOnly={review}
+                autoComplete={i ? 'new-password' : 'current-password'}
+              />
+            </label>
+          ))
+        ) : (
+          <>
+            <div className="staff-actions">
+              <span className="initial">
+                <Avatar person={{ ...person, avatar }} />
+              </span>
+              {!review && (
+                <>
+                  <label>
+                    <ImagePlus size={16} /> Chọn ảnh
+                    <input
+                      hidden
                       disabled={busy}
-                      onClick={() => set({ ...draft, avatar: '' })}
-                    >
-                      <Trash2 />
-                      Gỡ ảnh
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={async (e) => {
+                        const file = e.currentTarget.files?.[0]
+                        if (!file) return
+                        setBusy(true)
+                        try {
+                          setAvatar(await imageFile(file))
+                        } catch {
+                          error('Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    />
+                  </label>
+                  {avatar && (
+                    <button disabled={busy} type="button" onClick={() => setAvatar('')}>
+                      <Trash2 size={16} /> Gỡ ảnh
                     </button>
                   )}
-                  <small>JPG, PNG hoặc WebP · Tối đa 5 MB</small>
-                </div>
-              </div>
-              {fields.map((k, i) => (
-                <label key={k}>
-                  {labels[k]}
-                  <input
-                    name={k}
-                    type={['text', 'email', 'tel'][i]}
-                    required={k !== 'phone'}
-                    value={draft[k]}
-                    maxLength={[150, 254, 20][i]}
-                    onChange={(e) => set({ ...draft, [k]: e.target.value })}
-                    placeholder={k === 'phone' ? 'Thêm số điện thoại' : ''}
-                  />
-                </label>
-              ))}
-            </>
-          )}
-          {issue && (
-            <p className="form-issue" role="alert">
-              {issue}
-            </p>
-          )}
-          <footer>
-            <button type="button" disabled={busy} onClick={step === 'edit' ? close : back}>
-              {step === 'edit' ? 'Hủy' : 'Quay lại'}
-            </button>
-            <button type="submit" className="positive" disabled={busy}>
-              {step === 'edit' ? 'Lưu thay đổi' : changedMail ? 'Xác minh email' : 'Xác nhận lưu'}
-              <ArrowRight />
-            </button>
-          </footer>
-        </form>
-      )}
-      {step === 'otp' && issue && (
-        <p role="alert" className="form-issue">
-          {issue}
-        </p>
-      )}
+                </>
+              )}
+            </div>
+            <label>
+              Họ tên
+              <input
+                name="name"
+                readOnly={review}
+                defaultValue={person.name}
+                required
+                maxLength={150}
+              />
+            </label>
+            <label>
+              Email
+              <input readOnly value={person.email} />
+            </label>
+            <label>
+              Số điện thoại
+              <input
+                name="phone"
+                readOnly={review}
+                type="tel"
+                defaultValue={person.phone}
+                pattern="[+]?[0-9]{9,15}"
+                title="Nhập 9 đến 15 chữ số, có thể bắt đầu bằng dấu +"
+              />
+            </label>
+          </>
+        )}
+        {review && (
+          <strong>
+            {password
+              ? 'Đổi mật khẩu và đăng xuất các thiết bị khác?'
+              : 'Xác nhận lưu thông tin trên?'}
+          </strong>
+        )}
+        {issue && (
+          <p className="form-issue" role="alert">
+            {issue}
+          </p>
+        )}
+        <footer>
+          <button type="button" disabled={busy} onClick={() => (review ? confirm(false) : close())}>
+            {review ? 'Quay lại' : 'Hủy'}
+          </button>
+          <button className="positive" type="submit" disabled={busy}>
+            {review ? 'Xác nhận lưu' : 'Lưu thay đổi'}
+            <ArrowRight />
+          </button>
+        </footer>
+      </form>
     </dialog>
   )
 }

@@ -19,4 +19,4 @@ app.include_router(router, prefix="/api/v1")
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"detail": "D? li?u y?u c?u kh?ng h?p l?."})
+    return JSONResponse(status_code=422, content={"detail": "Dữ liệu yêu cầu không hợp lệ."})

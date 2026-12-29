@@ -70,7 +70,13 @@ function PasswordField({ confirm = false, registration = false, onPasswordChange
 }
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    const result = new URLSearchParams(location.search).get('oauth')
+    if (result === 'exists') return 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức ban đầu.'
+    if (result === 'email')
+      return 'Chưa nhận được email. Hãy cấp quyền chia sẻ email hoặc đăng ký bằng email.'
+    return result ? 'Đăng nhập chưa thành công. Vui lòng thử lại.' : ''
+  })
   const [busy, setBusy] = useState(false)
   const location = useLocation()
   const [message, setMessage] = useState(() => (location.state as { message?: string } | null)?.message ?? '')
