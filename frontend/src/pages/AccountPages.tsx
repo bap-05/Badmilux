@@ -1,3 +1,4 @@
+import {logout} from '../services/auth'
 import { OrderStatus } from './OrderStatus'
 import { AddressFields } from '../components/AddressFields'
 import { useCustomerOrders, labelStatus, states } from './orderFlow'
@@ -27,7 +28,7 @@ import { useShop } from '../stores/shop'
 import { money, shortDate } from '../utils/format'
 import type { Address } from '../types/shop'
 export function AccountLayout() {
-  const { profile, demoSignedIn, role, signIn, notify } = useShop()
+  const { profile, demoSignedIn, role } = useShop()
   return (
     <div className="container page-space account-page">
       <Breadcrumb items={[{ label: 'Tài khoản' }]} />
@@ -54,12 +55,8 @@ export function AccountLayout() {
             <NavLink to="/tai-khoan/yeu-thich">
               <Heart size={18} /> Sản phẩm yêu thích
             </NavLink>
-            <button
-              onClick={() => {
-                signIn(false)
-                notify('Đã đăng xuất. Dữ liệu tài khoản được ẩn khỏi phiên khách.')
-              }}
-            >
+            <button onClick={()=>void logout(true)}>Thoát mọi thiết bị</button>
+            <button onClick={()=>void logout()}>
               <LogOut size={18} /> Thoát phiên
             </button>
           </nav>

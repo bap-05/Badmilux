@@ -1,4 +1,5 @@
-import { Avatar } from '../pages/AdminProfile'
+import { logout } from '../services/auth'
+
 import { Suspense } from 'react'
 import { Alerts } from '../pages/AdminInbox'
 import { initialCatalog } from '../pages/adminData'
@@ -32,7 +33,7 @@ import {
 import { Logo } from './StoreLayout'
 import { useShop } from '../stores/shop'
 import { useLocalData } from '../hooks/useLocalData'
-import { TeamPage, ExitChoice, useTeam } from '../pages/AdminTeam'
+import { TeamPage, TeamProvider } from '../pages/AdminTeam'
 import { adminResources } from '../mocks/admin'
 import './Admin.css'
 import './AdminWorkspace.css'
@@ -58,17 +59,25 @@ const groups = [
   ['Vận hành', ['banner', 'Banner trang chủ', PanelsTopLeft], ['email', 'Email', Mail]],
 ] as const
 export default function AdminLayout() {
+  const id = useShop((s) => s.userId)
+  return (
+    <TeamProvider key={id}>
+      <Workspace />
+    </TeamProvider>
+  )
+}
+function Workspace() {
   const [collapsed, collapse] = useLocalData('badmilux-admin-compact', false)
   const [open, toggle] = useState(false),
     [dark, theme] = useLocalData('badmilux-admin-dark', false)
-  const { team, role, now } = useTeam()
-  const [actor, switchTo] = useState(() => sessionStorage.getItem('admin-preview') || team.owner)
+
+  const { permission, label, profile, userId: actor } = useShop()
   const path = useLocation().pathname.split('/')[2] || ''
   const [expanded, expand] = useState(
     ['san-pham', 'danh-muc', 'thuong-hieu', 'bien-the'].includes(path),
   )
   const [q, search] = useState('')
-  const full = role(actor) !== 'Khách hàng'
+  const full = !!permission && permission !== 'KHACH'
   const matches = ['don-hang', 'san-pham'].flatMap((k) => {
     const rows: (typeof adminResources)[string]['rows'] =
       JSON.parse(localStorage.getItem('badmilux-admin-' + k) || 'null') ??
@@ -175,53 +184,26 @@ export default function AdminLayout() {
           <button aria-label={dark ? 'Chế độ sáng' : 'Chế độ tối'} onClick={() => theme(!dark)}>
             {dark ? <Sun size={20} /> : <Moon size={20} />}
           </button>
-          <label>
-            Phiên mô phỏng
-            <select
-              aria-label="Phiên mô phỏng"
-              disabled={!!team.exit}
-              value={actor}
-              onChange={(e) => {
-                sessionStorage.setItem('admin-preview', e.target.value)
-                switchTo(e.target.value)
-              }}
-            >
-              {!team.people.some((p) => p.id === actor) && <option value={actor}>Đã xóa</option>}
-              {team.people
-                .filter((p) => p.id === actor || role(p.id) !== 'Khách hàng')
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {role(p.id)}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <span>
+            {profile.name} · {label}
+          </span>
           <Link className="initial" aria-label="Hồ sơ" to={'/admin/nguoi-dung?ho-so=' + actor}>
-            <Avatar person={team.people.find((p) => p.id === actor)} />
+            {profile.avatar ? (
+              <img className="staff-photo" src={profile.avatar} alt="" />
+            ) : (
+              profile.name.slice(0, 1)
+            )}
           </Link>
-          <button
-            aria-label="Đăng xuất"
-            onClick={() => {
-              sessionStorage.removeItem('admin-preview')
-              useShop.getState().signIn(false)
-            }}
-          >
+          <button aria-label="Đăng xuất" onClick={() => void logout()}>
             <LogOut size={19} />
           </button>
         </header>
-        <main className="admin-main" key={actor + role(actor)}>
-          {team.exit?.id === actor ? (
-            <ExitChoice id={actor} end={team.exit.end} now={now} count={team.managers.length} />
-          ) : !full ? (
-            <section className="admin-panel">
-              <h2>Phiên này không còn quyền quản trị</h2>
-              <p>Chọn nhân sự khác trong Phiên mô phỏng để kiểm tra quyền.</p>
-            </section>
-          ) : path === 'nguoi-dung' ? (
-            <TeamPage actor={actor} />
+        <main className="admin-main">
+          {path === 'nguoi-dung' ? (
+            <TeamPage />
           ) : (
             <Suspense fallback={<p role="status">Đang tải…</p>}>
-              <Outlet key={path} context={role(actor)} />
+              <Outlet key={path} context={label} />
             </Suspense>
           )}
         </main>

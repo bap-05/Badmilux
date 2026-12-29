@@ -7,7 +7,7 @@ import { ArrowLeft, Plus, Trash2, Phone, Mail } from 'lucide-react'
 import type { AdminRow as Row } from '../mocks/admin'
 import { images, useCatalog, variants } from './adminData'
 import { AdminImage } from './AdminImages'
-import { useTeam } from './AdminTeam'
+import { usePeople } from './AdminTeam'
 import { useMailbox } from './AdminInbox'
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
@@ -110,7 +110,7 @@ export function Contact({ row }: { row: Row }) {
 export function OrderEditor({ row }: { row?: Row }) {
   const [, go] = useSearchParams()
   const [catalog] = useCatalog()
-  const { team, role } = useTeam()
+
   const accounts = useShop((s) => s.accounts)
   const { confirmOrder } = useMailbox()
   const campaign = usePromotion()
@@ -132,12 +132,13 @@ export function OrderEditor({ row }: { row?: Row }) {
     const address = addressBook(id).find((a) => a.detail === detail)
     if (address) setDetails((prev) => ({ ...prev, name: address.name, phone: address.phone }))
   }
-  const people: Row[] = team.people
-    .filter((p) => role(p.id) === 'Khách hàng')
-    .map((p) => ({
-      ...p,
-      id: p.email === 'minhanh@example.com' ? 'customer-demo' : 'email:' + p.email,
-    }))
+  const matches = usePeople(
+    lookup.trim() ? new URLSearchParams({ q: lookup.trim(), role: 'KHACH' }).toString() : '',
+  )
+  const people: Row[] = (matches?.data?.people ?? []).map((p) => ({
+    ...p,
+    id: p.email === 'minhanh@example.com' ? 'customer-demo' : 'email:' + p.email,
+  }))
   for (const [id, account] of Object.entries(accounts)) {
     if (id === 'admin-demo' || !account.profile.email) continue
     const address = account.addresses.find((a) => a.isDefault) || account.addresses[0]
