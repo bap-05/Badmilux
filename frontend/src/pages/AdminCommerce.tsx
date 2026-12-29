@@ -1,7 +1,7 @@
 import { ProductFields } from './Specifications'
 import { settings } from './brandSettings'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
-import { editable, states as orderStates, stages, lines, labelStatus } from './orderFlow'
+import { states as orderStates, stages, lines, labelStatus } from './orderFlow'
 import { AdminImage, CoverPicker } from './AdminImages'
 import { galleryOf, images as photos, productCover, useCatalog, variants } from './adminData'
 import { AdminVariants } from './AdminVariants'
@@ -135,14 +135,18 @@ function Detail({
             </button>
           </>
         ) : (
-          <button
-            disabled={order && !editable(r.status)}
-            className="solid"
-            onClick={() => (order ? edit() : (setDraft(productCover(r)), start(true)))}
-          >
-            <Pencil />
-            Chỉnh sửa
-          </button>
+          !order && (
+            <button
+              className="solid"
+              onClick={() => {
+                setDraft(productCover(r))
+                start(true)
+              }}
+            >
+              <Pencil />
+              Chỉnh sửa
+            </button>
+          )
         )}
       </div>
       {order ? (
@@ -783,7 +787,7 @@ export function AdminCommerce({
   function edit(r: Row) {
     go({ id: r.id, edit: '1' })
   }
-  if (order && params.has('edit')) return <OrderEditor key={row?.id || 'new'} row={row} />
+  if (order && params.has('create') && !params.has('id')) return <OrderEditor />
   if (!order && params.has('edit'))
     return (
       <div className="commerce">
@@ -819,7 +823,7 @@ export function AdminCommerce({
       <div className="linebar">
         <h1>{adminResources[kind].title}</h1>
         <span className="grow" />
-        <button className="solid" onClick={() => go({ edit: '1' })}>
+        <button className="solid" onClick={() => go(order ? { create: '1' } : { edit: '1' })}>
           <Plus />
           Thêm {adminResources[kind].singular}
         </button>
@@ -850,7 +854,7 @@ export function AdminCommerce({
               ]
         }
       />
-      <section className="grid-panel">
+      <section className={order ? 'grid-panel order-list' : 'grid-panel'}>
         <div className="linebar">
           {order && (
             <div className="segments order-segments">
@@ -1020,7 +1024,7 @@ export function AdminCommerce({
                   />
                 </th>
                 {active.map((k) => (
-                  <th key={k}>
+                  <th key={k} data-field={k}>
                     <button
                       onClick={() => {
                         by(sort === k ? '-' + k : k)
@@ -1040,7 +1044,7 @@ export function AdminCommerce({
                     </button>
                   </th>
                 ))}
-                <th />
+                {!order && <th />}
               </tr>
             </thead>
             <tbody>
@@ -1068,7 +1072,7 @@ export function AdminCommerce({
                     />
                   </td>
                   {active.map((k, j) => (
-                    <td key={k}>
+                    <td key={k} data-field={k}>
                       {j === 0 ? (
                         <button className="cell-name" onClick={() => go({ id: r.id })}>
                           {order ? (
@@ -1085,6 +1089,18 @@ export function AdminCommerce({
                             </>
                           )}
                         </button>
+                      ) : order && k === 'name' ? (
+                        <div className="order-buyer">
+                          <span aria-hidden="true">
+                            {r.name?.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase() || '?'}
+                          </span>
+                          <div>
+                            {r.name}
+                            {r.phone && <small>{r.phone}</small>}
+                          </div>
+                        </div>
+                      ) : order && k === 'date' ? (
+                        r.date?.split('-').reverse().join('/')
                       ) : k === 'status' ? (
                         order ? (
                           <StatusPicker row={r} />
@@ -1106,15 +1122,12 @@ export function AdminCommerce({
                       )}
                     </td>
                   ))}
-                  <td>
-                    <button
-                      disabled={order && !editable(r.status)}
-                      aria-label={'Sửa ' + r.name}
-                      onClick={() => edit(r)}
-                    >
-                      <Pencil />
-                    </button>
-                    {!order && (
+                  {!order && (
+                    <td>
+                      <button aria-label={'Sửa ' + r.name} onClick={() => edit(r)}>
+                        <Pencil />
+                      </button>
+
                       <button
                         aria-label={'Xóa ' + r.name}
                         onClick={() => {
@@ -1124,8 +1137,8 @@ export function AdminCommerce({
                       >
                         <Trash2 />
                       </button>
-                    )}
-                  </td>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

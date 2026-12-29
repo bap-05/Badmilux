@@ -3,7 +3,7 @@ import { initialAddresses } from '../mocks/catalog'
 import { ask, notify } from '../components/feedback'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Trash2, Phone, Mail } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, ChevronDown, Phone, Mail } from 'lucide-react'
 import type { AdminRow as Row } from '../mocks/admin'
 import { images, useCatalog, variants } from './adminData'
 import { AdminImage } from './AdminImages'
@@ -12,7 +12,7 @@ import { useMailbox } from './AdminInbox'
 import { useShop } from '../stores/shop'
 import { money } from '../utils/format'
 import { offer, usePromotion, productOptions } from '../utils/promotions'
-import { editable, lines, writeOrder, transitions, labelStatus, type OrderLine } from './orderFlow'
+import { writeOrder, transitions, labelStatus, type OrderLine } from './orderFlow'
 import './OrderEditor.css'
 
 export function StatusPicker({ row }: { row: Row }) {
@@ -23,56 +23,63 @@ export function StatusPicker({ row }: { row: Row }) {
     ['Đã thanh toán', 'Thành công'].includes(paid || '')
   const choices = refund ? ['Hoàn tiền'] : transitions[row.status] || []
   return (
-    <select
-      aria-label={'Trạng thái ' + row.id}
-      className="order-state"
-      data-state={row.status}
-      value={row.status}
-      disabled={!choices.length}
-      onClick={(e) => e.stopPropagation()}
-      onChange={async (e) => {
-        const status = e.target.value
-        if (
-          !(await ask(
-            'Đơn ' +
-              row.id +
-              ' → ' +
-              labelStatus(status) +
-              '?' +
-              (status === 'Đã xác nhận'
-                ? ' Số lượng sẽ được trừ khỏi kho.'
-                : status === 'Hoàn hàng'
-                  ? ' Xác nhận đã nhận lại hàng để hoàn kho.'
-                  : ''),
-          ))
-        )
-          return
-        try {
-          const next =
-            status === 'Hoàn tiền'
-              ? {
-                  ...row,
-                  paymentStatus: 'Đã hoàn tiền',
-                  refundAmount: row.total,
-                  refundDate: new Date().toISOString(),
-                  refundReason: row.status,
-                }
-              : { ...row, status }
-          writeOrder(next, row)
-          confirmOrder({ ...next, status })
-          notify('Đã cập nhật đơn ' + row.id)
-        } catch (error) {
-          notify((error as Error).message)
-        }
-      }}
-    >
-      {[row.status, ...choices].map((s) => (
-        <option value={s} key={s}>
-          {labelStatus(s)}
-          {s === row.status && paid === 'Đã hoàn tiền' ? ' · Đã hoàn tiền' : ''}
-        </option>
-      ))}
-    </select>
+    <span className="order-badge" data-state={row.status}>
+      <span>
+        {labelStatus(row.status)}
+        {paid === 'Đã hoàn tiền' && <small>Đã hoàn tiền</small>}
+      </span>
+      {choices.length > 0 && <ChevronDown size={15} aria-hidden="true" />}
+      <select
+        aria-label={'Trạng thái ' + row.id}
+        className="order-state"
+        data-state={row.status}
+        value={row.status}
+        disabled={!choices.length}
+        onClick={(e) => e.stopPropagation()}
+        onChange={async (e) => {
+          const status = e.target.value
+          if (
+            !(await ask(
+              'Đơn ' +
+                row.id +
+                ' → ' +
+                labelStatus(status) +
+                '?' +
+                (status === 'Đã xác nhận'
+                  ? ' Số lượng sẽ được trừ khỏi kho.'
+                  : status === 'Hoàn hàng'
+                    ? ' Xác nhận đã nhận lại hàng để hoàn kho.'
+                    : ''),
+            ))
+          )
+            return
+          try {
+            const next =
+              status === 'Hoàn tiền'
+                ? {
+                    ...row,
+                    paymentStatus: 'Đã hoàn tiền',
+                    refundAmount: row.total,
+                    refundDate: new Date().toISOString(),
+                    refundReason: row.status,
+                  }
+                : { ...row, status }
+            writeOrder(next, row)
+            confirmOrder({ ...next, status })
+            notify('Đã cập nhật đơn ' + row.id)
+          } catch (error) {
+            notify((error as Error).message)
+          }
+        }}
+      >
+        {[row.status, ...choices].map((s) => (
+          <option value={s} key={s}>
+            {labelStatus(s)}
+            {s === row.status && paid === 'Đã hoàn tiền' ? ' · Đã hoàn tiền' : ''}
+          </option>
+        ))}
+      </select>
+    </span>
   )
 }
 export function Contact({ row }: { row: Row }) {
@@ -107,7 +114,7 @@ export function Contact({ row }: { row: Row }) {
     </div>
   )
 }
-export function OrderEditor({ row }: { row?: Row }) {
+export function OrderEditor() {
   const [, go] = useSearchParams()
   const [catalog] = useCatalog()
 
@@ -117,16 +124,15 @@ export function OrderEditor({ row }: { row?: Row }) {
   const [query, search] = useState(''),
     [brand, setBrand] = useState(''),
     [category, setCategory] = useState('')
-  const [original] = useState(row)
-  const [items, setItems] = useState<OrderLine[]>(() => (row ? lines(row) : []))
-  const [customer, setCustomer] = useState(row?.customer || ''),
+  const [items, setItems] = useState<OrderLine[]>([])
+  const [customer, setCustomer] = useState(''),
     [lookup, setLookup] = useState('')
-  const [details, setDetails] = useState<Record<string, string>>(row || {})
+  const [details, setDetails] = useState<Record<string, string>>({})
   const [error, report] = useState('')
   const addressBook = (id: string) =>
     accounts[id]?.addresses ?? (id === 'customer-demo' ? initialAddresses : [])
   const addresses = addressBook(customer)
-  const [saved, setSaved] = useState(row?.address || '')
+  const [saved, setSaved] = useState('')
   function chooseAddress(detail: string, id: string) {
     setSaved(detail)
     const address = addressBook(id).find((a) => a.detail === detail)
@@ -171,9 +177,6 @@ export function OrderEditor({ row }: { row?: Row }) {
   )
   const usage: Record<string, number> = {}
   const allocated: Record<string, number> = {}
-  // Credit this order's previous allocation before repricing its replacement.
-  const previousUsage: Record<string, number> = JSON.parse(original?.promoUsage || '{}')
-  for (const [key, count] of Object.entries(previousUsage)) allocated[key] = -count
   const priced = items.map((item) => {
     const product = catalog.find((p) => p.id === item.productId)
     const options = product ? variants(product).filter((v) => v.active !== false) : []
@@ -228,12 +231,6 @@ export function OrderEditor({ row }: { row?: Row }) {
       },
     ])
   }
-  if (row && !editable(row.status))
-    return (
-      <p>
-        Đơn đã khóa chỉnh sửa. <button onClick={() => go({})}>Quay lại</button>
-      </p>
-    )
   return (
     <form
       className="commerce order-editor"
@@ -245,17 +242,16 @@ export function OrderEditor({ row }: { row?: Row }) {
         if (!details.name?.trim() || !delivery || !details.phone?.trim())
           return report('Kiểm tra thông tin giao hàng.')
         const next: Row = {
-          ...original,
-          id: original?.id || 'BL-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+          id: 'BL-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
           name: details.name.trim(),
           email: details.email || '',
           phone: details.phone,
           address: delivery,
           customer,
-          token: customer ? '' : original?.token || crypto.randomUUID(),
-          payment: original?.payment || 'COD',
-          date: original?.date || new Date().toLocaleDateString('sv-SE'),
-          status: original?.status || 'Chờ xác nhận',
+          token: customer ? '' : crypto.randomUUID(),
+          payment: 'COD',
+          date: new Date().toLocaleDateString('sv-SE'),
+          status: 'Chờ xác nhận',
           total: String(subtotal + shipping),
           shipping: String(shipping),
           productId: items[0].productId,
@@ -263,7 +259,7 @@ export function OrderEditor({ row }: { row?: Row }) {
           promoUsage: JSON.stringify(usage),
         }
         try {
-          writeOrder(next, original)
+          writeOrder(next)
           confirmOrder(next)
           go({ id: next.id }, { replace: true })
         } catch (err) {
@@ -275,7 +271,7 @@ export function OrderEditor({ row }: { row?: Row }) {
         <button type="button" onClick={() => go({})}>
           <ArrowLeft /> Quay lại
         </button>
-        <h1>{row ? 'Sửa đơn ' + row.id : 'Tạo đơn hàng'}</h1>
+        <h1>Tạo đơn hàng</h1>
       </div>
       <div className="order-columns">
         <section className="admin-panel">
@@ -384,13 +380,10 @@ export function OrderEditor({ row }: { row?: Row }) {
             ))}
           </div>
           <h2>Địa chỉ giao hàng</h2>
-          {(addresses.length > 0 || row?.address) && (
+          {addresses.length > 0 && (
             <label>
               Chọn địa chỉ
               <select value={saved} onChange={(e) => chooseAddress(e.target.value, customer)}>
-                {row?.address && !addresses.some((a) => a.detail === row.address) && (
-                  <option value={row.address}>Địa chỉ trên đơn · {row.address}</option>
-                )}
                 {addresses.map((a) => (
                   <option key={a.id} value={a.detail}>
                     {a.isDefault ? 'Mặc định · ' : ''}
@@ -459,7 +452,7 @@ export function OrderEditor({ row }: { row?: Row }) {
           </h2>
           {error && <p role="alert">{error}</p>}
           <button className="solid" type="submit">
-            {row ? 'Lưu đơn hàng' : 'Tạo đơn hàng'}
+            Tạo đơn hàng
           </button>
         </section>
       </div>
