@@ -57,7 +57,13 @@ function PasswordField({ confirm = false }: { confirm?: boolean }) {
 }
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    const result = new URLSearchParams(location.search).get('oauth')
+    if (result === 'exists') return 'Email đã có tài khoản. Hãy đăng nhập bằng phương thức ban đầu.'
+    if (result === 'email')
+      return 'Chưa nhận được email. Hãy cấp quyền chia sẻ email hoặc đăng ký bằng email.'
+    return result ? 'Đăng nhập chưa thành công. Vui lòng thử lại.' : ''
+  })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [params] = useSearchParams()
@@ -173,13 +179,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             )}
             {mode !== 'otp' && (
               <Input
-                label={mode === 'login' ? 'Tên đăng nhập hoặc email' : 'Địa chỉ email'}
+                label={mode === 'login' ? 'Email' : 'Địa chỉ email'}
                 name="email"
-                type={mode === 'login' ? 'text' : 'email'}
+                type="email"
                 autoComplete={mode === 'login' ? 'username' : 'email'}
-                placeholder={
-                  mode === 'login' ? 'Tên đăng nhập hoặc email của bạn' : 'ban@example.com'
-                }
+                placeholder={mode === 'login' ? 'Email của bạn' : 'ban@example.com'}
                 required
               />
             )}
