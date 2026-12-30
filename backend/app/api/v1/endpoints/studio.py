@@ -1,4 +1,5 @@
 from collections import Counter
+from types import SimpleNamespace
 from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -9,7 +10,6 @@ from app.models.shop import (
     studio_defaults,
     cart_items,
     carts,
-    inventory_history,
     order_history,
     order_items,
     orders,
@@ -17,7 +17,10 @@ from app.models.shop import (
     reservations,
 )
 from app.repositories import cart
+from app.repositories.orders import customer_email
+from app.schemas.cart import Design
 from app.services import cod, studio
+from app.services.order_stock import adjust_stock, lock_skus
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, insert, select, update
@@ -132,32 +135,32 @@ class Line(BaseModel):
     price: int = Field(ge=0)
 
 
+class DirectDesign(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    variantId: int = Field(gt=0, le=2**63 - 1)
+    design: Design
+    price: int = Field(ge=0)
+
+
 class Checkout(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     key: UUID
-    items: list[Line] = Field(min_length=1, max_length=100)
+    items: list[Line] = Field(default_factory=list, max_length=100)
+    direct: DirectDesign | None = None
     name: str = Field(min_length=1, max_length=150)
     phone: str = Field(pattern=r"^[0-9+ ()-]{9,15}$")
     address: str = Field(min_length=3, max_length=500)
     note: str = Field(default="", max_length=255)
 
 
-def lock_skus(db, ids):
-    return {
-        v.id: v
-        for v in db.scalars(
-            select(ProductVariant)
-            .where(ProductVariant.id.in_(ids))
-            .order_by(ProductVariant.id)
-            .with_for_update()
-        )
-    }
-
-
 @router.post("/checkout")
 def checkout(body: Checkout, db: DB, user: Customer):
     uid = int(user["id"])
-    cid = db.scalar(
+    if bool(body.items) == bool(body.direct):
+        raise HTTPException(422, "Chọn thiết kế trực tiếp hoặc các dòng trong giỏ.")
+    if body.direct:
+        customer_email(db, uid, lock=True)
+    cid = None if body.direct else db.scalar(
         select(carts.c.id).where(carts.c.nguoi_dung_id == uid).with_for_update()
     )
     key = "studio-" + str(body.key)
@@ -169,13 +172,21 @@ def checkout(body: Checkout, db: DB, user: Customer):
     if existing:
         return {"id": existing}
     wanted = {i.id: i for i in body.items}
-    lines = db.execute(
-        select(cart_items)
-        .where(cart_items.c.gio_hang_id == cid, cart_items.c.id.in_(wanted))
-        .with_for_update()
-    ).all()
-    if len(lines) != len(body.items) or not any(l.bien_the_day_id or l.bien_the_quan_can_id for l in lines):
-        raise HTTPException(409, "Chọn lại thiết kế trong giỏ hàng.")
+    if body.direct:
+        if not body.direct.design.stringId:
+            raise HTTPException(422, "Chọn dây cho thiết kế.")
+        lines = [SimpleNamespace(
+            bien_the_id=body.direct.variantId, so_luong=1,
+            **studio.configuration(body.direct.design),
+        )]
+    else:
+        lines = db.execute(
+            select(cart_items)
+            .where(cart_items.c.gio_hang_id == cid, cart_items.c.id.in_(wanted))
+            .with_for_update()
+        ).all()
+        if len(lines) != len(body.items) or not any(l.bien_the_day_id or l.bien_the_quan_can_id for l in lines):
+            raise HTTPException(409, "Chọn lại thiết kế trong giỏ hàng.")
     need = Counter()
     for line in lines:
         for sku in studio.components(line):
@@ -212,7 +223,7 @@ def checkout(body: Checkout, db: DB, user: Customer):
                 gripSku=grip.sku if grip else None,
             )
             options = {
-                k: line._mapping[k]
+                k: getattr(line, k)
                 for k in (
                     "bien_the_day_id",
                     "bien_the_quan_can_id",
@@ -223,9 +234,10 @@ def checkout(body: Checkout, db: DB, user: Customer):
                 )
             }
             options.update(**charges, trang_thai_cang_day="CHO_CANG")
-        if (price, line.so_luong) != (wanted[line.id].price, wanted[line.id].quantity):
+        expected = (body.direct.price, 1) if body.direct else (wanted[line.id].price, wanted[line.id].quantity)
+        if (price, line.so_luong) != expected:
             raise HTTPException(
-                409, "Giá hoặc số lượng đã đổi. Hãy kiểm tra lại giỏ hàng."
+                409, "Giá hoặc số lượng đã đổi. Hãy kiểm tra lại lựa chọn."
             )
         subtotal += price * line.so_luong
         details.append(
@@ -275,12 +287,13 @@ def checkout(body: Checkout, db: DB, user: Customer):
         )
     )
     cod.create_cod(db, oid, actor_id=uid)
-    db.execute(
-        delete(cart_items).where(
-            cart_items.c.gio_hang_id == cid, cart_items.c.id.in_(wanted)
+    if not body.direct:
+        db.execute(
+            delete(cart_items).where(
+                cart_items.c.gio_hang_id == cid, cart_items.c.id.in_(wanted)
+            )
         )
-    )
-    cart.touch(db, cid)
+        cart.touch(db, cid)
     db.commit()
     return {"id": code}
 
@@ -433,48 +446,9 @@ def transition(code: str, stage: str, db: DB, user: Customer):
     ):
         raise HTTPException(409, "Cần hoàn tất dịch vụ vợt trước khi giao.")
     if cancel or stage == "DA_XAC_NHAN":
-        need = Counter()
-        for line in lines:
-            for sku in studio.components(line):
-                need[sku] += line.so_luong
-        variants = lock_skus(db, list(need))
-        held = old == "CHO_XAC_NHAN"
-        if db.execute(
-            update(reservations)
-            .where(
-                reservations.c.chi_tiet_don_hang_id.in_([l.id for l in lines]),
-                reservations.c.trang_thai == ("DANG_GIU" if held else "DA_TRU"),
-            )
-            .values(trang_thai="DA_NHA" if cancel else "DA_TRU")
-        ).rowcount != len(lines):
-            raise HTTPException(409, "Kiểm tra lại lượng hàng đã giữ.")
-        if not (cancel and held):
-            for i, qty in need.items():
-                v = variants[i]
-                delta = qty if cancel else -qty
-                if v.stock + delta < 0:
-                    raise HTTPException(409, "Không đủ hàng.")
-                db.execute(
-                    insert(inventory_history).values(
-                        bien_the_id=i,
-                        nguoi_thuc_hien_id=uid,
-                        loai_giao_dich="HOAN" if cancel else "XUAT",
-                        so_luong_truoc=v.stock,
-                        so_luong_thay_doi=delta,
-                        so_luong_sau=v.stock + delta,
-                        ly_do=code,
-                    )
-                )
-                v.stock += delta
+        adjust_stock(db, order, lines, uid, stage, now())
         if cancel:
-            db.execute(
-                update(payments)
-                .where(
-                    payments.c.don_hang_id == order.id,
-                    payments.c.trang_thai == "DANG_CHO",
-                )
-                .values(trang_thai="HET_HAN")
-            )
+            studio.close_pending_cod(db, order.id)
     if stage == "HOAN_THANH" and not db.scalar(
         select(payments.c.id)
         .where(

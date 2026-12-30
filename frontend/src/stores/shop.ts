@@ -68,7 +68,8 @@ export function cartSummary(cart: CartEntry[]) {
   const selected = rows.filter((row) => row.checked).map((row) => row.line)
   const { items, total: subtotal } = priceCart(selected)
   const priced = new Map(items.map((item) => [item.key, item]))
-  const shipping = !items.length || subtotal >= 2_000_000 ? 0 : 30_000
+  const studio = items.some((item) => item.designSummary)
+  const shipping = studio && subtotal < 2_000_000 ? 30_000 : 0
   return {
     rows: rows.map((row) => ({
       ...row,

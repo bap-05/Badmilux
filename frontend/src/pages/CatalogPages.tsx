@@ -3,7 +3,7 @@ import { hiddenCategories } from '../pages/categoryTree'
 import { visibleProducts } from './brandSettings'
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   GitCompareArrows,
   Heart,
@@ -431,6 +431,7 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
     [image, setImage] = useState(0),
     [tab, setTab] = useState('Câu chuyện sản phẩm')
   const { favorites, toggleFavorite, compare, toggleCompare } = useShop()
+  const navigate = useNavigate()
   const saving = useCartSaving()
   const selected =
     product.variants.length === 1
@@ -569,12 +570,26 @@ function ProductDetails({ product, viewFailed }: { product: ProductDetail; viewF
                 </button>
               </div>
               <Button
+                variant={cartApiEnabled ? 'secondary' : 'primary'}
                 disabled={saving || !selected || selected.stock < quantity}
                 onClick={() => selected && addCartItem(product.id, selected, quantity)}
               >
                 <ShoppingBag size={18} /> Thêm vào giỏ hàng
               </Button>
             </div>
+          )}
+          {cartApiEnabled && (
+            <Button
+              className="full-width detail-buy-now"
+              disabled={saving || !selected || selected.stock < quantity}
+              onClick={() => {
+                if (!useShop.getState().userId) return useShop.getState().requestAuth()
+                if (selected)
+                  navigate('/thanh-toan?variantId=' + selected.id + '&quantity=' + quantity)
+              }}
+            >
+              Mua ngay
+            </Button>
           )}
           <div className="detail-actions">
             <button

@@ -1,10 +1,10 @@
-﻿# Kế hoạch của Nôm — Giỏ hàng và Đơn hàng Badmilux
+# Kế hoạch của Nôm — Giỏ hàng và Đơn hàng Badmilux
 
 ## 1. Mốc bàn giao và cách dùng
 
 - Nhánh triển khai **`feature/nom-cart`** tách ngày 29/12/2026 từ [DEV tại `eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995). Mốc rà soát ban đầu là [`f1aec00`](https://github.com/bap-05/Badmilux/commit/f1aec008d80445082e5ecf6d22413e057b832b90) ngày 28/12/2026. PR #7 giỏ hàng đã được gộp vào DEV tại `97bd902`. Nhánh `feature/nom-address` tách từ mốc này.
 - **Tiến độ P1.** Đã nối bốn API giỏ theo SKU với dấu +, Xem nhanh, trang chi tiết, biểu tượng giỏ, giỏ nhanh và trang giỏ. Khách chọn dòng hợp lệ để xem lại ở checkout. API báo giá, tạo đơn và thanh toán còn chờ tích hợp. Cách thử trên MySQL độc lập ở mục 8.
-- **Phạm vi đơn hàng của Nôm chỉ ở phía khách hàng.** Cập nhật theo phân công của Nôm và bản trao đổi `Badmilux-nghiep-vu-don-hang.md` ngày 29/12/2026 của nhóm trưởng. Mục 9 phân biệt các quyết định đã chốt ở câu 6–9 với đề xuất cần duyệt. Mốc báo cáo 08/01/2027.
+- **Nôm phụ trách API đơn hàng cho cả khách hàng và Admin.** Giao diện Admin do bên phụ trách UI tích hợp. Tham chiếu [quy tắc đơn hàng](Badmilux-nghiep-vu-don-hang.md).
 - Tài liệu dùng chung gồm [README](../README.md), [Frontend](../frontend/README.md), [tài khoản và email](../backend/docs/email-account.md), [dịch vụ email](../backend/docs/email-service.md) và [COD](../backend/docs/cod.md).
 
 ### Kiến trúc đã xác minh
@@ -18,12 +18,12 @@
 
 | Người | Trách nhiệm và đầu vào cần thống nhất |
 |---|---|
-| Nôm | Giỏ hàng, sổ địa chỉ, API và nghiệp vụ đơn của khách đăng nhập. Tích hợp dữ liệu checkout và trang kết quả, danh sách và chi tiết đơn của tôi, mua lại, hủy đơn, thử lại Stripe, xác nhận nhận hàng, gửi và theo dõi báo chưa nhận hoặc yêu cầu trả hàng. Không phụ trách màn hình hay API quản lý đơn Admin. |
+| Nôm | Trong đợt này, tạo đơn thông thường phía khách hàng từ giỏ hoặc Mua ngay. Kiểm tra dữ liệu, tính tổng sau ưu đãi, lưu đơn và chi tiết, ghi lịch sử ban đầu, giữ tồn và trả mã đơn, tổng tiền, trạng thái ban đầu. Nam xử lý COD và Stripe. |
 | Anh Quân | Thống nhất với Nôm cách xác thực phiên, xác định tài khoản đang đăng nhập, lấy email tài khoản và kiểm tra trạng thái tài khoản, quyền quản trị. |
 | Ngọc | Phụ trách nghiệp vụ kho. Phối hợp với Nôm và Nam về SKU, tồn khả dụng, thời điểm giữ, trừ, nhả, bù và lịch sử kho. |
 | Nam | Phương thức khả dụng, COD, Stripe, phiên thanh toán, giao dịch, webhook, hoàn tiền và gửi thông báo đơn hàng đến email Nôm đã lưu trong `don_hang.email_nhan`. Chốt hợp đồng sự kiện cập nhật đơn và tồn kho với Nôm. Kết quả Stripe thành công đã xác minh là căn cứ trừ số lượng đã mua khỏi giỏ đúng một lần. |
 | Nhóm trưởng và người phụ trách UI | Phân công các thay đổi giao diện phía khách. Người phụ trách UI chỉnh sửa checkout và trang kết quả nếu cần. Nhóm trưởng duyệt chính sách còn mở và phương án thay đổi dữ liệu. |
-| Người phụ trách đơn hàng Admin | Phụ trách màn hình và thao tác quản trị đơn, tiếp nhận hồ sơ khách gửi và cập nhật kết quả. Thống nhất với Nôm dữ liệu trạng thái, lịch sử và kết quả được phép hiển thị cho khách. |
+| Người phụ trách giao diện đơn hàng Admin | Dùng API quản trị của Nôm và phối hợp thống nhất dữ liệu hiển thị. |
 
 ## 3. Giao diện phía khách hàng và các điểm phối hợp
 
@@ -34,8 +34,8 @@
 | 1 | **Thẻ sản phẩm** · `components/ProductCard.tsx`, `utils/catalogCards.ts` | Dấu + mở hộp chọn khi có nhiều biến thể. Với một biến thể, thêm trực tiếp qua API theo ID và số lượng 1. | Kiểm tra các sản phẩm chỉ có trong catalog API và trường hợp chỉ còn một trong nhiều biến thể có hàng. |
 | 2 | **Xem nhanh** · `components/CartVariant.tsx` | Liên kết cuối hộp là **Xem chi tiết**. Nút Thêm vào giỏ mở hộp chọn khi có nhiều biến thể. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Cả hai dùng chung hộp chọn khi có nhiều biến thể, số lượng 1. Yêu cầu đăng nhập khi khách bấm Mua ngay. |
 | 3 | **Chi tiết sản phẩm** · `/san-pham/:id`, `pages/CatalogPages.tsx` | Thêm vào giỏ gửi đúng ID biến thể và số lượng khách chọn qua API, kể cả sản phẩm ngoài danh mục demo. | Đặt **Mua ngay** cạnh **Thêm vào giỏ**. Dùng selected.id và đúng quantity, kiểm tra đăng nhập khi Mua ngay. Đồng bộ trạng thái hết hàng và bố cục trên điện thoại. |
-| 4 | **Giỏ hàng nhanh** · `layouts/StoreLayout.tsx` | Dùng số lượng, ảnh và giá từ API. Có chọn dòng, sửa số lượng, xóa, cảnh báo tồn kho, tạm tính, phí và tổng dự kiến. | Hiển thị ngay tại từng dòng thông báo hết hàng, số lượng còn lại nếu thiếu tồn hoặc ngừng bán theo mục 5. Cho khách sửa số lượng hoặc xóa. Giữ liên kết Xem giỏ hàng và Tiến hành thanh toán. |
-| 5 | **Trang giỏ hàng** · `/gio-hang`, `pages/CommercePages.tsx` | Đã nối lấy, sửa và xóa dòng, đồng bộ ô chọn và cảnh báo với giỏ nhanh. | Kiểm tra ô tích từng dòng và **Chọn tất cả sản phẩm hợp lệ**. Hiện cảnh báo tồn kho theo dòng, tính tiền hàng, ưu đãi, phí và tổng theo các dòng đã chọn. |
+| 4 | **Giỏ hàng nhanh** · `layouts/StoreLayout.tsx` | Dùng số lượng, ảnh và giá từ API. Có chọn dòng, sửa số lượng, xóa, cảnh báo tồn kho, tổng dự kiến. | Hiển thị ngay tại từng dòng thông báo hết hàng, số lượng còn lại nếu thiếu tồn hoặc ngừng bán theo mục 5. Cho khách sửa số lượng hoặc xóa. Giữ liên kết Xem giỏ hàng và Tiến hành thanh toán. |
+| 5 | **Trang giỏ hàng** · `/gio-hang`, `pages/CommercePages.tsx` | Đã nối lấy, sửa và xóa dòng, đồng bộ ô chọn và cảnh báo với giỏ nhanh. | Kiểm tra ô tích từng dòng và **Chọn tất cả sản phẩm hợp lệ**. Hiện cảnh báo tồn kho theo dòng, tính tiền hàng, ưu đãi và tổng theo các dòng đã chọn. |
 | 6 | **Racket Studio** · `/ca-nhan-hoa`, `pages/ExperiencePages.tsx` | Đã vô hiệu hóa “Thêm thiết kế vào giỏ”. | Giữ nguyên giao diện, lựa chọn tùy chỉnh, xem trước, tính tổng dự kiến cùng mọi chức năng còn lại. Chờ nhóm hoàn thiện và thống nhất DB trước khi tích hợp API. |
 | 7 | **Sổ địa chỉ** · `/tai-khoan/dia-chi`, `pages/AccountPages.tsx`, `components/AddressFields.tsx` | Đã nối lấy danh sách, thêm, sửa, xóa và đặt mặc định. Trên hồ sơ hiển thị số địa chỉ từ API. | Chỉ đặt mặc định khi khách chọn. Khóa xóa địa chỉ mặc định và hướng dẫn đặt địa chỉ khác trước. |
 | 8 | **Đơn hàng của tôi** · `/tai-khoan/don-hang`, `pages/AccountPages.tsx`, `pages/OrderStatus.tsx` | Có bộ lọc trạng thái qua URL và thẻ đơn demo. | Hiển thị đầy đủ trạng thái đơn và thanh toán thực tế, lọc theo dữ liệu Backend và chỉ cho phép các thao tác hợp lệ với từng đơn. |
@@ -44,7 +44,7 @@
 | 11 | **Form yêu cầu hoàn sản phẩm** · mở từ chi tiết đơn | Chưa thấy form yêu cầu hoàn riêng cho khách. | Chọn lý do, tải minh chứng, ghi chú, gửi yêu cầu và theo dõi trạng thái. Cho trả toàn đơn hoặc chọn từng sản phẩm, SKU và số lượng. Nêu rõ khách chịu phí trả khi đổi ý. |
 | 14 | **Menu tài khoản** · `pages/AccountPages.tsx` | Chỉ hiển thị nút **Đăng xuất** gọi `logout()` cho phiên hiện tại. | Kiểm tra trong `frontend/tests/access.spec.ts` rằng nút chỉ gọi `POST /api/v1/auth/logout`. |
 
-**Dữ liệu chung cho hai giỏ.** API cung cấp ảnh, tên, SKU, nhãn, đơn giá, thành tiền, số lượng, tồn và trạng thái từng dòng. Biểu tượng giỏ đếm toàn bộ số lượng. Giỏ nhanh và trang giỏ đồng bộ lựa chọn, tạm tính, cảnh báo theo mục 5 và thao tác tải lại khi lỗi. Phí giao hàng hiện là ước tính của giao diện. Chờ API báo giá để xác nhận phí và ưu đãi.
+**Dữ liệu chung cho hai giỏ.** API cung cấp ảnh, tên, SKU, nhãn, đơn giá, thành tiền, số lượng, tồn và trạng thái từng dòng. Biểu tượng giỏ đếm toàn bộ số lượng. Giỏ nhanh và trang giỏ đồng bộ lựa chọn, tạm tính, cảnh báo theo mục 5 và thao tác tải lại khi lỗi. Đơn thông thường chỉ tính tiền hàng sau ưu đãi. Đơn có thiết kế Racket Studio dùng quy tắc riêng của API Studio.
 
 ### Checkout và trang kết quả đặt hàng
 
@@ -52,7 +52,7 @@
 
 | Trang | Đã xác minh tại mốc rà soát | Phần Nôm tích hợp |
 |---|---|---|
-| Checkout `/thanh-toan` | Hiển thị đúng dòng đã chọn từ giỏ API, giữ lựa chọn khi tải lại. Khóa xác nhận đơn khi dùng giỏ API để tránh tạo đơn demo hoặc xóa sản phẩm. | Kiểm tra phiên, nhận đúng các dòng CART đã chọn hoặc SKU và số lượng BUY_NOW, kể cả giỏ rỗng và khi tải lại. Nối sổ địa chỉ, xử lý lựa chọn lưu, dùng email tài khoản mà không thêm ô nhập. Cấp SKU, chiết khấu, phí, tổng và lỗi theo dòng từ báo giá. Kiểm tra xác nhận, chống gửi lặp và tạo đơn theo mục 5. |
+| Checkout `/thanh-toan` | Hiển thị đúng dòng đã chọn từ giỏ API, giữ lựa chọn khi tải lại. Khóa xác nhận đơn khi dùng giỏ API để tránh tạo đơn demo hoặc xóa sản phẩm. | Kiểm tra phiên, nhận đúng các dòng CART đã chọn hoặc SKU và số lượng BUY_NOW, kể cả giỏ rỗng và khi tải lại. Nối sổ địa chỉ, xử lý lựa chọn lưu, dùng email tài khoản mà không thêm ô nhập. Cấp SKU, chiết khấu, tổng và lỗi theo dòng từ báo giá. Kiểm tra xác nhận, chống gửi lặp và tạo đơn theo mục 5. |
 | Kết quả `/dat-hang-thanh-cong/:id` | Checkout demo điều hướng đến trang này sau khi tạo đơn local. | Tải lại đơn đúng chủ tài khoản. Cung cấp mã đơn, dữ liệu đơn, phương thức và trạng thái thanh toán thật để hiển thị đúng COD chưa thu, Stripe chờ, lỗi hoặc thành công. |
 
 **Phân tách dữ liệu.** Giỏ API dùng `lineId` để sửa và xóa, `variantId` để thêm và `lineTotal` để tính tạm tính theo lựa chọn. Luồng đơn demo vẫn có `registerCheckout` dò SKU bằng chuỗi thuộc tính, useCustomerOrders trộn bản ghi Admin với đơn local. writeOrder tự chỉnh kho, lượt ưu đãi và trạng thái. Không chạy song song các tác động demo này với API thật. Giữ state giao diện, loại dữ liệu nghiệp vụ demo khỏi quá trình khôi phục phiên thật, không ảnh hưởng yêu thích hay so sánh.
@@ -109,17 +109,17 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 
 1. **Đã chốt ở câu 2 mục 9.** Bắt buộc đăng nhập trước khi dùng Mua ngay hoặc đặt hàng. Nếu khách chưa đăng nhập, yêu cầu đăng nhập ngay khi bấm Mua ngay ở Xem nhanh hoặc trang chi tiết, hoặc khi vào checkout từ giỏ. Backend xác thực phiên và kiểm tra tài khoản hoạt động cho cả CART và BUY_NOW. Không nhận userId, quyền, đơn giá, phụ phí hay tổng tiền làm căn cứ từ client.
 2. Ba điểm thêm gọi cùng một hàm và POST /cart/items. Dấu + và Xem nhanh dùng quy tắc đã chốt ở mục 9 và thêm 1. Chi tiết dùng biến thể và số lượng khách đã chọn. Khi đã xác định được SKU, khóa giỏ/dòng khi cộng, xử lý tạo giỏ đồng thời bằng UQ. Với POST kiểm tra lượng hiện có + lượng thêm, PATCH kiểm tra số đích tuyệt đối. Từ chối toàn bộ nếu vượt, trả lượng khả dụng và lý do. Giỏ không giữ tồn. Làm mới cả hai view và badge tổng số lượng sau thao tác, khi đổi tài khoản, mở lại hoặc quay lại tab. Tránh phản hồi cũ ghi đè kết quả mới.
-3. **Thanh toán từ giỏ (CART).** Khách tích từng dòng hoặc dùng **Chọn tất cả sản phẩm hợp lệ** trên trang giỏ. Chỉ chọn các dòng được Backend cho phép thanh toán (`canCheckout`), giữ các dòng hết hàng, thiếu tồn hoặc ngừng bán trong giỏ cùng cảnh báo. Nếu dòng đã tích mất điều kiện, áp dụng quy tắc xử lý ở trên. Khi chưa chọn dòng nào, yêu cầu chọn ít nhất một dòng để tiếp tục. Chỉ gửi `lineId` và số lượng của từng dòng đã chọn khi lấy báo giá và xác nhận đơn. Backend kiểm tra quyền sở hữu, đối chiếu số lượng hiện tại và tính tiền hàng, ưu đãi, phí vận chuyển, tổng thanh toán trên phần đã chọn. Chỉ các dòng này được đưa vào đơn và giữ tồn. Giữ nguyên các dòng chưa chọn.
+3. **Thanh toán từ giỏ (CART).** Khách tích từng dòng hoặc dùng **Chọn tất cả sản phẩm hợp lệ** trên trang giỏ. Chỉ chọn các dòng được Backend cho phép thanh toán (`canCheckout`), giữ các dòng hết hàng, thiếu tồn hoặc ngừng bán trong giỏ cùng cảnh báo. Nếu dòng đã tích mất điều kiện, áp dụng quy tắc xử lý ở trên. Khi chưa chọn dòng nào, yêu cầu chọn ít nhất một dòng để tiếp tục. Chỉ gửi `lineId` và số lượng của từng dòng đã chọn khi lấy báo giá và xác nhận đơn. Backend kiểm tra quyền sở hữu, đối chiếu số lượng hiện tại và tính tiền hàng, ưu đãi và tổng đơn trên phần đã chọn. Chỉ các dòng này được đưa vào đơn và giữ tồn. Giữ nguyên các dòng chưa chọn.
 4. **Mua ngay (BUY_NOW).** Xem nhanh dùng số lượng 1, trang chi tiết dùng số lượng đã chọn. Khi tải lại /thanh-toan phải khôi phục đúng sản phẩm, biến thể và số lượng. Đề xuất giữ nguồn, `variantId` và `quantity` trong tham số trên URL để Backend tra lại sản phẩm từ biến thể và báo giá lại theo phiên đăng nhập. Không đưa thông tin cá nhân lên URL. Nếu dữ liệu thiếu hoặc SKU không còn hợp lệ, báo rõ và yêu cầu chọn lại. Không tự chuyển sang CART. Mở hoặc tải lại checkout không tạo đơn hay giữ tồn. Mua ngay không thêm, sửa hoặc xóa dòng giỏ ở bất kỳ bước nào, kể cả khi giỏ có cùng SKU.
 5. **Sổ địa chỉ.** Dùng chung API của Nôm cho trang tài khoản và checkout. Khi tải xong, điền địa chỉ mặc định nếu khách chưa nhập hoặc chọn địa chỉ khác. Cho phép chọn địa chỉ đã lưu thuộc tài khoản hoặc nhập mới. Chỉ lưu địa chỉ mới và đặt mặc định khi khách chọn rõ từng thao tác.
 6. **Đổi mặc định và xóa.** Backend kiểm tra quyền sở hữu và khóa theo tài khoản trong cùng giao dịch cho cả hai thao tác. Khi đổi, bỏ cờ cũ và đặt cờ mới cùng lúc. Khi xóa, kiểm tra lại trạng thái mới nhất và từ chối nếu địa chỉ đang là mặc định. Khách phải đặt địa chỉ khác làm mặc định trước khi xóa địa chỉ cũ. Nếu chỉ có một địa chỉ và đó là mặc định, khách cần thêm địa chỉ khác rồi đặt làm mặc định. Thao tác sửa thông tin địa chỉ không được gỡ cờ mặc định.
 7. **Thông tin giao hàng.** Kiểm tra ở cả Frontend và Backend tên, điện thoại, mã địa bàn, phường/xã đúng tỉnh/thành, địa chỉ chi tiết và độ dài theo DB. Ghi chú là tùy chọn. Với cả CART và BUY_NOW, email nhận thông báo bắt buộc là email của tài khoản đang đăng nhập. Checkout không thêm ô nhập email và không gửi email trong yêu cầu đặt hàng. Backend tự lấy email từ tài khoản đã xác thực, kể cả khi người nhận hàng là người khác.
-8. **Báo giá.** Trả từng SKU, số lượng, đơn giá, giảm và thành tiền, phí và tổng. Tính tiền nguyên VND, tiền hàng = tổng đơn giá × số lượng, giảm = tổng mức giảm mỗi SP × lượng được giảm. Xác nhận với Ngọc về cộng dồn, giới hạn và làm tròn. Không mặc định phí demo là chính sách thật.
+8. **Báo giá.** Trả từng SKU, số lượng, đơn giá, giảm và thành tiền và tổng. Tính tiền nguyên VND, tiền hàng = tổng đơn giá × số lượng, giảm = tổng mức giảm mỗi SP × lượng được giảm. Xác nhận với Ngọc về cộng dồn, giới hạn và làm tròn. Đơn thông thường có tổng tiền bằng tiền hàng trừ mức giảm.
 
 ### Xác nhận → tạo đơn → thanh toán và kho
 
-1. Chỉ gửi khi bấm **Xác nhận đơn hàng**, đã tích checkbox và chọn phương thức hợp lệ. Giữ cùng khóa cho một ý định qua nhấp đúp, timeout và gửi lại. Khóa nút trong lúc chờ. Server xác thực lại phiên khi khách gửi yêu cầu, sau đó kiểm tra khóa theo tài khoản **trước khi kiểm tra lại các dòng giỏ có thể đã thay đổi**, trả đơn cũ nếu cùng nội dung, từ chối xung đột nếu khác. Đề xuất lưu dấu vân tay yêu cầu chuẩn hóa nếu nhóm duyệt. Khi đụng UQ đồng thời, rollback và đọc lại đơn thắng.
-2. Một service chung cho CART và BUY_NOW. Trong giao dịch khóa dữ liệu nguồn, biến thể theo thứ tự ID ổn định và hạn mức ưu đãi liên quan. Kiểm tra lại số lượng, trạng thái bán, giá, phí, ưu đãi, địa chỉ và khả dụng. Nếu sản phẩm hoặc biến thể ngừng bán, hết hàng hoặc thiếu số lượng, trả lỗi theo dòng kèm số lượng khả dụng. Dừng trước khi tạo đơn hoặc giữ tồn và giữ nguyên giỏ. Nếu các dòng vẫn hợp lệ nhưng giá, phí hoặc ưu đãi thay đổi thì trả báo giá mới và yêu cầu xác nhận lại.
+1. Chỉ gửi khi bấm **Xác nhận đơn hàng**, đã tích checkbox và có thông tin giao hàng hợp lệ. Giữ cùng khóa cho một ý định qua nhấp đúp, timeout và gửi lại. Khóa nút trong lúc chờ. Server xác thực lại phiên khi khách gửi yêu cầu, sau đó kiểm tra khóa theo tài khoản **trước khi kiểm tra lại các dòng giỏ có thể đã thay đổi**, trả đơn cũ nếu cùng nội dung, từ chối xung đột nếu khác. Đề xuất lưu dấu vân tay yêu cầu chuẩn hóa nếu nhóm duyệt. Khi đụng UQ đồng thời, rollback và đọc lại đơn thắng.
+2. Một service chung cho CART và BUY_NOW. Trong giao dịch khóa dữ liệu nguồn, biến thể theo thứ tự ID ổn định và hạn mức ưu đãi liên quan. Kiểm tra lại số lượng, trạng thái bán, giá, ưu đãi, địa chỉ và khả dụng. Nếu sản phẩm hoặc biến thể ngừng bán, hết hàng hoặc thiếu số lượng, trả lỗi theo dòng kèm số lượng khả dụng. Dừng trước khi tạo đơn hoặc giữ tồn và giữ nguyên giỏ. Nếu các dòng vẫn hợp lệ nhưng giá hoặc ưu đãi thay đổi thì trả báo giá mới và yêu cầu xác nhận lại.
 3. Sinh mã server, ghi đầu đơn, dòng chụp tại thời điểm mua, lịch sử đầu tiên, giữ tồn và dữ liệu bàn giao Nam theo hợp đồng. Ghi nhận nguồn checkout và các dòng gốc đã mua để cập nhật giỏ theo quy tắc bên dưới. Lỗi DB rollback toàn bộ. Gọi dịch vụ ngoài sau commit, có cơ chế thử lại theo mã đơn. Không dựng lịch sử từ giá catalog hoặc địa chỉ cá nhân mới.
 4. [Repository catalog](../backend/app/repositories/catalog.py) cộng mọi DANG_GIU theo biến thể, **không lọc het_han_luc**. [Service](../backend/app/services/catalog.py) trả max(tồn vật lý − đang giữ, 0). Không trừ giữ lần nữa từ stock API. Đề xuất ghi DANG_GIU chưa giảm tồn vật lý. Theo đề xuất ở câu 6d, khi cửa hàng xác nhận đơn, cùng giao dịch chuyển DANG_GIU → DA_TRU và giảm vật lý đúng một lần, ghi lịch sử. Hủy trước trừ hoặc hết hạn chuyển DA_NHA, không cộng vật lý. Đã trừ thì chỉ bù một lần khi đủ điều kiện, có dấu vết chống lặp.
 5. **Đã chốt** thử lại Stripe trên cùng đơn trong 30 phút từ khi tạo, không gia hạn khi khách thoát hoặc thanh toán lỗi. COD chậm xác nhận chỉ cảnh báo người phụ trách. **Đề xuất** đối chiếu với Nam trước khi đóng phiên và nhả tồn. Chỉ công nhận thanh toán từ kết quả đã xác minh. Xem câu 6 về tình huống báo muộn.
@@ -174,7 +174,7 @@ Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự ki�
 
 - Cần phiên đăng nhập hợp lệ. Khi ghi, gửi `Origin` được cấu hình cho ứng dụng. Backend lấy chủ giỏ từ phiên, chặn gửi thêm các trường như `userId`, giá hoặc ưu đãi. POST nhận ví dụ `{"variantId": 42, "quantity": 2}` để cộng thêm 2. PATCH nhận `{"quantity": 2}` để đặt số lượng cuối cùng bằng 2. ID và số lượng phải là số nguyên dương.
 - Cả bốn thao tác trả giỏ dạng `{items, totalQuantity, subtotal}`. Mỗi dòng có `lineId`, `variantId`, `slug`, `sku`, `name`, `label`, `image`, `quantity`, `available`, `unitPrice`, `lineTotal`, `canCheckout` và `issueCode`. Giá bán lấy từ biến thể, ảnh ưu tiên đúng SKU rồi tới ảnh sản phẩm. Khi SKU ngừng bán, số lượng khả dụng trả về là 0.
-- `totalQuantity` đếm mọi số lượng đang lưu cho badge. `subtotal` là tổng tiền hàng các dòng đủ điều kiện của toàn giỏ, trước khuyến mãi và phí giao. Khi khách chọn một phần giỏ, chỉ cộng `lineTotal` của các dòng đã chọn và hợp lệ để hiển thị tạm tính. Báo giá cuối cùng của checkout sẽ do Backend tính lại cho đúng phần được chọn sau khi chốt câu 5.
+- `totalQuantity` đếm mọi số lượng đang lưu cho badge. `subtotal` là tổng tiền hàng các dòng đủ điều kiện của toàn giỏ, trước khuyến mãi. Khi khách chọn một phần giỏ, chỉ cộng `lineTotal` của các dòng đã chọn và hợp lệ để hiển thị tạm tính. Báo giá cuối cùng của checkout sẽ do Backend tính lại cho đúng phần được chọn sau khi chốt câu 5.
 
 | Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào → kết quả và mục đích |
 |---|---|---|
@@ -201,16 +201,30 @@ Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự ki�
 | addresses K | DELETE /addresses/{id} | ID thuộc tài khoản → 204 nếu xóa thành công. Trả 409 khi địa chỉ đang mặc định, kèm hướng dẫn đặt địa chỉ khác làm mặc định trước |
 | addresses K | PUT /addresses/{id}/default | ID địa chỉ thuộc tài khoản → chuyển mặc định trong một giao dịch, trả danh sách với đúng một địa chỉ mặc định |
 
-### Các API còn lại đang ở bước đề xuất
+### API đơn hàng đã triển khai
+
+Tiền tố `/api/v1`. Xem [router](../backend/app/api/v1/endpoints/orders.py) và [schema](../backend/app/schemas/orders.py). Danh sách hỗ trợ page, pageSize (1–100), status, q (mã đơn, người nhận, điện thoại), since và until (ngày Việt Nam, bao gồm hai đầu). Chi tiết và danh sách trả version và allowedActions. Dùng ID số của đơn. Sau khi đổi trạng thái hoặc gặp 409, đọc lại chi tiết để lấy phiên bản mới.
+
+Quyền quản trị dùng ADMIN, QUAN_LY và ADMIN_TAM_THOI còn hiệu lực theo đề xuất mục 7. Không cho sửa nội dung hoặc xóa đơn. Xác nhận đơn trừ tồn đã giữ. Hủy trước khi bàn giao nhả giữ hoặc bù tồn trong cùng giao dịch. Khi giao thất bại có thể giao lại hoặc chuyển HOAN_HANG với reason và allReceivedAndResalable=true sau khi đã nhận đủ và kiểm tra toàn bộ. Chưa hỗ trợ trả một phần. Đơn Studio vẫn tạo qua API Studio.
+
+Đơn thường khởi tạo CHO_XAC_NHAN, phí giao hàng bằng 0, chưa áp dụng khuyến mãi hay tạo khoản thanh toán. Hạn giữ ghi 24 giờ, chưa có tác vụ tự nhả. Nam phụ trách thanh toán và hoàn tiền. Khách chỉ hoàn tất đơn đã giao khi có bản ghi thu thành công đúng số tiền.
 
 | Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào → kết quả và mục đích |
 |---|---|---|
-| checkout K | POST /checkout/preview | source CART + items[{lineId,quantity}] chỉ gồm các dòng đã tích hoặc BUY_NOW + items[{variantId,quantity}], địa chỉ nếu có → báo giá và mã phiên bản hoặc lỗi từng dòng nếu không đủ điều kiện thanh toán, không tạo đơn |
-| orders K | POST /orders | Cùng nguồn và danh sách mua đã báo giá, quoteVersion, confirmationKey, addressId thuộc tài khoản hoặc thông tin nhận đã nhập (name, phone, areaCode, detail), note, paymentMethod, confirmed → Backend lấy email từ tài khoản đã xác thực, kiểm tra lại trạng thái bán và tồn trong giao dịch trước khi tạo đơn. Thành công trả mã/ID đơn, tổng, trạng thái đơn và tiền, bước tiếp theo từ Nam |
-| orders K | GET /orders, GET /orders/{id} | status, page, pageSize hoặc ID → danh sách có tổng số hoặc chi tiết của chủ đơn |
-| orders K | POST /orders/{id}/reorder | ID đơn của khách, requestKey chống cộng lặp → kiểm tra từng SKU và thêm các dòng hợp lệ bằng service giỏ. Trả giỏ mới, danh sách đã thêm theo giá hiện tại và lỗi từng dòng kèm tồn khả dụng |
-| orders K | POST /orders/{id}/cancel | reason bắt buộc, version → khách tự hủy trước bàn giao. Nếu đã thu tiền, trả riêng trạng thái xử lý hoàn tiền |
-| orders K | POST /orders/{id}/confirm-receipt | version → chỉ chủ đơn đã đăng nhập xác nhận đã nhận hàng ở DA_GIAO, trả trạng thái đơn, thanh toán và quyền mới, không suy ra đã thu COD |
+| checkout K | POST /checkout/preview | source CART + items[{lineId,quantity}] hoặc BUY_NOW + items[{variantId,quantity}] → báo giá và quoteVersion |
+| orders K | POST /orders | Cùng nguồn và danh sách mua đã báo giá, quoteVersion, confirmationKey, addressId thuộc tài khoản hoặc thông tin nhận đã nhập (name, phone, areaCode, detail), note, confirmed → Backend lấy email từ tài khoản đã xác thực, kiểm tra lại trạng thái bán và tồn trong giao dịch trước khi tạo đơn. Thành công trả mã/ID đơn, tổng tiền và trạng thái ban đầu |
+| orders K | GET /orders, GET /orders/{id}, GET /orders/{id}/history | Danh sách, chi tiết và lịch sử của chủ đơn. Ẩn người xử lý và lý do nội bộ. |
+| orders K | POST /orders/{id}/reorder | requestKey UUID → giỏ hiện tại, added gồm ID dòng đơn đã thêm, issues gồm lỗi từng dòng. Nếu đã thêm thành công một phần hoặc toàn bộ, cùng khóa trả replayed=true và không cộng lại. Khóa được ghi thành sự kiện giữ nguyên trạng thái, ẩn khỏi lịch sử hiển thị. |
+| orders K | POST /orders/{id}/cancel | reason và version → hủy trước bàn giao |
+| orders K | POST /orders/{id}/confirm-receipt | version → HOAN_THANH khi đủ điều kiện |
+| Admin | POST /admin/orders/preview, POST /admin/orders | customerId và items[{variantId,quantity}]. Khi tạo cần thêm thông tin xác nhận và địa chỉ như POST /orders. |
+| Admin | GET /admin/orders, GET /admin/orders/{id}, GET /admin/orders/{id}/history | Danh sách toàn hệ thống, chi tiết hoặc lịch sử gồm người xử lý và lý do |
+| Admin | PATCH /admin/orders/{id}/status | version, status và reason (bắt buộc khi DA_HUY, GIAO_THAT_BAI, HOAN_HANG). Không cho Admin xác nhận nhận hàng thay khách. |
+
+### Hồ sơ hậu mãi đang đề xuất
+
+| Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào và kết quả |
+|---|---|---|
 | order_requests K | POST /orders/{id}/requests | type, requestKey, description khi báo chưa nhận hoặc reason và note khi yêu cầu hoàn, tham chiếu tệp minh chứng, items[{orderItemId,quantity}] khi trả theo SKU và số lượng → hồ sơ chờ. Với báo chưa nhận, kiểm tra chủ đơn đã đăng nhập và trạng thái DA_GIAO |
 | order_requests K | GET /orders/{id}/requests | ID đơn → mã hồ sơ, trạng thái, tiến độ, minh chứng và kết luận mà chủ đơn được phép xem |
 
@@ -220,16 +234,18 @@ Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự ki�
 
 GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `NOT_FOR_SALE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK` hoặc null. Khi thêm/sửa vượt tồn hoặc ngừng bán, HTTP 409 trả `detail` gồm `message`, `variantId`, `lineId` (có thể null), `issueCode` và `available`. Đề xuất dùng cùng cách báo lỗi cho báo giá và đặt hàng.
 
-401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe. Chỉ tích hợp API Racket Studio sau khi nhóm hoàn thiện và thống nhất DB. Trong thời gian chờ, đã vô hiệu hóa nút thêm thiết kế vào giỏ để chặn cả API giỏ thường lẫn addToCart demo.
+401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe.
 
 ## 8. Thứ tự triển khai và nghiệm thu
+
+**Phạm vi đợt này** — API P2–P4 cho khách và xử lý đơn cho Admin. P5 còn chờ phương án dữ liệu. Các quy tắc thanh toán và kiểm thử giao dịch bên dưới là tài liệu phối hợp với Nam.
 
 | Giai đoạn | Phụ thuộc và kết quả cần đạt |
 |---|---|
 | P0 — Chốt phạm vi | Rà DEV và phân công các hạng mục UI phía khách ở mục 3. Xác định dữ liệu người phụ trách UI cần cho checkout và trang kết quả. Chốt các câu hỏi liên quan đến từng giai đoạn ở mục 9. Thống nhất xác thực phiên, quyền và cách lấy email tài khoản với Anh Quân, kho/giá với Ngọc, thanh toán với Nam. Chuẩn bị MySQL thử nghiệm độc lập, kiểm tra đúng đích trước mọi thao tác ghi. |
 | P1 — Giỏ thật | Sau xác thực và định danh SKU. Kiểm tra model với migration trên DB thử, API giỏ và kiểm thử đồng thời trước, sau đó nối ba nút, drawer, badge và trang giỏ. Đồng bộ lựa chọn theo dòng và hỗ trợ chọn tất cả dòng hợp lệ trên trang giỏ. Kiểm tra cảnh báo, thao tác sửa/xóa và chặn dòng không hợp lệ trên cả hai giao diện. Tạm vô hiệu hóa nút thêm thiết kế Studio vào giỏ, giữ các chức năng còn lại. |
-| P2 — Sổ địa chỉ và báo giá | Đã nối năm thao tác sổ địa chỉ và danh mục mã địa bàn vào trang tài khoản và checkout. Hoàn thiện kiểm tra thông tin giao hàng, ưu đãi, phí và preview. Khôi phục lựa chọn Mua ngay khi tải lại. Với CART, chỉ báo giá các dòng đã tích. Nghiệm thu chưa có đơn khi chỉ xem. |
-| P3 — Tạo đơn | Sau P2 và quy tắc kho/tiền. Lưu địa chỉ và email tài khoản trên đơn, phối hợp với Nam kiểm tra người nhận thông báo. Giao dịch, chống trùng, ảnh chụp, hết hạn, kết quả COD và Stripe với Nam. Nôm nối dữ liệu thật vào trang kết quả, phối hợp với người phụ trách UI khi cần thay đổi cách hiển thị. Kiểm thử thay đổi tồn và trạng thái bán sau báo giá, trước khi xác nhận. Kiểm thử trừ giỏ đúng thời điểm theo nguồn và phương thức, kể cả khi gửi lại yêu cầu hoặc webhook. |
+| P2 — Sổ địa chỉ và báo giá | Đã nối năm thao tác sổ địa chỉ và danh mục mã địa bàn vào trang tài khoản và checkout. Hoàn thiện kiểm tra thông tin giao hàng, ưu đãi và tổng tiền trước khi đặt. Khôi phục lựa chọn Mua ngay khi tải lại. Với CART, chỉ báo giá các dòng đã tích. Nghiệm thu chưa có đơn khi chỉ xem. |
+| P3 — Tạo đơn | Kiểm tra tài khoản, địa chỉ, giá và tồn. Trong một giao dịch, tạo đơn, lưu chi tiết, ghi lịch sử ban đầu và giữ tồn. Chống tạo trùng khi gửi lại. Trả mã đơn, tổng tiền và trạng thái ban đầu cho Nam. |
 | P4 — Đơn hàng của khách | Sau P3. Danh sách, bộ lọc, chi tiết, lịch sử, quyền thao tác, thử lại Stripe, hủy trước bàn giao, xác nhận nhận hàng và Mua lại. |
 | P5 — Hậu mãi phía khách | Sau khi duyệt chính sách và phương án dữ liệu. Nối hai form, chọn dòng và số lượng trả, gửi minh chứng, theo dõi kết quả xử lý và hoàn tiền. Phối hợp kiểm thử với bên Admin, Nam và Ngọc. |
 
@@ -304,9 +320,9 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 - [ ] Lần lượt cho sản phẩm và riêng biến thể ngừng bán, kể cả khi còn SKU khác bán được. GET /cart vẫn trả dòng gốc. Cả hai giao diện hiện “Sản phẩm không còn được bán”, cho xóa, không đổi SKU hay cho thanh toán dòng đó.
 - [ ] Để một dòng lỗi cạnh một dòng hợp lệ. Thử sửa hoặc xóa từ từng giao diện, kiểm tra đồng bộ khi mở lại. Nếu SKU được bán lại và đủ tồn, tải lại giỏ phải gỡ cảnh báo và giữ số lượng đã lưu.
 - [ ] Thay đổi tồn hoặc ngừng bán giữa lúc lấy giỏ và cập nhật, giữa cập nhật và báo giá, rồi giữa báo giá và xác nhận. Gọi trực tiếp API với dòng không hợp lệ để kiểm tra Backend từ chối, trả đúng dòng và tồn mới. Xác nhận thất bại phải giữ nguyên giỏ, không tạo đơn, giữ tồn hay khởi tạo thanh toán.
-- [ ] Drawer, trang, badge trùng sau thêm/sửa/xóa/reload/đổi tài khoản. Kiểm tra ảnh, phí, ưu đãi giới hạn, tổng, hai liên kết và giỏ rỗng. Kiểm tra chọn tất cả với giỏ có cả dòng hợp lệ và dòng lỗi, rồi giỏ không có dòng hợp lệ. Chỉ cộng tiền các dòng hợp lệ đã chọn.
+- [ ] Drawer, trang, badge trùng sau thêm/sửa/xóa/reload/đổi tài khoản. Kiểm tra ảnh, ưu đãi giới hạn, tổng, hai liên kết và giỏ rỗng. Kiểm tra chọn tất cả với giỏ có cả dòng hợp lệ và dòng lỗi, rồi giỏ không có dòng hợp lệ. Chỉ cộng tiền các dòng hợp lệ đã chọn.
 - [ ] Racket Studio vẫn hiển thị nút “Thêm thiết kế vào giỏ” ở trạng thái vô hiệu hóa. Kiểm tra bằng chuột và bàn phím, giỏ và badge giữ nguyên, không gọi API giỏ hoặc hàm thêm demo. Thử đổi vợt, dây, màu, mức căng và quấn cán, kiểm tra xem trước và tổng dự kiến. Đã cập nhật kỳ vọng về nút này trong `frontend/tests/storefront.spec.ts`.
-- [ ] Chọn A và bỏ chọn B trên trang giỏ, mở giỏ nhanh và kiểm tra tổng tiền, sau đó quay lại trang giỏ và đổi lựa chọn. Chỉ tính tiền, ưu đãi, phí, tạo dòng đơn và giữ tồn cho phần đã tích. Thử bỏ chọn hết, dòng đang chọn chuyển sang hết hàng và bỏ chọn dòng lỗi để mua phần hợp lệ.
+- [ ] Chọn A và bỏ chọn B trên trang giỏ, mở giỏ nhanh và kiểm tra tổng tiền, sau đó quay lại trang giỏ và đổi lựa chọn. Chỉ tính tiền, ưu đãi, tạo dòng đơn và giữ tồn cho phần đã tích. Thử bỏ chọn hết, dòng đang chọn chuyển sang hết hàng và bỏ chọn dòng lỗi để mua phần hợp lệ.
 - [ ] Mua lại đơn có SKU đổi giá, hết hàng, ngừng bán và thiếu tồn do đã có sẵn trong giỏ. Chỉ thêm các dòng đủ điều kiện theo giá hiện tại, báo từng lỗi, giữ nguyên các dòng khác. Thử khi tất cả đều lỗi và khi gửi lại cùng requestKey. Khách được sửa và chọn lại trước khi đặt.
 - [ ] Mua ngay từ Xem nhanh và chi tiết khi giỏ rỗng hoặc đã có cùng SKU. Tải lại checkout vẫn đúng sản phẩm, biến thể và số lượng. Thử giá hoặc tồn thay đổi trước khi tải lại. Quay lại, hủy, đặt COD và trả Stripe thành công đều giữ nguyên giỏ. Preview không ghi đơn/giữ tồn.
 - [ ] Từ trang tài khoản, thêm, sửa, lấy danh sách và xóa địa chỉ thường. Kiểm tra mã địa bàn và địa chỉ chi tiết khi tải lại, khi chọn địa chỉ tại checkout và khi gặp địa chỉ cũ thiếu mã. Thử mã sai hoặc phường/xã không thuộc tỉnh đã chọn.
@@ -357,7 +373,7 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 
 **Nhóm trưởng và Ngọc**
 
-- **5a.** Bản demo tính phí 30.000 đ và miễn phí từ 2.000.000 đ. Nhóm giữ quy tắc này hay tính phí theo địa bàn? Nếu có ngưỡng miễn phí, xét tiền các dòng đã chọn trước hay sau giảm giá?
+- **5a.** Đơn thông thường dùng `phi_van_chuyen = 0` và không hiển thị dòng phí giao hàng. Tổng đơn bằng tiền hàng sau ưu đãi.
 - **5b.** Khi cùng một SKU được hưởng ưu đãi theo biến thể, sản phẩm và toàn cửa hàng, áp dụng ưu đãi nào trước? Có cộng dồn không và làm tròn tiền giảm thế nào?
 - **5c.** Hạn mức khuyến mãi được giữ hoặc trừ ở bước nào với COD và Stripe? Nếu chỉ còn đủ ưu đãi cho một phần số lượng, phần còn lại tính giá thường hay yêu cầu khách chọn lại? Khi hủy hoặc hết hạn đơn, trả lại hạn mức thế nào?
 
