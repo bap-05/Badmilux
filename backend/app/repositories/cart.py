@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
 from app.models.shop import cart_items, carts
+from app.repositories.catalog import visible_category_ids
 
 
 def get_or_create_cart_for_update(session: Session, owner_id: int) -> int:
@@ -52,7 +53,8 @@ def variant_details():
             ProductVariant.price, ProductVariant.stock, Product.id.label("product_id"),
             Product.slug, Product.name, Category.name.label("category"), Product.specifications,
             ProductVariant.color, ProductVariant.specifications.label("options"),
-            and_(ProductVariant.active, Product.active, Brand.active, Category.active).label("on_sale"),
+            and_(ProductVariant.active, Product.active, Brand.active,
+                 Category.id.in_(visible_category_ids())).label("on_sale"),
         )
         .select_from(ProductVariant)
         .join(Product, Product.id == ProductVariant.product_id)

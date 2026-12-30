@@ -1,42 +1,42 @@
 import { ImageEditor } from './AdminImages'
-import { brandKey, mergeBrands, settings, demoBrands, type Brand } from './brandSettings'
+import { useAdminCatalog, type AdminBrand } from '../services/adminCatalog'
+import { productError } from '../services/adminProducts'
+import { DeleteCatalogEntry } from './DeleteCatalogEntry'
 import './BrandDialog.css'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Search, Plus, Eye, EyeOff, Pencil, ExternalLink, Package } from 'lucide-react'
 import './BrandList.css'
-import { useCatalog } from './adminData'
 import { DataTable } from '../components/ui'
-import { fetchBrands, type CatalogBrand } from '../services/catalog'
 
 export function AdminBrands() {
-  const [result, setResult] = useState<CatalogBrand[] | 'error' | null>(
-    import.meta.env.VITE_API_BASE_URL ? null : demoBrands,
-  )
-  const [editing, setEditing] = useState<Brand | null>(null)
+  const {
+    entries: all,
+    loading,
+    error: loadError,
+    reload,
+    save: saveBrand,
+    remove,
+  } = useAdminCatalog('brands')
+  const [editing, setEditing] = useState<AdminBrand | null>(null)
   const [confirming, confirm] = useState(false)
   const [word, typeWord] = useState('')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
-  function open(b: Brand) {
+  function open(b: AdminBrand) {
     setEditing(b)
     confirm(false)
     typeWord('')
     fail('')
   }
-  const all = Array.isArray(result) ? mergeBrands(result) : []
-  function save() {
+  async function save() {
     if (!editing || busy) return
     const name = editing.name.trim()
     if (
       !name ||
-      all.some(
-        (x) =>
-          x.original !== editing.original &&
-          [x.name, x.original].some((n) => n.toLowerCase() === name.toLowerCase()),
-      )
+      all.some((x) => x.id !== editing.id && x.name.toLowerCase() === name.toLowerCase())
     )
       return fail('Tên thương hiệu trống hoặc đã tồn tại.')
-    if (!editing.active && all.find((x) => x.original === editing.original)?.active) {
+    if (!editing.active && all.find((x) => x.id === editing.id)?.active) {
       if (!confirming) {
         fail('')
         confirm(true)
@@ -44,47 +44,33 @@ export function AdminBrands() {
       }
       if (word !== 'confirm') return
     }
+    wait(true)
+    fail('')
     try {
-      localStorage.setItem(
-        brandKey,
-        JSON.stringify([
-          ...settings().filter((x) => x.original !== editing.original),
-          { ...editing, name, original: editing.original || name },
-        ]),
-      )
+      await saveBrand(editing.id, {
+        name,
+        logoUrl: editing.logoUrl,
+        active: editing.active,
+        description: editing.description,
+      })
       setEditing(null)
-    } catch {
-      fail('Không thể lưu. Hãy thử logo nhỏ hơn hoặc kiểm tra bộ nhớ trình duyệt.')
+      setSearch('')
+      setFilter(0)
+    } catch (err) {
+      fail(productError(err))
+    } finally {
+      wait(false)
     }
   }
   const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    if (!import.meta.env.VITE_API_BASE_URL) {
-      return
-    }
-    const controller = new AbortController()
-    fetchBrands(controller.signal)
-      .then((brands) => {
-        if (!controller.signal.aborted) setResult(brands)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setResult('error')
-      })
-    return () => controller.abort()
-  }, [])
-
-  const [catalog] = useCatalog()
   const [filter, setFilter] = useState(0)
   const active = all.filter((b) => b.active).length
   const query = search.trim().toLocaleLowerCase('vi')
-  const brands = Array.isArray(result)
-    ? all.filter(
-        (brand) =>
-          (filter === 0 || brand.active === (filter === 1)) &&
-          brand.name.toLocaleLowerCase('vi').includes(query),
-      )
-    : []
+  const brands = all.filter(
+    (brand) =>
+      (filter === 0 || brand.active === (filter === 1)) &&
+      brand.name.toLocaleLowerCase('vi').includes(query),
+  )
 
   return (
     <div className="brand-manager">
@@ -95,11 +81,11 @@ export function AdminBrands() {
         </div>
         <button
           className="solid"
-          disabled={!Array.isArray(result)}
+          disabled={loading || !!loadError}
           onClick={() =>
             open({
-              id: 'B-' + crypto.randomUUID().slice(0, 6),
-              original: '',
+              id: 0,
+              productCount: 0,
               name: '',
               description: '',
               logoUrl: null,
@@ -114,26 +100,26 @@ export function AdminBrands() {
         <dialog
           className="catalog-popup"
           aria-label={
-            confirming ? 'Xác nhận ẩn' : editing.original ? 'Sửa thương hiệu' : 'Thêm thương hiệu'
+            confirming ? 'Xác nhận ẩn' : editing.id ? 'Sửa thương hiệu' : 'Thêm thương hiệu'
           }
           ref={(d) => {
             if (d && !d.open) d.showModal()
           }}
-          onCancel={() => setEditing(null)}
+          onCancel={(e) => (busy ? e.preventDefault() : setEditing(null))}
         >
           <form
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault()
-              save()
+              void save()
             }}
           >
             {confirming ? (
               <>
                 <h2>Ẩn thương hiệu {editing.name}?</h2>
                 <p>
-                  Toàn bộ sản phẩm và biến thể của {editing.original} sẽ bị ẩn khỏi danh mục cửa
-                  hàng trên trình duyệt này. Dữ liệu kho vẫn được giữ nguyên.
+                  Toàn bộ sản phẩm và biến thể của {editing.name} sẽ bị ẩn trên cửa hàng. Dữ liệu
+                  kho vẫn được giữ nguyên.
                 </p>
                 <label>
                   Nhập <strong>confirm</strong> để tiếp tục
@@ -146,7 +132,7 @@ export function AdminBrands() {
               </>
             ) : (
               <>
-                <h2>{editing.original ? 'Sửa thương hiệu' : 'Thêm thương hiệu'}</h2>
+                <h2>{editing.id ? 'Sửa thương hiệu' : 'Thêm thương hiệu'}</h2>
                 <label>
                   Tên thương hiệu
                   <input
@@ -165,6 +151,7 @@ export function AdminBrands() {
                 </label>
                 <ImageEditor
                   single
+                  remote
                   items={editing.logoUrl ? [editing.logoUrl] : []}
                   busy={busy}
                   wait={wait}
@@ -186,7 +173,7 @@ export function AdminBrands() {
             )}
             {error && <p role="alert">{error}</p>}
             <div className="linebar">
-              <button type="button" onClick={() => setEditing(null)}>
+              <button type="button" disabled={busy} onClick={() => setEditing(null)}>
                 Hủy
               </button>
               <button className="solid" disabled={busy || (confirming && word !== 'confirm')}>
@@ -197,9 +184,13 @@ export function AdminBrands() {
         </dialog>
       )}
       <section className="admin-panel">
-        {result === null && <p role="status">Đang tải thương hiệu…</p>}
-        {result === 'error' && <p role="alert">Chưa tải được thương hiệu. Hãy tải lại trang.</p>}
-        {Array.isArray(result) && (
+        {loading && <p role="status">Đang tải thương hiệu…</p>}
+        {loadError && (
+          <p role="alert">
+            {loadError} <button onClick={() => void reload()}>Thử lại</button>
+          </p>
+        )}
+        {!loading && !loadError && (
           <>
             <div className="brand-tools">
               <div className="brand-tabs">
@@ -240,7 +231,7 @@ export function AdminBrands() {
                   <td>
                     <span className="brand-count">
                       <Package size={16} />
-                      {catalog.filter((p) => p.brand === b.original || p.brand === b.name).length}
+                      {b.productCount}
                     </span>
                   </td>
                   <td>
@@ -274,6 +265,7 @@ export function AdminBrands() {
                         {b.active ? <EyeOff size={15} /> : <Eye size={15} />}
                         {b.active ? 'Ẩn' : 'Hiện lại'}
                       </button>
+                      <DeleteCatalogEntry name={b.name} remove={() => remove(b.id)} />
                     </div>
                   </td>
                 </tr>
@@ -281,7 +273,7 @@ export function AdminBrands() {
             </DataTable>
             {!brands.length && <p className="table-empty">Không tìm thấy thương hiệu phù hợp.</p>}
             <footer>
-              {brands.length} / {all.length} thương hiệu · Thay đổi được lưu trên trình duyệt này
+              {brands.length} / {all.length} thương hiệu
             </footer>
           </>
         )}

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.catalog import Brand, Category
 from app.models.home import banner_slides, banners, slide_products
+from app.repositories.catalog import visible_category_ids
 from app.schemas.catalog import BrandResponse
 from app.schemas.home import HomeResponse, PublishedBanner, PublishedSlide
 from app.services import catalog
@@ -43,7 +44,9 @@ def get_home(session: Session) -> HomeResponse:
     return HomeResponse(
         banner=get_published_banner(session, {product.product_id: product.id for product in products}),
         products=products,
-        categories=list(session.scalars(select(Category.name).where(Category.active.is_(True)).order_by(Category.id))),
+        categories=list(session.scalars(
+            select(Category.name).where(Category.id.in_(visible_category_ids())).order_by(Category.id)
+        )),
         brands=[BrandResponse.model_validate(brand) for brand in session.scalars(
             select(Brand).where(Brand.active.is_(True)).order_by(Brand.name)
         )],

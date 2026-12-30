@@ -6,11 +6,23 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 
+def visible_category_ids():
+    # Starting at visible roots preserves a child's own state when its parent is hidden.
+    tree = select(Category.id).where(
+        Category.parent_id.is_(None), Category.active.is_(True)
+    ).cte("visible_categories", recursive=True)
+    tree = tree.union_all(
+        select(Category.id).join(tree, Category.parent_id == tree.c.id)
+        .where(Category.active.is_(True))
+    )
+    return select(tree.c.id)
+
+
 def public_products():
     return select(Product).where(
         Product.active.is_(True),
         Product.brand.has(Brand.active.is_(True)),
-        Product.category.has(Category.active.is_(True)),
+        Product.category_id.in_(visible_category_ids()),
         Product.variants.any(ProductVariant.active.is_(True)),
     )
 

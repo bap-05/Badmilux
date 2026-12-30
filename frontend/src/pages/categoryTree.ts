@@ -10,6 +10,7 @@ export function ancestors(row: AdminRow, rows: AdminRow[]) {
   return path
 }
 export function hiddenCategories() {
+  if (import.meta.env.VITE_API_BASE_URL) return new Set<string>()
   const rows: AdminRow[] = JSON.parse(localStorage.getItem(categoryKey) || '[]')
   const hidden = rows.filter((r) => r.status === 'Ẩn')
   return new Set(
