@@ -1,3 +1,9 @@
+from app.api.v1.endpoints.admin_banner import router as banner_router
+from app.api.v1.endpoints.payment_methods import router as payment_methods_router
+from app.api.v1.endpoints.admin_promotions import router as promotions_router
+from app.api.v1.endpoints.admin_notifications import router as notifications_router
+from app.api.v1.endpoints.favorites import router as favorites_router
+from app.api.v1.endpoints.admin_overview import router as overview_router
 from app.api.v1.endpoints.account import email_router as account_router
 from app.api.v1.endpoints.addresses import router as address_router
 from app.api.v1.endpoints import admin_catalog
@@ -8,6 +14,8 @@ from app.api.v1.endpoints.brands import router as brands_router
 from app.api.v1.endpoints.cart import router as cart_router
 from app.api.v1.endpoints.catalog import router as catalog_router
 from app.api.v1.endpoints.cod import router as cod_router
+from app.api.v1.endpoints.stripe_sandbox import router as stripe_test_router
+from app.api.v1.endpoints.stripe_orders import router as stripe_order_router
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.home import router as home_router
 from app.api.v1.endpoints.studio import router as studio_router
@@ -16,6 +24,12 @@ from app.api.v1.endpoints.team_security import router as security_router
 from fastapi import APIRouter, Depends
 
 router = APIRouter()
+router.include_router(banner_router, prefix="/admin/banner", tags=["admin banner"])
+router.include_router(payment_methods_router, tags=["payment methods"])
+router.include_router(promotions_router, prefix="/admin/promotions", tags=["admin promotions"])
+router.include_router(notifications_router, prefix="/admin/notifications", tags=["admin notifications"])
+router.include_router(favorites_router, prefix="/favorites", tags=["favorites"])
+router.include_router(overview_router, prefix="/admin", tags=["admin overview"])
 router.include_router(studio_router, prefix="/studio", tags=["studio"])
 router.include_router(admin_catalog.public, tags=["categories"])
 router.include_router(admin_catalog.router, prefix="/admin", tags=["admin catalog"])
@@ -35,3 +49,7 @@ router.include_router(
     account_router, dependencies=[Depends(guard)], prefix="/auth", tags=["auth"]
 )
 router.include_router(auth_router, prefix="/auth", tags=["auth"])
+
+router.include_router(stripe_test_router, prefix="/stripe-test", tags=["stripe-test"])
+
+router.include_router(stripe_order_router, prefix="/payments/stripe", tags=["stripe-orders"])

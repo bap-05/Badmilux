@@ -20,6 +20,7 @@
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.57.0",
     "react-router-dom": "^7.6.2",
+    "write-excel-file": "^2.3.10",
     "zod": "^4.6.7",
     "zustand": "^5.0.5"
   },

@@ -43,7 +43,10 @@ export function ProductCard({ product }: { product: CardProduct }) {
   const campaign = usePromotion()
   const saving = useCartSaving()
   const { favorites, toggleFavorite, toggleCompare, compare } = useShop()
-  const key = favoriteKey(
+  const savedVariant = product.variantId == null && import.meta.env.VITE_API_BASE_URL
+    ? favorites.find((item) => item.startsWith(product.id + '#'))
+    : undefined
+  const key = savedVariant ?? favoriteKey(
     product.id,
     product.variantId ?? 0,
     product.defaultVariantId ?? 0,

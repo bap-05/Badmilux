@@ -25,7 +25,7 @@ jobs:
           MYSQL_DATABASE: badmilux_ci
           MYSQL_USER: badmilux_ci
           MYSQL_PASSWORD: badmilux-ci-only
-          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_ROOT_PASSWORD: badmilux-ci-root-only
         ports:
           - 3306:3306
         options: >-
@@ -47,6 +47,11 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r requirements.txt
+      - name: Allow trigger creation in CI MySQL
+        run: >-
+          docker exec -e MYSQL_PWD=badmilux-ci-root-only
+          ${{ job.services.mysql.id }}
+          mysql -uroot -e "SET GLOBAL log_bin_trust_function_creators = 1"
       - name: Migrate and seed a clean database
         run: |
           alembic upgrade head

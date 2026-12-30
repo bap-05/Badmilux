@@ -356,3 +356,9 @@ payment_settings = table(
     fk("nguoi_cap_nhat_id","nguoi_dung",nullable=True), timestamp("ngay_cap_nhat"),
     CheckConstraint("trang_thai IN (0,1) AND (phuong_thuc='STRIPE' OR (phuong_thuc='COD' AND trang_thai=1))",name="ck_cod_enabled"),
 )
+
+
+payment_drafts = table(
+    "phuong_thuc_du_kien", Column("ma", String(20), primary_key=True),
+    Column("ten", String(100), nullable=False), fk("nguoi_tao_id", "nguoi_dung"),
+)

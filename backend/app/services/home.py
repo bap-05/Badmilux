@@ -11,9 +11,9 @@ from app.schemas.home import HomeResponse, PublishedBanner, PublishedSlide
 from app.services import catalog
 
 
-def get_published_banner(session: Session, product_slugs: dict[int, str]) -> PublishedBanner | None:
+def get_published_banner(session: Session, product_slugs: dict[int, str], key: str = "trang-chu") -> PublishedBanner | None:
     banner = session.execute(select(banners).where(
-        banners.c.ma_banner == "trang-chu", banners.c.da_xuat_ban.is_(True),
+        banners.c.ma_banner == key, banners.c.da_xuat_ban.is_(key == "trang-chu"),
     )).mappings().one_or_none()
     if banner is None:
         return None

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+import type { Page } from '@playwright/test'
 import type { CartLine } from '../src/types/shop'
 
 const racket = {
@@ -37,7 +38,7 @@ async function openCart(page: Page, cart: CartLine[] = [racket, second, grip]) {
   await page.route('**/api/v1/**', (route) => {
     if (route.request().url().endsWith('/auth/session'))
       return route.fulfill({ json: { identity } })
-    return route.abort()
+    return route.fallback()
   })
   await page.addInitScript(
     ({ cart, identity }) => {
@@ -49,7 +50,7 @@ async function openCart(page: Page, cart: CartLine[] = [racket, second, grip]) {
           name: identity.name,
           phone: '0900000000',
           isDefault: true,
-          detail: '12 Đường thử',
+          detail: '12 Đường thử, Phường An Cựu, Thành phố Huế',
         },
       ]
       const accounts = { [identity.id]: { cart, addresses, orders: [], profile: identity } }

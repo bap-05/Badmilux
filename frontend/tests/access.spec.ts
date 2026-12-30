@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { submitLogin, test, expect } from './fixtures'
+import type { Page } from '@playwright/test'
 
 test('admin login opens dashboard and storefront exposes the admin entry', async ({ page }) => {
   await page.goto('/dang-nhap')
@@ -14,10 +15,7 @@ test('admin login opens dashboard and storefront exposes the admin entry', async
 })
 
 async function login(page: Page, username = 'minhanh') {
-  await page.getByLabel('Tên đăng nhập hoặc email').fill(username)
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('Badmilux123')
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(page.locator('.auth-fields')).toHaveCount(0)
+  await submitLogin(page, username === 'admin' ? 'admin@example.test' : 'buyer@example.test')
 }
 
 test('guest routes are gated and customer cannot open admin', async ({ page }) => {
@@ -54,7 +52,7 @@ test('guest add-to-cart asks for login, restores route, logout hides data', asyn
   await page.goto('/tai-khoan')
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page).toHaveURL(/dang-nhap/)
-  await page.getByRole('button', { name: 'Google', exact: true }).click()
+  await submitLogin(page, 'other@example.test')
   await expect(page).toHaveURL(/\/tai-khoan$/)
   await page.goto('/gio-hang')
   await expect(page.getByRole('heading', { name: 'Giỏ hàng của bạn đang trống' })).toBeVisible()
