@@ -1,6 +1,6 @@
 import { ServiceFees } from './ServiceFees'
 import { ShoppingBag } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { needsVariant, useShop } from '../stores/shop'
 import { addCartItem, useCartSaving } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
@@ -51,6 +51,7 @@ export function QuickView() {
 }
 
 function ProductOptions() {
+  const navigate = useNavigate()
   const { quickView, setQuickView, cart } = useShop()
   const saving = useCartSaving()
   if (!quickView) return null
@@ -113,16 +114,35 @@ function ProductOptions() {
               .join(' · ')}
           </p>
         )}
-        <Button
-          disabled={saving || outOfStock || (picking && !selected)}
-          onClick={() => {
-            if (!picking) return openCartProduct(product.id, 'add', product, { variantId: selectedId })
-            if (selected) void addCartItem(product.id, selected, 1, replaceKey)
-          }}
-        >
-          <ShoppingBag size={18} />
-          {outOfStock ? 'Hết hàng' : previous ? 'Cập nhật giỏ hàng' : 'Thêm vào giỏ'}
-        </Button>
+        <div className="buy-actions">
+          <Button
+            variant={cartApiEnabled && !previous ? 'secondary' : 'primary'}
+            disabled={saving || outOfStock || (picking && !selected)}
+            onClick={() => {
+              if (!picking) return openCartProduct(product.id, 'add', product, { variantId: selectedId })
+              if (selected) void addCartItem(product.id, selected, 1, replaceKey)
+            }}
+          >
+            <ShoppingBag size={18} />
+            {outOfStock ? 'Hết hàng' : previous ? 'Cập nhật giỏ hàng' : 'Thêm vào giỏ'}
+          </Button>
+          {cartApiEnabled && !previous && (
+            <Button
+              disabled={saving || outOfStock || (picking && !shown) || shown?.stock === 0}
+              onClick={() => {
+                if (!useShop.getState().userId) {
+                  setQuickView(null)
+                  return useShop.getState().requestAuth()
+                }
+                if (!shown) return setQuickView({ ...quickView, picking: true })
+                setQuickView(null)
+                navigate('/thanh-toan?variantId=' + shown.id + '&quantity=1')
+              }}
+            >
+              Mua ngay
+            </Button>
+          )}
+        </div>
         {!previous && (
           <Link
             className="text-link"

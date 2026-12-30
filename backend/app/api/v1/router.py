@@ -20,6 +20,7 @@ from app.api.v1.endpoints.stripe_sandbox import router as stripe_test_router
 from app.api.v1.endpoints.stripe_orders import router as stripe_order_router
 from app.api.v1.endpoints.health import router as health_router
 from app.api.v1.endpoints.home import router as home_router
+from app.api.v1.endpoints.orders import router as orders_router
 from app.api.v1.endpoints.studio import router as studio_router
 from app.api.v1.endpoints.team import router as team_router
 from app.api.v1.endpoints.team_security import router as security_router
@@ -43,6 +44,7 @@ router.include_router(catalog_router, prefix="/products", tags=["products"])
 router.include_router(brands_router, prefix="/brands", tags=["brands"])
 router.include_router(home_router, prefix="/home", tags=["home"])
 router.include_router(cart_router, prefix="/cart", tags=["cart"])
+router.include_router(orders_router, tags=["orders"])
 router.include_router(address_router, prefix="/addresses", tags=["addresses"])
 router.include_router(advice_router, prefix="/advice", tags=["advice"])
 router.include_router(chat_router, prefix="/chat", tags=["chat"])

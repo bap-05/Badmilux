@@ -2556,6 +2556,25 @@ hr {
   font-size: 0.8rem;
   border-radius: 2px;
 }
+.detail-buy-now {
+  margin-top: 12px;
+}
+.buy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.buy-actions > .btn {
+  flex: 1 1 145px;
+  padding-inline: 12px;
+}
+.builder-controls .buy-actions > .btn-secondary {
+  flex-basis: 205px;
+}
+.detail-buy .btn-secondary,
+.buy-actions .btn-secondary {
+  border-color: var(--primary);
+}
 .detail-buy {
   display: flex;
   gap: 15px;
@@ -3168,6 +3187,10 @@ hr {
 }
 .summary-row > span:first-child {
   color: var(--muted);
+}
+.checkout-layout .checkout-item:has(+ .summary-row),
+.customer-orders .order-product:has(+ .summary-row) {
+  border-bottom: 0;
 }
 .summary-row.total {
   border-top: 1px solid var(--border);

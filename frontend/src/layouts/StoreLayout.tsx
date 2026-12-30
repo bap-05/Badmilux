@@ -418,7 +418,7 @@ function CartDrawer() {
               <span>Tạm tính</span>
               <strong>{money(summary.subtotal)}</strong>
             </div>
-            {summary.items.length > 0 && (
+            {summary.shipping > 0 && (
               <small>
                 Phí giao hàng dự kiến {money(summary.shipping)} · Tổng dự kiến{' '}
                 {money(summary.total)}

@@ -402,6 +402,30 @@ def studio_parts(variants):
     return first, slug, parts
 
 
+def test_studio_direct(buyer, variants):
+    client, uid = buyer
+    first, slug, parts = studio_parts(variants)
+    app.dependency_overrides[auth.current] = lambda: {"id": str(uid), "permission": "ADMIN"}
+    try:
+        assert client.put("/api/v1/studio/settings/" + slug, json=dict(fee=80000, minimum=9, maximum=11)).is_success
+    finally:
+        del app.dependency_overrides[auth.current]
+    before = add(client, variants[1]).json()
+    body = {
+        "key": str(uuid4()), "name": "Test", "phone": "0900000000", "address": "Địa chỉ",
+        "direct": {"variantId": first.id, "price": 1, "design": {
+            "stringId": parts[0], "stringColor": "Đen", "tension": 10.5, "note": "abc",
+        }},
+    }
+    url = "/api/v1/studio/checkout"
+    assert client.post(url, json=body).status_code == 409
+    body["direct"]["price"] = 80300
+    result = client.post(url, json=body)
+    assert result.is_success, result.text
+    assert client.post(url, json=body).json() == result.json()
+    assert client.get(CART).json() == before
+
+
 def test_studio_cod(buyer, variants):
     client, uid = buyer
     first, slug, parts = studio_parts(variants)

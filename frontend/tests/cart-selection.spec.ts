@@ -62,7 +62,7 @@ async function openCart(page: Page, cart: CartLine[] = [racket, second, grip]) {
   await expect(page.locator('.cart-line')).toHaveCount(cart.length)
 }
 
-test('Đồng bộ giỏ nhanh và trang giỏ, phí giao hàng, số lượng và trạng thái chọn một phần', async ({
+test('Đồng bộ giỏ nhanh và trang giỏ, tổng tiền sau ưu đãi, số lượng và trạng thái chọn một phần', async ({
   page,
 }) => {
   await openCart(page)
@@ -74,9 +74,9 @@ test('Đồng bộ giỏ nhanh và trang giỏ, phí giao hàng, số lượng v
   await expect(page).toHaveURL(/\/gio-hang$/)
   await page.getByRole('checkbox', { name: /Chọn Super Grap/ }).check()
   await expect(all).toHaveJSProperty('indeterminate', true)
-  await expect(total).toContainText('270.000')
+  await expect(total).toContainText('240.000')
   await page.getByRole('button', { name: /Tăng Super Grap/ }).click()
-  await expect(total).toContainText('390.000')
+  await expect(total).toContainText('360.000')
   await page
     .locator('.cart-layout')
     .screenshot({ path: 'qa/cart-selected.png', animations: 'disabled' })
@@ -116,7 +116,7 @@ test('Chọn tất cả bỏ qua dòng thiếu phiên bản, hết hàng và vư
   await expect(page.locator('.cart-line input:disabled')).toHaveCount(3)
   await expect(page.locator('.cart-line input:checked')).toHaveCount(1)
   await expect(page.locator('.cart-warning')).toHaveText(['Hết hàng', /Chỉ còn 2/])
-  await expect(page.locator('.order-summary .total')).toContainText('270.000')
+  await expect(page.locator('.order-summary .total')).toContainText('240.000')
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 375)
   await page.screenshot({
     path: 'qa/cart-selected-mobile.png',
@@ -132,6 +132,8 @@ test('Chọn tất cả bỏ qua dòng thiếu phiên bản, hết hàng và vư
   await drawer.getByRole('link', { name: 'Tiến hành thanh toán' }).click()
   await expect(page.locator('.checkout-item')).toHaveCount(1)
   await expect(page.locator('.checkout-item')).toContainText('Super Grap')
+  await expect(page.locator('.order-summary .total')).toContainText('240.000')
+  await expect(page.getByText('Vận chuyển', { exact: true })).toHaveCount(0)
 })
 
 test('Giỏ chỉ có dòng ngừng bán không cho chọn hoặc thanh toán', async ({ page }) => {

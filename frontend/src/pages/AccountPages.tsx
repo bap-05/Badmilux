@@ -1,5 +1,7 @@
 import {logout} from '../services/auth'
 import { OrderStatus } from './OrderStatus'
+import { CustomerOrders, OrderCount } from './CustomerOrders'
+import { cartApiEnabled } from '../services/cart'
 import { AddressFields } from '../components/AddressFields'
 import { useAddressBook } from '../stores/addresses'
 import { addressApiEnabled, addressError, addAddress, editAddress, deleteAddress, setDefaultAddress } from '../services/addresses'
@@ -69,10 +71,13 @@ export function AccountLayout() {
     </div>
   )
 }
+function DemoOrderCount() {
+  const { orders } = useCustomerOrders()
+  return <>{orders.length.toString().padStart(2, '0')}</>
+}
 export function ProfilePage() {
   const { profile, saveProfile, setAvatar, favorites } = useShop()
   const { addresses, loading, error } = useAddressBook()
-  const {orders}=useCustomerOrders()
   const [avatarError, setAvatarError] = useState('')
   const changeAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -124,7 +129,7 @@ export function ProfilePage() {
         <div className="profile-welcome-mark" aria-hidden="true"><span>YOUR GAME.<br />YOUR WAY.</span><ArrowUpRight size={28} /></div>
       </div>
       <div className="profile-shortcuts" aria-label="Truy cập nhanh">
-        <Link to="/tai-khoan/don-hang"><span className="profile-shortcut-icon"><Package size={20} /></span><span><small>HÀNH TRÌNH CỦA BẠN</small><strong>Đơn hàng <span>{orders.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
+        <Link to="/tai-khoan/don-hang"><span className="profile-shortcut-icon"><Package size={20} /></span><span><small>HÀNH TRÌNH CỦA BẠN</small><strong>Đơn hàng <span>{cartApiEnabled ? <OrderCount /> : <DemoOrderCount />}</span></strong></span><ArrowUpRight size={17} /></Link>
         <Link to="/tai-khoan/dia-chi"><span className="profile-shortcut-icon"><MapPin size={20} /></span><span><small>GIAO ĐẾN BẠN</small><strong>Địa chỉ <span>{loading || error ? '–' : addresses.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
         <Link to="/tai-khoan/yeu-thich"><span className="profile-shortcut-icon"><Heart size={20} /></span><span><small>DANH SÁCH CỦA BẠN</small><strong>Yêu thích <span>{favorites.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
       </div>
@@ -360,6 +365,9 @@ function AddressBook() {
   )
 }
 export function OrdersPage() {
+  return cartApiEnabled ? <CustomerOrders /> : <DemoOrdersPage />
+}
+function DemoOrdersPage() {
   const { orders, loading, failed } = useCustomerOrders()
   const [params, setParams] = useSearchParams()
   const active = states.find((status) => status === params.get('status')) || ''

@@ -9,7 +9,7 @@ export const cartApiEnabled =
 
 const amount = z.number().int().nonnegative()
 const id = z.number().int().positive()
-const snapshot = z.object({
+export const snapshot = z.object({
   totalQuantity: amount,
   subtotal: amount,
   items: z.array(
