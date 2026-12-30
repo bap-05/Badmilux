@@ -1,4 +1,5 @@
 import { logout } from '../services/auth'
+import { useChatEvents, useChatInbox } from '../services/chat'
 
 import { Suspense } from 'react'
 import { Alerts } from '../pages/AdminInbox'
@@ -81,6 +82,10 @@ function Workspace() {
     [dark, theme] = useLocalData('badmilux-admin-dark', false)
 
   const { permission, label, profile, userId: actor } = useShop()
+  const canChat = permission === 'ADMIN'
+  useChatEvents(actor, canChat)
+  const { data: inbox } = useChatInbox(actor, canChat)
+  const unreadMessages = canChat ? (inbox?.reduce((count, thread) => count + thread.unread, 0) ?? 0) : 0
   const path = useLocation().pathname.split('/')[2] || ''
   const [expanded, expand] = useState(
     ['san-pham', 'danh-muc', 'thuong-hieu', 'bien-the'].includes(path),
@@ -141,12 +146,14 @@ function Workspace() {
                 {group && <small>{group}</small>}
                 {items.map(([key, label, Icon]) => {
                   const child = ['danh-muc', 'thuong-hieu', 'bien-the'].includes(key)
+                  const showUnread = key === 'hoi-thoai' && unreadMessages > 0
                   if (child && !expanded) return null
                   return (
                     <div key={key} className={child ? 'sub' : ''}>
                       <NavLink
                         end
                         to={'/admin' + (key ? '/' + key : '')}
+                        aria-label={showUnread ? `${label}, ${unreadMessages} tin chưa đọc` : undefined}
                         onClick={() => {
                           toggle(false)
                           if (key === 'san-pham') expand(true)
@@ -154,6 +161,11 @@ function Workspace() {
                       >
                         <Icon size={18} />
                         {label}
+                        {showUnread && (
+                          <span className="admin-chat-unread" aria-hidden="true">
+                            {unreadMessages > 99 ? '99+' : unreadMessages}
+                          </span>
+                        )}
                       </NavLink>
                       {key === 'san-pham' && (
                         <button

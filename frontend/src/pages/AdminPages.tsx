@@ -1,10 +1,8 @@
 import { deletePromotion, promotionError, savePromotion, useAdminPromotions } from '../services/adminPromotions'
 import { CategoryTree } from './AdminCategories'
 import { orderStatusLabels, useAdminOverview } from '../services/adminOverview'
-import { ChatComposer } from '../components/ChatComposer'
-import { useRef, useLayoutEffect } from 'react'
 import { PaymentMethods } from './AdminPaymentMethods'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchCatalog, type CatalogProduct } from '../services/catalog'
 import './PromotionPicker.css'
 import { ProductArt } from '../components/ProductArt'
@@ -16,13 +14,11 @@ import { AdminVariants } from './AdminVariants'
 import { AdminBanner } from './AdminBanner'
 import { AdminBrands } from './AdminBrands'
 import { catalogMediaUrl } from '../utils/catalogMedia'
-import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from './AdminInbox'
+import { Alerts, Emails, useMailbox } from './AdminInbox'
 import { useCatalog, useAdminData, images } from './adminData'
-import { useSearchParams } from 'react-router-dom'
 import { AdminCommerce } from './AdminCommerce'
 import { productError, useAdminProducts } from '../services/adminProducts'
-import { useState, type FormEvent } from 'react'
-import { Link, useParams, useLocation, useOutletContext } from 'react-router-dom'
+import { Link, useParams, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import {
   Banknote,
   ShoppingBag,
@@ -34,9 +30,8 @@ import {
   Pencil,
   Trash2,
   Search,
-  CheckCheck,
 } from 'lucide-react'
-import { adminResources, conversationSeeds, type AdminRow } from '../mocks/admin'
+import { adminResources, type AdminRow } from '../mocks/admin'
 import {
   Badge,
   Button,
@@ -49,7 +44,6 @@ import {
 } from '../components/ui'
 import { money } from '../utils/format'
 import { useShop } from '../stores/shop'
-import { useLocalData } from '../hooks/useLocalData'
 
 export function DashboardPage() {
   const [exporting, setExporting] = useState(false)
@@ -842,220 +836,7 @@ export function AdminResourcePage() {
     <EmptyState title="Không tìm thấy mục quản trị" to="/admin" action="Về tổng quan" />
   )
 }
-export function ConversationsPage() {
-  const [params, go] = useSearchParams()
-  const [catalog] = useCatalog()
-  const { orders } = useMailbox()
-  const [read, mark] = useReadNotes()
-  const [product, pick] = useState(catalog[0]?.id || '')
-  const [qty, num] = useState(1)
-  const [modes, changeMode] = useAdminData<Record<string, boolean>>('badmilux-admin-modes', {})
-  const [conversations, setConversations] = useAdminData<Chat[]>(
-      'badmilux-admin-conversations',
-      conversationSeeds,
-    ),
-    selected = conversations.find((c) => c.id === params.get('id'))?.id || conversations[0].id,
-    [query, setQuery] = useState(''),
-    [resolved, setResolved] = useLocalData<string[]>('badmilux-admin-resolved', [])
-  const current = conversations.find((item) => item.id === selected)!,
-    notify = useShop((state) => state.notify)
-  const log = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [selected, current.messages.length])
-  function deliver(text: string, image?: string, ai = false) {
-    return setConversations(
-      conversations.map((c) =>
-        c.id === selected ? { ...c, messages: [...c.messages, { own: true, text, image, ai }] } : c,
-      ),
-    )
-  }
-  const suggestion = catalog.find((x) => x.id === product)
-  const related = orders.filter((o) => o.name === current.name)
-
-  return (
-    <>
-      <div className="admin-page-heading">
-        <div>
-          <p className="eyebrow">STAY CONNECTED</p>
-          <h1>Tin nhắn</h1>
-          <p>Theo dõi và trả lời các cuộc trò chuyện với khách hàng.</p>
-        </div>
-      </div>
-      <div className="admin-conversations">
-        <aside>
-          <h2>Tin nhắn</h2>
-          <Input
-            label="Tìm hội thoại"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tên khách hàng…"
-          />
-          {conversations
-            .filter((item) => item.name.toLowerCase().includes(query.toLowerCase()))
-            .map((item) => (
-              <button
-                key={item.id}
-                className={selected === item.id ? 'selected' : ''}
-                onClick={() => {
-                  go({ id: item.id })
-                  if (!read.includes(chatNote(item))) mark([...read, chatNote(item)])
-                }}
-              >
-                <span className="avatar">{item.name.split(' ').at(-1)?.[0]}</span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{item.subject}</small>
-                  {!item.messages.at(-1)?.own && !read.includes(chatNote(item)) && (
-                    <strong>● Chưa đọc</strong>
-                  )}
-                  <small>{resolved.includes(item.id) ? 'Đã giải quyết' : 'Đang mở'}</small>
-                </span>
-              </button>
-            ))}
-        </aside>
-        <section>
-          <div className="conversation-heading">
-            <span className="initial">{current.name.split(' ').at(-1)?.[0]}</span>
-            <div>
-              <h2>{current.name}</h2>
-              <span>{current.subject}</span>
-            </div>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setResolved(
-                  resolved.includes(selected)
-                    ? resolved.filter((id) => id !== selected)
-                    : [...resolved, selected],
-                )
-                notify('Đã cập nhật trạng thái hội thoại')
-              }}
-            >
-              <CheckCheck size={17} />
-              {resolved.includes(selected) ? 'Mở lại' : 'Đánh dấu đã xử lý'}
-            </Button>
-          </div>
-          <details className="support">
-            <summary>
-              Khách hàng · {modes[selected] ? 'AI' : 'Nhân viên'} · Đề xuất đơn hàng
-            </summary>
-            <p>
-              {current.name} · {related[0]?.phone || 'Chưa có số điện thoại'} ·{' '}
-              {related[0]?.email || 'Chưa có email'}
-            </p>
-            {related.map((o) => (
-              <Link key={o.id} to={'/admin/don-hang?id=' + o.id}>
-                {o.id} · {o.status} →{' '}
-              </Link>
-            ))}
-            <div className="linebar">
-              <button
-                onClick={() => {
-                  const enabled = !modes[selected]
-                  if (changeMode({ ...modes, [selected]: enabled }) && enabled) {
-                    const order = related[0]
-                    const match = catalog.find((x) =>
-                      current.subject.toLowerCase().includes(x.name.toLowerCase()),
-                    )
-                    if (order && current.subject.includes('giao hàng'))
-                      deliver(
-                        'Đơn ' +
-                          order.id +
-                          ' hiện có trạng thái ' +
-                          order.status +
-                          '. Bạn cần hỗ trợ thêm về giao hàng không?',
-                        undefined,
-                        true,
-                      )
-                    else if (match)
-                      deliver(
-                        match.name +
-                          ' có giá ' +
-                          money(+match.price) +
-                          '. Bạn muốn tư vấn thêm về phiên bản nào?',
-                        images(match)[0],
-                        true,
-                      )
-                    else
-                      deliver(
-                        'Chào ' +
-                          current.name +
-                          '! Bạn muốn tìm sản phẩm theo tầm giá hay cần hỗ trợ đơn hàng?',
-                        undefined,
-                        true,
-                      )
-                  }
-                }}
-              >
-                Chuyển sang {modes[selected] ? 'nhân viên' : 'AI mô phỏng'}
-              </button>
-            </div>
-            <div className="linebar">
-              <select value={product} onChange={(e) => pick(e.target.value)}>
-                {catalog.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                aria-label="Số lượng"
-                type="number"
-                min="1"
-                value={qty}
-                onChange={(e) => num(+e.target.value)}
-              />
-              {suggestion && (
-                <>
-                  <button
-                    onClick={() =>
-                      deliver(
-                        'Gợi ý · ' + suggestion.name + ' · ' + money(+suggestion.price),
-                        images(suggestion)[0],
-                      )
-                    }
-                  >
-                    Gợi ý sản phẩm
-                  </button>
-                  <button
-                    disabled={!Number.isInteger(qty) || qty < 1 || qty > +suggestion.stock}
-                    onClick={() =>
-                      deliver(
-                        'Đề xuất đơn hàng · ' +
-                          qty +
-                          ' × ' +
-                          suggestion.name +
-                          ' · ' +
-                          money(qty * +suggestion.price) +
-                          ' · Chờ xác nhận',
-                        images(suggestion)[0],
-                      )
-                    }
-                  >
-                    Gửi đề xuất
-                  </button>
-                </>
-              )}
-            </div>
-          </details>
-          <div ref={log} className="admin-messages" aria-live="polite">
-            {current.messages.map((item, index) => (
-              <div key={index} className={item.own ? 'own' : ''}>
-                {item.image && <AdminImage src={item.image} width="125" alt="Ảnh đính kèm" />}
-                {item.text && <p>{item.text}</p>}
-                <small>
-                  {item.own ? (item.ai ? 'AI mô phỏng' : 'Nhân viên · Đã đọc (mẫu)') : current.name}
-                </small>
-              </div>
-            ))}
-          </div>
-          <ChatComposer admin key={selected} send={deliver} />
-        </section>
-      </div>
-    </>
-  )
-}
+export { ConversationsPage } from './AdminShopChat'
 
 function PromotionFields({ row }: { row: AdminRow | null }) {
   const [values, setValues] = useState<Record<string, string>>(row ?? {})

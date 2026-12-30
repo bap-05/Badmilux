@@ -12,7 +12,7 @@ export async function openCartProduct(
   id: string,
   action: 'view' | 'add',
   detail?: ProductDetail,
-  replaceKey?: string,
+  { replaceKey, variantId }: { replaceKey?: string; variantId?: number } = {},
 ) {
   pending?.abort()
   const shop = useShop.getState()
@@ -44,5 +44,6 @@ export async function openCartProduct(
     await addCartItem(id, product.variants[0])
     return
   }
-  shop.setQuickView({ product, picking: action === 'add', replaceKey })
+  const selectedId = product.variants.find((item) => item.id === variantId && item.stock > 0)?.id
+  shop.setQuickView({ product, picking: action === 'add', replaceKey, selectedId })
 }

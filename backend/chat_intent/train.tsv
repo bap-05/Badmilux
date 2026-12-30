@@ -1,0 +1,216 @@
+greeting	xin chào
+greeting	chào shop
+greeting	hello bạn
+greeting	hi shop ơi
+greeting	chào buổi sáng
+greeting	chào Badmilux
+greeting	xin chào bạn nhé
+greeting	chào admin nha
+greeting	chào buổi tối
+greeting	em chào ạ
+greeting	cảm ơn shop nhiều
+greeting	cảm ơn nha
+greeting	thank you bạn
+greeting	ừ mình hiểu rồi, cảm ơn
+greeting	cám ơn ad nhé
+greeting	oke cảm ơn bạn
+greeting	tạm biệt shop
+greeting	hẹn gặp lại nha
+greeting	chúc bạn một ngày tốt lành
+greeting	em cảm ơn nhiều ạ
+recommendation	mới đánh đôi nên chọn vợt gì
+recommendation	tìm vợt tầm 1tr
+recommendation	có vợt nào dưới một triệu rưỡi không
+recommendation	có cây nào nhẹ hơn không
+recommendation	cho xem mẫu trên 3 triệu
+recommendation	lọc giúp tầm giá từ 2 đến 3 triệu
+recommendation	gợi ý vài cây cho sinh viên
+recommendation	em mới tập nên chơi vợt nào
+recommendation	tầm 2tr có lựa chọn nào
+recommendation	giá dưới 900k thì chọn gì
+recommendation	mình cần vợt nhẹ để đánh đôi
+recommendation	muốn tìm vợt công thủ toàn diện
+recommendation	tu van vot de dieu khien cho nguoi moi
+recommendation	loại rẻ hơn mẫu vừa xem
+recommendation	mẫu nào hợp đánh đơn thiên công
+recommendation	tìm cho mình cây dễ chơi giá học sinh
+recommendation	xem thêm vợt Yonex khoảng hai triệu
+recommendation	vợt 5U tầm 1500k chọn cây nào
+recommendation	đổi qua tầm tiền cao hơn đi
+recommendation	giá từ 1tr trở lên thì sao
+recommendation	muốn xem vài cây khoảng ba triệu
+recommendation	tầm tiền dưới 2 triệu có mẫu nào
+price_lookup	cây này bao nhiêu tiền vậy
+price_lookup	giá bản 4U là bao nhiêu
+price_lookup	mẫu vừa gửi giá mấy tiền
+price_lookup	báo giá giúp mã này
+price_lookup	shop bán mẫu này nhiêu
+price_lookup	cây thứ hai có giá thế nào
+price_lookup	xin giá của mẫu màu trắng
+price_lookup	giá vợt Astrox 100 ZZ hiện tại
+price_lookup	có thể cho mình biết giá của sản phẩm này không
+price_lookup	bản 3U này giá nhiêu ạ
+price_lookup	cho em hỏi vợt này mấy đồng
+price_lookup	giá bán hiện tại của cây đó
+price_lookup	mua 1 cây này hết bao nhiêu tiền
+price_lookup	xin giá mã BW-26-STD
+price_lookup	cây đầu tiên bn tiền
+price_lookup	bao gia cho cai nay voi
+price_lookup	muon biet gia cay luc nay
+price_lookup	mẫu mình đang xem giá bao tiền
+price_lookup	báo mình giá một cây với
+price_lookup	bản nặng hơn thì giá sao
+stock_lookup	cây này còn hàng không
+stock_lookup	còn mấy cây trong kho vậy
+stock_lookup	bản 4U G5 còn không
+stock_lookup	shop còn mẫu màu xanh chứ
+stock_lookup	hàng này bán hết chưa
+stock_lookup	cây thứ hai còn tồn không
+stock_lookup	kiểm tra tồn kho mã BW-26-STD
+stock_lookup	mẫu này có sẵn mấy cái
+stock_lookup	còn đủ hai cây không shop
+stock_lookup	còn cái nào sẵn kho vậy
+stock_lookup	vợt đó vẫn còn để mua chứ
+stock_lookup	bên mình còn trữ bản 3U không
+stock_lookup	kiểm tra giúp còn hàng hay hết rồi
+stock_lookup	cay luc nay con hang k
+stock_lookup	ban mau do con san khong
+stock_lookup	kho còn số lượng bao nhiêu
+stock_lookup	xem mẫu đầu còn hàng giúp mình
+stock_lookup	shop có sẵn bản cán G5 không
+stock_lookup	sản phẩm này đã hết hàng à
+stock_lookup	cây mình vừa chọn còn hàng không ạ
+product_details	cây này nặng bao nhiêu gram
+product_details	cho mình xin thông số cây đó
+product_details	mẫu này dùng khung chất liệu gì
+product_details	bản 4U với 3U khác nhau thế nào
+product_details	thân cây đó cứng hay dẻo
+product_details	vợt này chịu căng tối đa bao nhiêu lbs
+product_details	cho xem chi tiết sản phẩm vừa gửi
+product_details	điểm cân bằng của mẫu này là gì
+product_details	tay cầm bản này cỡ G mấy
+product_details	có phải cây này thiên nặng đầu không
+product_details	cấu tạo của vợt này ra sao
+product_details	cay do co thong so ky thuat gi
+product_details	can vot nay co co may
+product_details	khung cây đó dùng carbon hay nhôm
+product_details	ngoài trọng lượng thì hai bản khác gì
+product_details	mức căng khuyến nghị cho cây vừa nhắc
+product_details	vợt này thuộc dòng thiên công hay cân bằng
+product_details	so sánh độ cứng hai cây vừa gửi
+product_details	trang chi tiết của vợt này ở đâu
+product_details	vợt mẫu đó có chiều dài bao nhiêu
+human_handoff	cho mình nhắn với chủ shop
+human_handoff	mình muốn nói chuyện với nhân viên
+human_handoff	chuyển em sang người bán được không
+human_handoff	gặp tư vấn viên thật nha
+human_handoff	cho mình chat trực tiếp với shop
+human_handoff	nhờ admin vào hỗ trợ
+human_handoff	muốn gặp người thật
+human_handoff	kết nối mình với nhân viên cửa hàng
+human_handoff	gửi tin này cho chủ shop giúp
+human_handoff	shop ơi cho mình gặp admin
+human_handoff	co the noi chuyen voi chu shop khong
+human_handoff	cho toi gap nhan vien tu van
+human_handoff	mình muốn người bán trả lời trực tiếp
+human_handoff	có thể chuyển cuộc chat cho chủ cửa hàng không
+human_handoff	mời nhân viên vào đây nói chuyện
+human_handoff	nhờ người thật trả lời câu này
+human_handoff	chuyển yêu cầu này lên cho admin
+human_handoff	bên bạn có tư vấn viên để mình nhắn riêng không
+human_handoff	cho em nói chuyện trực tiếp với người bán
+human_handoff	muốn trò chuyện với chủ cửa hàng ạ
+shop_support	đơn hàng của em giao tới đâu rồi
+shop_support	mình muốn sửa địa chỉ nhận hàng
+shop_support	chính sách đổi trả của shop như thế nào
+shop_support	bao lâu thì shop giao hàng tới nhà
+shop_support	phí vận chuyển tính sao
+shop_support	đơn này hủy được không
+shop_support	shop có cho thanh toán khi nhận hàng không
+shop_support	mẫu vợt có bảo hành bao lâu
+shop_support	em chưa nhận hàng dù đã báo giao
+shop_support	xem thông tin đơn của mình ở chỗ nào
+shop_support	em muốn đổi size giày đã mua
+shop_support	thanh toán xong mà đơn chưa xác nhận
+shop_support	tra ma van don giup minh
+shop_support	shop co ho tro doi tra hang loi khong
+shop_support	mình nhập sai số điện thoại giao hàng rồi
+shop_support	đổi phương thức thanh toán được không
+shop_support	tài khoản không vào xem được đơn hàng
+shop_support	cần làm gì để yêu cầu bảo hành
+shop_support	hàng nhận bị vỡ, đổi mới thế nào
+shop_support	cửa hàng có giao hàng cuối tuần không
+out_of_scope	hôm nay thời tiết ở Đà Nẵng thế nào
+out_of_scope	giải giúp mình bài toán hình học
+out_of_scope	viết cho tôi bài văn tả con mèo
+out_of_scope	chỉ cách nấu phở bò
+out_of_scope	cho xem lịch bóng đá tối nay
+out_of_scope	kể một câu chuyện ma
+out_of_scope	ai là tổng thống nước Mỹ
+out_of_scope	viết code Python sắp xếp danh sách
+out_of_scope	giúp tôi đặt vé máy bay
+out_of_scope	giá vàng hôm nay bao nhiêu
+out_of_scope	cách chăm sóc cây cảnh trong nhà
+out_of_scope	mai co mua khong
+out_of_scope	day minh cach lap trinh html
+out_of_scope	xin bảng xếp hạng bóng đá
+out_of_scope	bật cho tôi một bài nhạc
+out_of_scope	cho biết số dân Nhật Bản
+out_of_scope	sáng tác một bài thơ về gia đình
+out_of_scope	đọc tin tức hôm nay cho tôi
+out_of_scope	đổi tiền đô sang euro thế nào
+out_of_scope	có quán phở nào đang mở không
+recommendation	giá nhỉnh hơn 1tr8 thì có vợt gì
+recommendation	trên 900k shop gợi ý giúp mình
+recommendation	giá hơn 3tr thì có cây nào
+recommendation	muốn chuyển qua vợt dưới 790k
+recommendation	tầm trên 2tr5 thì sao bạn
+recommendation	giá học sinh có những mẫu nào vậy
+recommendation	giá cao quá, tìm vợt bình dân giúp mình
+recommendation	mình còn đi học, kiếm cây hợp túi tiền với
+recommendation	chọn cây khác giá rẻ cho sinh viên đi bạn
+recommendation	thử khoảng hơn 3 triệu đi shop
+stock_lookup	shop ơi hỏi xíu sản phẩm ni còn ko
+stock_lookup	chào bạn, cái mình đang xem còn lại không
+stock_lookup	xin chào, mặt hàng này còn hay hết rồi
+stock_lookup	mẫu vừa nhắc còn được mấy chiếc
+stock_lookup	còn đúng hai cây hả bạn
+stock_lookup	xin hỏi vợt này hiện còn bán không
+stock_lookup	cho hỏi hàng lúc nãy còn không nhỉ
+stock_lookup	còn cây nào ở kho cho mẫu hình trên không
+stock_lookup	shop còn được cây nào không vậy
+stock_lookup	em coi hình này, vợt đó có sẵn chứ
+product_details	xem thông tin chi tiết cây vợt trong thẻ thế nào
+product_details	mình cần biết chiều dài và trọng lượng của mẫu này
+product_details	tư vấn kỹ thông số mẫu được nhắc tới cuối cùng
+product_details	có thể gửi trang thông số của mẫu thứ hai không
+product_details	thân vợt dài bao nhiêu và nặng cỡ nào
+product_details	xem thêm chi tiết cây số một giúp em
+product_details	xin thông tin về độ dẻo của vợt trong ảnh
+product_details	duong dan doc chi tiet vot o dau
+human_handoff	shop cho gọi chủ cửa hàng vào cuộc trò chuyện này
+human_handoff	nhắn người bán vào đây giúp mình được không
+human_handoff	cho mình nối máy với nhân viên để trao đổi
+human_handoff	nhờ mời chủ shop vào trả lời với
+shop_support	vợt bị lỗi lúc nhận thì xin đổi kiểu gì
+shop_support	trường hợp khung vợt nứt thì bảo hành bao lâu
+shop_support	tôi muốn cập nhật địa chỉ giao của đơn cũ
+shop_support	đơn giao thiếu hàng, gửi khiếu nại sao
+shop_support	nhờ hỗ trợ tìm lại đơn hàng mình mua
+shop_support	trả tiền mặt lúc bên giao hàng đến được không
+out_of_scope	ngoài trời ngày mai có mưa lớn không
+out_of_scope	nhiệt độ Hội An tuần này là bao nhiêu
+out_of_scope	nau mon an chay nao de lam
+out_of_scope	gợi ý thực đơn ăn tối cho hai người
+out_of_scope	giải bài tập phương trình bậc nhất giúp tôi
+out_of_scope	tính đạo hàm của hàm số này
+out_of_scope	lập trình JavaScript khai báo biến ra sao
+out_of_scope	giúp sửa lỗi chương trình C++
+out_of_scope	tỷ giá ngoại tệ sáng nay ra sao
+out_of_scope	giá Bitcoin hiện tại thế nào
+out_of_scope	bay từ Sài Gòn đi Singapore mấy giờ
+out_of_scope	tìm chuyến tàu hỏa từ Hà Nội đi Huế
+out_of_scope	đội tuyển nào thắng trận bóng tối qua
+out_of_scope	sinh nhật mẹ nên mua món quà nào
+out_of_scope	hướng dẫn thay bóng đèn phòng ngủ
+out_of_scope	truyện Kiều ra đời vào năm nào

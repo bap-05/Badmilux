@@ -315,35 +315,3 @@ export const initialOrders = [
     payment: "Thanh toán khi nhận hàng",
   },
 ]
-export const advisorSteps = [
-  {
-    title: 'Bạn đang ở đâu trên hành trình?',
-    label: 'Trình độ',
-    options: ['Mới bắt đầu', 'Chơi thường xuyên', 'Thi đấu phong trào'],
-  },
-  {
-    title: 'Đâu là dấu ấn của bạn trên sân?',
-    label: 'Lối chơi',
-    options: ['Tấn công', 'Phòng thủ', 'Toàn diện'],
-  },
-  {
-    title: 'Cảm giác cổ tay của bạn?',
-    label: 'Lực cổ tay',
-    options: ['Cần trợ lực', 'Trung bình', 'Khỏe, kiểm soát tốt'],
-  },
-  {
-    title: 'Bạn thường thi đấu thế nào?',
-    label: 'Hình thức',
-    options: ['Đánh đơn', 'Đánh đôi', 'Cả hai'],
-  },
-  {
-    title: 'Khoản đầu tư cho người đồng đội mới?',
-    label: 'Ngân sách',
-    options: [
-      'Dưới 1.500.000 ₫',
-      '1.500.000 – 3.000.000 ₫',
-      '3.000.000 – 4.500.000 ₫',
-      'Trên 4.500.000 ₫',
-    ],
-  },
-]

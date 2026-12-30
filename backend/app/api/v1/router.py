@@ -8,10 +8,12 @@ from app.api.v1.endpoints.account import email_router as account_router
 from app.api.v1.endpoints.addresses import router as address_router
 from app.api.v1.endpoints import admin_catalog
 from app.api.v1.endpoints.admin_products import router as admin_products_router
+from app.api.v1.endpoints.advice import router as advice_router
 from app.api.v1.endpoints.auth import guard
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.brands import router as brands_router
 from app.api.v1.endpoints.cart import router as cart_router
+from app.api.v1.endpoints.chat import router as chat_router
 from app.api.v1.endpoints.catalog import router as catalog_router
 from app.api.v1.endpoints.cod import router as cod_router
 from app.api.v1.endpoints.stripe_sandbox import router as stripe_test_router
@@ -42,6 +44,8 @@ router.include_router(brands_router, prefix="/brands", tags=["brands"])
 router.include_router(home_router, prefix="/home", tags=["home"])
 router.include_router(cart_router, prefix="/cart", tags=["cart"])
 router.include_router(address_router, prefix="/addresses", tags=["addresses"])
+router.include_router(advice_router, prefix="/advice", tags=["advice"])
+router.include_router(chat_router, prefix="/chat", tags=["chat"])
 
 router.include_router(cod_router, prefix="/payments", tags=["payments"])
 

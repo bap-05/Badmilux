@@ -1,0 +1,56 @@
+greeting	xin chào shop ạ
+greeting	cảm ơn mình hiểu rồi
+greeting	hello badmilux nha
+greeting	ok cám ơn nhé
+greeting	tạm biệt chúc bạn vui
+greeting	hi bạn ơi
+greeting	cam on rat nhieu a
+recommendation	giá hơn 2tr thì sao
+recommendation	mới đánh đôi, tìm cây dưới 1,5 triệu
+recommendation	giá cao quá, tôi nhờ bạn tìm vợt giá sinh viên mà
+recommendation	giá trên 1tr thì sao
+recommendation	loc cho toi may cay tu 800k den 1 trieu
+recommendation	có vợt nào dễ xoay trở cho người mới không
+recommendation	gợi ý vợt thiên công khoảng 3tr5
+price_lookup	giá chính xác cây vừa rồi là bao nhiêu
+price_lookup	cho mình xin giá Honor S6 5U
+price_lookup	mẫu trên cùng bao nhiêu tiền shop
+price_lookup	xin báo giá đúng bản này
+price_lookup	ban 4u cot gia nhieu vay
+price_lookup	shop tính bao tiền một cây này
+price_lookup	giá niêm yết của mã SKU này là bao nhiêu
+stock_lookup	xin chào cho tôi hỏi sản phẩm này con không
+stock_lookup	cây này còn không
+stock_lookup	còn tồn bản màu đen chứ
+stock_lookup	shop kiem tra con hang cay thu 2 giup em
+stock_lookup	mẫu đầu còn đúng một cây thôi à
+stock_lookup	4U G5 còn sẵn ở kho chứ shop
+stock_lookup	cây vợt trong hình còn mấy cây vậy
+product_details	vợt này chịu căng tầm bao nhiêu ký
+product_details	cho xem kỹ thông số của bản 4U G5
+product_details	cây ở trên nhẹ đầu hay nặng đầu
+product_details	cho tôi biết thân vợt dẻo hay cứng
+product_details	khac biet thong so giua hai ban nay la gi
+product_details	mẫu này dài và nặng bao nhiêu
+product_details	mở thông tin chi tiết cây số ba giúp mình
+human_handoff	cho mình nhắn shop trực tiếp được không
+human_handoff	bot chuyển tôi cho người bán với
+human_handoff	mình cần nói chuyện với nhân viên thật
+human_handoff	co the goi chu shop vao day khong
+human_handoff	cho em gặp admin để trao đổi
+human_handoff	mình muốn gặp người bán để hỏi trực tiếp
+human_handoff	gửi câu hỏi này qua cho tư vấn viên nhé
+shop_support	em muốn đổi địa chỉ giao đơn vừa đặt
+shop_support	xin hướng dẫn đổi trả nếu vợt bị lỗi
+shop_support	don cua minh van chua duoc giao la sao
+shop_support	đơn này có trả tiền lúc shipper tới được không
+shop_support	có thể coi đơn đang giao hay chưa ở đâu
+shop_support	thời gian bảo hành khung vợt là bao lâu
+shop_support	mình mất mã đơn, tìm lại thế nào
+out_of_scope	cho mình hỏi tỉ giá usd hôm nay
+out_of_scope	tối nay có trận bóng đá nào
+out_of_scope	giúp giải phương trình bậc hai
+out_of_scope	ho tro minh viet code javascript nhe
+out_of_scope	chỉ công thức nấu món chay
+out_of_scope	Đà Nẵng ngày mai có mưa không
+out_of_scope	đi máy bay từ Hà Nội mất bao lâu

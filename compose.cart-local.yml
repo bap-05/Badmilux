@@ -30,6 +30,7 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ./backend/app:/app/app:ro
+      - ./backend/chat_intent/model.json:/app/chat_intent/model.json:ro
       - ./backend/alembic:/app/alembic:ro
       - ./backend/alembic.ini:/app/alembic.ini:ro
       - ./backend/scripts:/app/scripts:ro
