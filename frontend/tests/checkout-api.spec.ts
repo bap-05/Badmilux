@@ -33,6 +33,8 @@ for (const source of ['CART', 'BUY_NOW', 'STUDIO_CART', 'STUDIO_DIRECT']) {
       const path = new URL(req.url()).pathname.replace('/api/v1', '')
       const json = (data: unknown) => route.fulfill({ json: data })
       switch (path) {
+        case '/payments/methods':
+          return json({ stripe: true, cod: true })
         case '/auth/session':
           return json({ identity })
         case '/cart':

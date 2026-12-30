@@ -4,6 +4,7 @@ from app.schemas.cart import Bundle, CartIssue, CartLine, CartResponse, Design
 from app.services import studio
 from fastapi import HTTPException
 from sqlalchemy import insert, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 
@@ -131,9 +132,19 @@ def add_item(
     quantity: int,
     design: Design | None = None,
 ) -> CartResponse:
-    cart_id = cart.get_or_create_cart_for_update(session, owner_id)
-    add_to_locked_cart(session, cart_id, variant_id, quantity, design)
-    session.commit()
+    for attempt in range(5):
+        try:
+            cart_id = cart.get_or_create_cart_for_update(session, owner_id)
+            add_to_locked_cart(session, cart_id, variant_id, quantity, design)
+            session.commit()
+        except OperationalError as error:
+            session.rollback()
+            if error.orig.args[0] not in (1205, 1213):
+                raise
+            if attempt == 4:
+                raise HTTPException(409, "Giỏ hàng đang được cập nhật. Vui lòng thử lại.") from error
+        else:
+            break
     return get_cart(session, owner_id)
 
 
@@ -176,7 +187,7 @@ def bundle(session: Session, owner_id: int, line_id: int, body: Bundle):
     if len(ids) < 2 or len(set(ids)) != len(ids):
         raise HTTPException(422, "Chọn các dòng vợt và phụ kiện riêng biệt.")
     parts = {}
-    # Keep the cart lock until add_item validates all components and commits the set.
+    # Keep the cart lock until the bundled line and all component changes commit.
     for i in ids:
         line = cart.owned_line_for_update(session, owner_id, i)
         if not line or line.bien_the_day_id or line.bien_the_quan_can_id:
@@ -195,7 +206,10 @@ def bundle(session: Session, owner_id: int, line_id: int, body: Bundle):
         gripColor=(grip.color or "Theo SKU") if grip else None,
         tension=body.tension, note=body.note,
     )
-    return add_item(session, owner_id, parts[line_id].variant_id, 1, design)
+    cart_id = cart.get_or_create_cart_for_update(session, owner_id)
+    add_to_locked_cart(session, cart_id, parts[line_id].variant_id, 1, design)
+    session.commit()
+    return get_cart(session, owner_id)
 
 
 def change_item(
