@@ -132,6 +132,14 @@ def add_item(
     design: Design | None = None,
 ) -> CartResponse:
     cart_id = cart.get_or_create_cart_for_update(session, owner_id)
+    add_to_locked_cart(session, cart_id, variant_id, quantity, design)
+    session.commit()
+    return get_cart(session, owner_id)
+
+
+def add_to_locked_cart(
+    session: Session, cart_id: int, variant_id: int, quantity: int, design: Design | None,
+) -> None:
     config = studio.configuration(design)
     if design and not (design.stringId or design.gripId):
         raise HTTPException(422, "Chọn dây hoặc quấn cán.")
@@ -161,8 +169,6 @@ def add_item(
                 gio_hang_id=cart_id, bien_the_id=variant_id, so_luong=target, **config
             )
         )
-    session.commit()
-    return get_cart(session, owner_id)
 
 
 def bundle(session: Session, owner_id: int, line_id: int, body: Bundle):

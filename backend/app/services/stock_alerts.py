@@ -15,19 +15,7 @@ def notify_stock_drop(db: Session, product, variant, after: int):
     if not variant.active or not (depleted or before >= LOW_STOCK_THRESHOLD > after):
         return
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    a = appointments.c
-    current_appointment = select(a.id).where(
-        a.nguoi_duoc_bo_nhiem_id == users.c.id, a.trang_thai == "HOAT_DONG",
-        a.thoi_gian_bat_dau <= now, a.thoi_gian_ket_thuc > now,
-    )
-    role = roles.c.ten_vai_tro
-    staff_ids = db.scalars(select(users.c.id).join(roles).where(
-        users.c.trang_thai == "HOAT_DONG",
-        role.in_(["ADMIN", "QUAN_LY"])
-        | ((role == "ADMIN_TAM_THOI") & current_appointment.where(a.vai_tro_id == users.c.vai_tro_id).exists())
-        | (role.in_(["KHACH", "ADMIN_TAM_THOI"]) & current_appointment.where(a.loai_bo_nhiem == "ADMIN_TAM_THOI").exists()),
-    )).all()
+    staff_ids = active_staff_ids(db)
     if not staff_ids:
         return
 
@@ -42,3 +30,19 @@ def notify_stock_drop(db: Session, product, variant, after: int):
     db.execute(insert(recipients), [
         {"thong_bao_id": note_id, "nguoi_dung_id": uid} for uid in staff_ids
     ])
+
+
+def active_staff_ids(db: Session):
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    a = appointments.c
+    current_appointment = select(a.id).where(
+        a.nguoi_duoc_bo_nhiem_id == users.c.id, a.trang_thai == "HOAT_DONG",
+        a.thoi_gian_bat_dau <= now, a.thoi_gian_ket_thuc > now,
+    )
+    role = roles.c.ten_vai_tro
+    return db.scalars(select(users.c.id).join(roles).where(
+        users.c.trang_thai == "HOAT_DONG",
+        role.in_(["ADMIN", "QUAN_LY"])
+        | ((role == "ADMIN_TAM_THOI") & current_appointment.where(a.vai_tro_id == users.c.vai_tro_id).exists())
+        | (role.in_(["KHACH", "ADMIN_TAM_THOI"]) & current_appointment.where(a.loai_bo_nhiem == "ADMIN_TAM_THOI").exists()),
+    )).all()

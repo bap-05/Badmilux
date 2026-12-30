@@ -1,5 +1,6 @@
 import { BundlePicker } from '../components/BundlePicker'
 import { OrderStatus } from './OrderStatus'
+import { CustomerDetail } from './CustomerOrders'
 import { AddressFields } from '../components/AddressFields'
 import { addressApiEnabled } from '../services/addresses'
 import { useAddressBook } from '../stores/addresses'
@@ -18,7 +19,11 @@ import { WorkSummary } from './StudioQueue'
 import { refreshCart, useCart } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { useOrder } from '../services/orders'
+import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
+import type { Design } from '../services/cart'
+import { isAxiosError } from 'axios'
+import { usePreview, createOrder, checkoutError, type Selection } from '../services/checkout'
 import { Check, CheckCircle2, MapPin, ShoppingBag, Trash2 } from 'lucide-react'
 import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
@@ -90,14 +95,18 @@ export function CartPage() {
           </div>
           <aside className="order-summary">
             <h2>Sản phẩm đã chọn</h2>
-            <div className="summary-row">
-              <span>Tạm tính</span>
-              <strong>{money(summary.subtotal)}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Giao hàng dự kiến</span>
-              <span>{money(summary.shipping)}</span>
-            </div>
+            {summary.shipping > 0 && (
+              <>
+                <div className="summary-row">
+                  <span>Tạm tính</span>
+                  <strong>{money(summary.subtotal)}</strong>
+                </div>
+                <div className="summary-row">
+                  <span>Giao hàng dự kiến</span>
+                  <span>{money(summary.shipping)}</span>
+                </div>
+              </>
+            )}
             <div className="summary-row total" aria-live="polite">
               <span>Tổng dự kiến</span>
               <strong>{money(summary.total)}</strong>
@@ -124,10 +133,22 @@ export function CartPage() {
 }
 export function CheckoutPage() {
   const owner = useShop((state) => state.userId)
-  return <CustomerCheckout key={owner} />
+  const location = useLocation()
+  const fromStudio = cartApiEnabled && new URLSearchParams(location.search).has('studio')
+  const build = fromStudio ? location.state?.studioBuy : undefined
+  if (fromStudio && (!build || build.owner !== owner)) return <Navigate to="/ca-nhan-hoa" replace />
+  return <CustomerCheckout key={owner + location.key} build={build} />
 }
 
-function CustomerCheckout() {
+type StudioBuy = {
+  name: string
+  photo?: string
+  label: string
+  summary: string
+  direct: { variantId: number; design: Design; price: number }
+}
+
+function CustomerCheckout({ build }: { build?: StudioBuy }) {
   const [paymentResult, setPaymentResult] = useState('success')
   const [paymentError, setPaymentError] = useState('')
   const [completedOrderId, setCompletedOrderId] = useState('')
@@ -139,19 +160,63 @@ function CustomerCheckout() {
   const [requestedPayment, setPayment] = useState('cod'),
     [selection, setAddressId] = useState<string>()
   const addressId = selection ?? addresses.find((item) => item.isDefault)?.id ?? 'new'
-  const payment = cardPublished ? requestedPayment : 'cod'
   const address = addresses.find((item) => item.id === addressId)
   usePromotion()
-  const { items, subtotal, shipping, total } = cartSummary(cart)
-  const studio = cartApiEnabled && items.some((i) => i.designSummary)
+  const summary = cartSummary(cart)
+  const items = summary.items
+  const subtotal = build ? build.direct.price : summary.subtotal
+  const shipping = build ? (subtotal < 2000000 ? 30000 : 0) : summary.shipping
+  const total = subtotal + shipping
+  const [params] = useSearchParams()
+  const direct = !!build || (cartApiEnabled && params.has('variantId'))
+  const studio = !!build || (cartApiEnabled && !direct && items.some((i) => i.designSummary))
+  const payment = cardPublished ? requestedPayment : 'cod'
+  // Studio checkout currently creates a COD record unconditionally.
+  const studioCard = studio && payment === 'card'
+  const regular = cartApiEnabled && !studio
+  const selectionBody: Selection | null = !regular
+    ? null
+    : direct
+      ? {
+          source: 'BUY_NOW',
+          items: [
+            {
+              variantId: Number(params.get('variantId')),
+              quantity: Number(params.get('quantity') ?? 1),
+            },
+          ],
+        }
+      : items.length && status === 'ready'
+        ? { source: 'CART', items: items.map((i) => ({ lineId: i.lineId!, quantity: i.quantity })) }
+        : null
+  const preview = usePreview(selectionBody)
   const [busy, sending] = useState(false)
   const [key] = useState(() => crypto.randomUUID())
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
     setPaymentError('')
+    if (regular) {
+      if (busy || !selectionBody || !preview.quote) return
+      const data = new FormData(event.currentTarget)
+      if (!data.get('areaCode') || !data.get('detail')) {
+        setPaymentError('Vui lòng chọn đầy đủ địa bàn và nhập địa chỉ chi tiết.')
+        return
+      }
+      sending(true)
+      try {
+        const receipt = await createOrder(selectionBody, preview.quote, key, data)
+        setCompletedOrderId(String(receipt.id))
+        if (!direct) void refreshCart()
+      } catch (error) {
+        setPaymentError(checkoutError(error))
+        if (isAxiosError(error) && error.response?.status === 409) preview.reload()
+        sending(false)
+      }
+      return
+    }
     if (studio) {
-      if (busy) return
+      if (busy || studioCard) return
       sending(true)
       const data = new FormData(form)
       try {
@@ -159,7 +224,15 @@ function CustomerCheckout() {
           '/studio/checkout',
           {
             key,
-            items: items.map((i) => ({ id: i.lineId, quantity: i.quantity, price: i.unitPrice })),
+            ...(build
+              ? { direct: build.direct }
+              : {
+                  items: items.map((i) => ({
+                    id: i.lineId,
+                    quantity: i.quantity,
+                    price: i.unitPrice,
+                  })),
+                }),
             name: data.get('name'),
             phone: data.get('phone'),
             address: data.get('address'),
@@ -168,7 +241,7 @@ function CustomerCheckout() {
           { withCredentials: true, timeout: 20000 },
         )
         setCompletedOrderId(response.data.id)
-        void refreshCart()
+        if (!build) void refreshCart()
       } catch (e) {
         setPaymentError(cartFailure(e).message)
         sending(false)
@@ -219,14 +292,14 @@ function CustomerCheckout() {
     setCompletedOrderId(id)
   }
   if (completedOrderId) return <Navigate to={`/dat-hang-thanh-cong/${completedOrderId}`} replace />
-  if (status === 'error' || (status !== 'ready' && !items.length))
+  if (!direct && (status === 'error' || (status !== 'ready' && !items.length)))
     return (
       <div className="container page-space">
         <CartStatus />
       </div>
     )
-  if (cart.length && !items.length) return <Navigate to="/gio-hang" replace />
-  if (!cart.length)
+  if (!direct && cart.length && !items.length) return <Navigate to="/gio-hang" replace />
+  if (!direct && !cart.length)
     return (
       <div className="container page-space">
         <EmptyState title="Chọn sản phẩm trước khi thanh toán" />
@@ -238,7 +311,11 @@ function CustomerCheckout() {
       <div className="page-heading">
         <p className="eyebrow">ONE STEP CLOSER</p>
         <h1>Hoàn tất lựa chọn của bạn.</h1>
-        <p>Kiểm tra thông tin giao hàng và chọn phương thức thanh toán.</p>
+        <p>
+          {regular
+            ? 'Kiểm tra sản phẩm, tổng tiền và thông tin giao hàng trước khi đặt đơn.'
+            : 'Kiểm tra thông tin giao hàng và chọn phương thức thanh toán.'}
+        </p>
       </div>
       <form className="checkout-layout" onSubmit={submit}>
         <div>
@@ -266,7 +343,8 @@ function CustomerCheckout() {
                   onClick={() => setAddressId(item.id)}
                 >
                   {item.isDefault ? 'Địa chỉ mặc định' : item.name}
-                  {!item.isDefault && addresses.some((a) => a.id !== item.id && a.name === item.name)
+                  {!item.isDefault &&
+                  addresses.some((a) => a.id !== item.id && a.name === item.name)
                     ? ' · ' + item.detail
                     : ''}
                 </button>
@@ -302,6 +380,7 @@ function CustomerCheckout() {
               />
               <div className="span-two">
                 <AddressFields
+                  name={regular ? 'detail' : 'address'}
                   detail={address?.detail}
                   saved={address}
                   useCodes={addressApiEnabled}
@@ -319,11 +398,16 @@ function CustomerCheckout() {
           </section>
           <section className="form-panel">
             <h2>Phương thức thanh toán</h2>
+            {regular && (
+              <p className="muted">
+                Lựa chọn này chỉ hiển thị tại đây. Xác nhận đơn chưa thực hiện thanh toán.
+              </p>
+            )}
             {[
               ['cod', 'Thanh toán khi nhận hàng', 'thanh toán bằng tiền mặt'],
-              ['card', 'Thẻ ngân hàng · Stripe', 'giao diện, không nhập thông tin thẻ'],
+              ['card', 'Thẻ ngân hàng · Stripe', 'Không nhập thông tin thẻ tại đây'],
             ]
-              .filter(([value]) => value === 'cod' || (!studio && cardPublished))
+              .filter(([value]) => value === 'cod' || cardPublished)
               .map(([value, title, description]) => (
                 <label
                   className={`payment-option ${payment === value ? 'selected' : ''}`}
@@ -369,50 +453,104 @@ function CustomerCheckout() {
         </div>
         <aside className="order-summary">
           <h2>Lựa chọn của bạn</h2>
-          {items.map((line) => {
-            const product = products.find((item) => item.id === line.productId)
-            return (
-              <div className="checkout-item" key={line.key}>
-                <CartImage line={line} product={product} />
+          {regular && preview.error && (
+            <p role="alert">
+              {preview.error}{' '}
+              <button type="button" className="text-link" onClick={preview.reload}>
+                Thử lại
+              </button>
+            </p>
+          )}
+          {regular && !preview.quote && !preview.error && (
+            <p role="status">Đang kiểm tra giá và tồn kho…</p>
+          )}
+          {regular ? (
+            preview.quote?.items.map((line) => (
+              <div className="checkout-item" key={line.variantId}>
+                {line.image && <img src={line.image} alt="" width={64} height={64} />}
                 <div>
-                  <strong>{line.name ?? product?.name ?? line.productId}</strong>
+                  <strong>{line.name}</strong>
+                  <small>{line.label}</small>
                   <small>
-                    <CartPrices line={line} />
-                  </small>
-                  <small>
-                    <CartVariant line={line} />
+                    {money(line.unitPrice)} × {line.quantity} = {money(line.lineTotal)}
                   </small>
                 </div>
               </div>
-            )
-          })}
-          <div className="summary-row">
-            <span>Tạm tính</span>
-            <span>{money(subtotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>Vận chuyển</span>
-            <span>{money(shipping)}</span>
-          </div>
+            ))
+          ) : build ? (
+            <div className="checkout-item">
+              {build.photo && <img src={build.photo} alt="" width={64} height={64} />}
+              <div>
+                <strong>{build.name}</strong>
+                <small>{build.label}</small>
+                <small style={{ overflowWrap: 'anywhere' }}>{build.summary}</small>
+                <small>{money(build.direct.price)} × 1</small>
+              </div>
+            </div>
+          ) : (
+            items.map((line) => {
+              const product = products.find((item) => item.id === line.productId)
+              return (
+                <div className="checkout-item" key={line.key}>
+                  <CartImage line={line} product={product} />
+                  <div>
+                    <strong>{line.name ?? product?.name ?? line.productId}</strong>
+                    <small>
+                      <CartPrices line={line} />
+                    </small>
+                    <small>
+                      <CartVariant line={line} />
+                    </small>
+                  </div>
+                </div>
+              )
+            })
+          )}
+          {!regular && shipping > 0 && (
+            <>
+              <div className="summary-row">
+                <span>Tạm tính</span>
+                <span>{money(subtotal)}</span>
+              </div>
+              <div className="summary-row">
+                <span>Vận chuyển</span>
+                <span>{money(shipping)}</span>
+              </div>
+            </>
+          )}
 
           <div className="summary-row total">
             <span>Tổng cộng</span>
-            <strong>{money(total)}</strong>
+            <strong>
+              {regular ? (preview.quote ? money(preview.quote.total) : '—') : money(total)}
+            </strong>
           </div>
           <label className="check-field checkout-consent">
-            <input type="checkbox" required />
+            <input
+              key={preview.quote?.quoteVersion}
+              disabled={regular && !preview.quote}
+              type="checkbox"
+              required
+            />
             <span>Tôi đã kiểm tra sản phẩm và thông tin nhận hàng.</span>
           </label>
-          {studio && <p>Đơn thiết kế thanh toán khi nhận hàng (COD).</p>}
-          {cartApiEnabled && !studio && (
-            <p role="status">Chưa kết nối dịch vụ tạo đơn. Sản phẩm vẫn được giữ trong giỏ.</p>
+          {studioCard && (
+            <p role="status">
+              Stripe chưa hỗ trợ đơn có thiết kế Racket Studio. Vui lòng chọn thanh toán khi nhận
+              hàng để tiếp tục.
+            </p>
           )}
           <Button
             className="full-width"
             type="submit"
-            disabled={busy || (cartApiEnabled && !studio) || status !== 'ready'}
+            disabled={
+              busy ||
+              studioCard ||
+              (regular && (!preview.quote || loading)) ||
+              (!direct && status !== 'ready')
+            }
           >
-            Xác nhận đơn hàng
+            {busy ? 'Đang tạo đơn…' : 'Xác nhận đơn hàng'}
           </Button>
           {paymentError && (
             <p className="form-error" role="alert">
@@ -425,6 +563,48 @@ function CustomerCheckout() {
   )
 }
 export function OrderSuccessPage() {
+  const { id } = useParams()
+  const owner = useShop((state) => state.userId)
+  if (cartApiEnabled && id) return <ReceiptPage key={owner + ':' + id} id={id} />
+  return <LegacySuccessPage />
+}
+
+function ReceiptPage({ id }: { id: string }) {
+  const { data: receipt, error } = useOrder(id)
+  const failed = error || receipt === null
+  return (
+    <div className="container success-page">
+      {receipt ? (
+        <>
+          <div className="success-icon">
+            <CheckCircle2 size={48} />
+          </div>
+          <h1>Đã ghi nhận đơn hàng</h1>
+          <p>
+            Mã đơn hàng <strong>{receipt.orderCode}</strong>
+          </p>
+          <p>
+            Tổng giá trị <strong>{money(receipt.total)}</strong>
+          </p>
+          <Link className="text-link" to={'/tai-khoan/don-hang/' + receipt.id}>
+            Xem đơn hàng
+          </Link>
+        </>
+      ) : failed ? (
+        <p role="alert">
+          Chưa tải được thông tin đơn. Hãy tải lại trang để kiểm tra trước khi đặt thêm.
+        </p>
+      ) : (
+        <p role="status">Đang tải thông tin đơn…</p>
+      )}
+      <Link className="btn btn-primary" to="/san-pham">
+        Tiếp tục mua sắm
+      </Link>
+    </div>
+  )
+}
+
+function LegacySuccessPage() {
   const { id, token } = useParams()
   const { orders, loading, failed } = useCustomerOrders(token)
   const order = token ? orders[0] : orders.find((item) => item.id === id)
@@ -479,6 +659,13 @@ export function OrderSuccessPage() {
   )
 }
 export function OrderDetailPage() {
+  const { id } = useParams()
+  const location = useLocation()
+  if (cartApiEnabled && id) return <CustomerDetail id={id} back={location.state?.back} />
+  return <LegacyDetailPage />
+}
+
+function LegacyDetailPage() {
   const { id, token } = useParams()
   const { orders, shared, loading, failed, refresh } = useCustomerOrders(token)
   const order = token ? orders[0] : orders.find((item) => item.id === id)

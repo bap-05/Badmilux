@@ -6,7 +6,8 @@ import { fetchCatalog, type CatalogProduct } from '../services/catalog'
 import { addCartItem, useCartSaving } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useShop } from '../stores/shop'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, RotateCcw, ShoppingBag, SlidersHorizontal } from 'lucide-react'
 import { advisorSteps, products } from '../mocks/catalog'
@@ -170,6 +171,7 @@ export function BuilderPage() {
   return <Builder catalog={catalog} />
 }
 function Builder({ catalog }: { catalog: CatalogProduct[] }) {
+  const navigate = useNavigate()
   const [id, select] = useState(''),
     [vid, version] = useState(0),
     [sid, string] = useState(0),
@@ -231,6 +233,15 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
     fee = Number(specs.phi_cang_day ?? rates.fee),
     gripFee = wrap ? Number(specs.phi_quan_can ?? rates.gripFee) : 0
   const photo = v?.images?.[0] || product.images?.[0]
+  const design = wire && {
+    stringId: wire.id,
+    gripId: wrap?.id,
+    stringColor: wire.color?.trim() || 'Theo SKU',
+    gripColor: wrap ? wrap.color?.trim() || 'Theo SKU' : undefined,
+    tension: kg,
+    note,
+  }
+  const unavailable = saving || !v?.stock || !wire?.stock || (wrap != null && !wrap.stock)
   const option = (p: (typeof parts)[number]) => ({
     id: p.id,
     name: p.name,
@@ -378,23 +389,54 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
                   </strong>
                 </div>
               </div>
-              <Button
-                className="full-width"
-                disabled={saving || !v.stock}
-                onClick={() =>
-                  void addCartItem(product.id, v, 1, undefined, {
-                    stringId: wire.id,
-                    gripId: wrap?.id,
-                    stringColor: wire.color?.trim() || 'Theo SKU',
-                    gripColor: wrap ? wrap.color?.trim() || 'Theo SKU' : undefined,
-                    tension: kg,
-                    note,
-                  })
-                }
-              >
-                <ShoppingBag size={18} />
-                Thêm thiết kế vào giỏ
-              </Button>
+              <div className="buy-actions">
+                <Button
+                  variant="secondary"
+                  disabled={unavailable}
+                  onClick={() => void addCartItem(product.id, v, 1, undefined, design)}
+                >
+                  <ShoppingBag size={18} />
+                  Thêm thiết kế vào giỏ
+                </Button>
+                {cartApiEnabled && (
+                  <Button
+                    disabled={unavailable}
+                    onClick={() => {
+                      const { userId, requestAuth } = useShop.getState()
+                      if (!userId) return requestAuth()
+                      navigate('/thanh-toan?studio=1', {
+                        state: {
+                          studioBuy: {
+                            owner: userId,
+                            name: product.name,
+                            photo,
+                            label: v.label,
+                            summary: [
+                              wire.name,
+                              wire.label,
+                              design?.stringColor,
+                              kg + ' kg',
+                              wrap?.name,
+                              wrap?.label,
+                              design?.gripColor,
+                              note,
+                            ]
+                              .filter(Boolean)
+                              .join(' · '),
+                            direct: {
+                              variantId: v.id,
+                              design,
+                              price: v.price + wire.price + (wrap?.price ?? 0) + fee + gripFee,
+                            },
+                          },
+                        },
+                      })
+                    }}
+                  >
+                    Mua ngay
+                  </Button>
+                )}
+              </div>
             </>
           )}
         </div>

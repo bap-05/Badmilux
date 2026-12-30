@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { syncAuth } from '../services/auth'
+import { reorder, type ReorderResult } from '../services/orders'
 import {
   addItem,
   bundleItem,
@@ -9,6 +10,7 @@ import {
   changeQuantity,
   deleteItem,
   fetchCart,
+  snapshot as cartSnapshot,
   cartApiEnabled,
   type CartSnapshot,
 } from '../services/cart'
@@ -140,6 +142,15 @@ async function request(load: () => Promise<CartSnapshot>, write: boolean) {
   }
 }
 
+export async function reorderToCart(id: number, requestKey: string) {
+  let result: ReorderResult | undefined
+  const saved = await request(async () => {
+    result = await reorder(id, requestKey)
+    return cartSnapshot.parse(result.cart)
+  }, true)
+  return saved ? result : undefined
+}
+
 export function bundleCart(id: number, body: Bundle) {
   return request(() => bundleItem(id, body), true)
 }
@@ -182,7 +193,8 @@ export async function addCartItem(
   const saved = await request(() => addItem(variant.id, quantity, design), true)
   if (!saved) return
   if (shop.quickView && shop.quickView === useShop.getState().quickView) shop.setQuickView(null)
-  shop.notify('Đã thêm sản phẩm vào giỏ hàng')
+  if (design) shop.setCartOpen(true)
+  shop.notify(design ? 'Đã thêm thiết kế vào giỏ hàng' : 'Đã thêm sản phẩm vào giỏ hàng')
 }
 
 function selectCartItems(selected: boolean, key?: string) {

@@ -1,10 +1,18 @@
 from collections import Counter
 
 from app.models.catalog import ProductVariant
-from app.models.shop import cart_items, studio_defaults
+from app.models.shop import cart_items, payments, studio_defaults
 from app.repositories import cart, catalog
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
+
+
+def close_pending_cod(db, order_id):
+    db.execute(update(payments).where(
+        payments.c.don_hang_id == order_id,
+        payments.c.phuong_thuc == "COD",
+        payments.c.trang_thai == "DANG_CHO",
+    ).values(trang_thai="HET_HAN"))
 
 
 def components(line):

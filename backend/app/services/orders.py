@@ -1,0 +1,160 @@
+import hashlib
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from fastapi import HTTPException
+from sqlalchemy import insert
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+
+from app.models.shop import order_history, order_items, orders, reservations
+from app.repositories import addresses, cart
+from app.repositories import orders as repo
+from app.schemas.addresses import AREAS
+from app.schemas.orders import (
+    AdminCheckout, AdminCreateOrder, Checkout, Confirmation, CreateOrder, OrderResult, Quote, QuoteLine,
+)
+from app.services import studio
+
+
+def fingerprint(data: dict) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def quote(db: Session, owner: int, body: Checkout | AdminCheckout, *, lock: bool = False):
+    if body.source == "ADMIN" and not lock:
+        repo.customer_email(db, owner, lock=False)
+    lines = {}
+    if body.source == "CART":
+        lines = repo.selected_lines(db, owner, [i.line_id for i in body.items], lock)
+        for item in body.items:
+            line = lines[item.line_id]
+            if line.bien_the_day_id or line.bien_the_quan_can_id:
+                raise HTTPException(409, "Vui lòng đặt thiết kế qua Racket Studio.")
+            if item.quantity > line.so_luong:
+                raise HTTPException(409, "Số lượng trong giỏ đã thay đổi.")
+        ids = [lines[i.line_id].bien_the_id for i in body.items]
+    else:
+        ids = [item.variant_id for item in body.items]
+
+    if lock:
+        repo.lock_variants(db, ids)
+    variants, available = studio.stock(db, ids, lock=lock)
+    images = cart.image_urls(db, {v.product_id for v in variants.values()})
+    items = []
+    for item, variant_id in zip(body.items, ids, strict=True):
+        variant = variants.get(variant_id)
+        if not variant or not variant.on_sale or item.quantity > available[variant_id]:
+            raise HTTPException(409, {
+                "message": "Sản phẩm đã ngừng bán hoặc không đủ hàng.",
+                "lineId": item.line_id,
+                "variantId": variant_id,
+                "available": available.get(variant_id, 0),
+            })
+        items.append(QuoteLine(
+            line_id=item.line_id, variant_id=variant_id, sku=variant.sku,
+            slug=variant.slug, name=variant.name, label=variant.label,
+            image=images.get((variant.product_id, variant_id)) or images.get((variant.product_id, None)),
+            quantity=item.quantity, unit_price=variant.price, line_total=variant.price * item.quantity,
+        ))
+    total = sum(i.line_total for i in items)
+    if total > 2**63 - 1:
+        raise HTTPException(422, "Tổng tiền vượt giới hạn.")
+    version = fingerprint({
+        "owner": owner, "source": body.source,
+        "items": [i.model_dump(exclude={"image"}) for i in items],
+    })
+    return Quote(items=items, total=total, quote_version=version), lines
+
+
+def delivery(db: Session, owner: int, body: Confirmation):
+    if body.address_id is not None:
+        row = addresses.find_for_update(db, owner, body.address_id)
+        if row is None:
+            raise HTTPException(404, "Không tìm thấy địa chỉ.")
+        name, phone = row.ten_nguoi_nhan, row.so_dien_thoai
+        detail, code = row.dia_chi_chi_tiet, row.ma_dia_chi
+    else:
+        address = body.address
+        name, phone = address.name, address.phone
+        detail, code = address.detail, address.area_code
+    if code not in AREAS:
+        raise HTTPException(422, "Vui lòng cập nhật phường/xã cho địa chỉ nhận hàng.")
+    province, ward = AREAS[code]
+    return name, phone, f"{detail}, {ward}, {province}"
+
+
+def create(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> OrderResult:
+    # Auth has already opened this session's transaction. Retry a MySQL deadlock
+    # only after the entire attempt has been rolled back.
+    for attempt in range(3):
+        try:
+            result = _place(db, actor, body)
+            db.commit()
+            return result
+        except OperationalError as error:
+            db.rollback()
+            if error.orig.args[0] not in (1205, 1213):
+                raise
+            if attempt == 2:
+                raise HTTPException(409, "Giỏ hàng đang được cập nhật. Vui lòng thử lại.") from error
+
+
+def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> OrderResult:
+    owner = body.customer_id if isinstance(body, AdminCreateOrder) else actor
+    email = repo.customer_email(db, owner, lock=True)
+    prefix = f"admin-{actor}" if body.source == "ADMIN" else "order"
+    key = f"{prefix}-{body.confirmation_key}"
+    request_hash = fingerprint(body.model_dump(mode="json"))
+    previous = repo.previous_order(db, owner, key)
+    if previous:
+        if previous.mo_ta_bien_the.get("requestHash") != request_hash:
+            raise HTTPException(409, "Khóa xác nhận đã được dùng cho nội dung khác.")
+        return OrderResult(id=previous.id, order_code=previous.ma_don_hang,
+                           total=previous.tong_tien, status=previous.trang_thai)
+
+    name, phone, address = delivery(db, owner, body)
+    current, lines = quote(db, owner, body, lock=True)
+    if current.quote_version != body.quote_version:
+        raise HTTPException(409, {
+            "message": "Báo giá đã thay đổi. Vui lòng xác nhận lại.",
+            "quote": current.model_dump(by_alias=True),
+        })
+
+    code = "BL-" + uuid4().hex.upper()
+    status = "CHO_XAC_NHAN"
+    now = datetime.now(UTC).replace(tzinfo=None)
+    order_id = db.execute(insert(orders).values(
+        nguoi_dung_id=owner, ma_don_hang=code, khoa_xac_nhan=key,
+        ten_nguoi_nhan=name, so_dien_thoai=phone, dia_chi_giao_hang=address,
+        email_nhan=email, ghi_chu=body.note or None, ngay_dat=now, ngay_cap_nhat=now,
+        tien_hang=current.total, tien_giam=0, phi_van_chuyen=0,
+        tong_tien=current.total, trang_thai=status,
+    )).lastrowid
+    for item in current.items:
+        snapshot = {
+            "productId": item.slug, "variant": item.label, "image": item.image,
+            "source": body.source, "lineId": item.line_id, "requestHash": request_hash,
+        }
+        detail_id = db.execute(insert(order_items).values(
+            don_hang_id=order_id, bien_the_id=item.variant_id, ten_san_pham=item.name,
+            ma_sku=item.sku, mo_ta_bien_the=snapshot, so_luong=item.quantity, don_gia=item.unit_price,
+        )).lastrowid
+        db.execute(insert(reservations).values(
+            chi_tiet_don_hang_id=detail_id, so_luong=item.quantity,
+            trang_thai="DANG_GIU", ngay_giu=now, het_han_luc=now + timedelta(days=1),
+        ))
+        if item.line_id is not None:
+            line = lines[item.line_id]
+            remaining = line.so_luong - item.quantity
+            if remaining:
+                cart.set_quantity(db, line.gio_hang_id, line.id, remaining)
+            else:
+                cart.delete_line(db, line.gio_hang_id, line.id)
+    if lines:
+        cart.touch(db, next(iter(lines.values())).gio_hang_id)
+    db.execute(insert(order_history).values(
+        don_hang_id=order_id, nguoi_cap_nhat_id=actor, trang_thai_moi=status, ngay_thay_doi=now,
+    ))
+    return OrderResult(id=order_id, order_code=code, total=current.total, status=status)
