@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useState } from 'react'
 import { ChevronRight, ChevronDown, Plus } from 'lucide-react'
 import { useAdminCatalog } from '../services/adminCatalog'
@@ -126,14 +127,15 @@ export function CategoryTree() {
       </section>
       {draft && (
         <dialog
-          className="catalog-popup"
+          className="catalog-popup catalog-editor"
+          aria-labelledby="category-title"
           ref={(d) => {
             if (d && !d.open) d.showModal()
           }}
           onCancel={(e) => (busy ? e.preventDefault() : edit(null))}
         >
           <form
-            className="stack-form"
+            className="catalog-form"
             onInput={() => setIssue('')}
             onSubmit={async (e) => {
               e.preventDefault()
@@ -156,7 +158,16 @@ export function CategoryTree() {
               }
             }}
           >
-            <h2>{original ? 'Chỉnh sửa' : 'Thêm'} danh mục</h2>
+            <button
+              className="catalog-close"
+              aria-label="Đóng"
+              type="button"
+              disabled={busy}
+              onClick={() => edit(null)}
+            >
+              <X size={18} />
+            </button>
+            <h2 id="category-title">{original ? 'Chỉnh sửa' : 'Thêm'} danh mục</h2>
             <label>
               Tên danh mục
               <input
@@ -186,6 +197,8 @@ export function CategoryTree() {
             <label>
               Mô tả
               <textarea
+                rows={3}
+                placeholder="Nhập mô tả (tùy chọn)"
                 value={draft.description || ''}
                 onChange={(e) => edit({ ...draft, description: e.target.value })}
               />
@@ -205,7 +218,10 @@ export function CategoryTree() {
             </label>
             {hiding && (
               <label>
-                Toàn bộ danh mục con và sản phẩm bên trong sẽ bị ẩn. Nhập confirm để tiếp tục
+                <span>
+                  Toàn bộ danh mục con và sản phẩm bên trong sẽ bị ẩn. Nhập <strong>confirm</strong>{' '}
+                  để tiếp tục
+                </span>
                 <input autoComplete="off" value={word} onChange={(e) => type(e.target.value)} />
               </label>
             )}

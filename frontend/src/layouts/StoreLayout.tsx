@@ -118,7 +118,7 @@ function Header() {
             >
               Sản phẩm <ChevronDown size={14} />
             </button>
-            <NavLink to="/san-pham?collection=Tấn%20công">Bộ sưu tập</NavLink>
+            <NavLink to="/san-pham">Bộ sưu tập</NavLink>
             <NavLink to="/tu-van">
               Tìm vợt của bạn <span className="nav-new">NEW</span>
             </NavLink>

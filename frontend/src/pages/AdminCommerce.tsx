@@ -1,5 +1,6 @@
 import { OrderTabs, StudioQueue, StudioSettings } from './StudioQueue'
-import { ProductFields } from './Specifications'
+import './ProductOverview.css'
+import { ProductFields, specLabel } from './Specifications'
 import { productError, useAdminProducts } from '../services/adminProducts'
 import { OrderEditor, StatusPicker, Contact } from './OrderEditor'
 import { states as orderStates, stages, lines, labelStatus } from './orderFlow'
@@ -58,6 +59,19 @@ function Picture({ r, index = 0 }: { r: Row; index?: number }) {
   ) : (
     <ProductArt product={products.find((p) => p.id === r.id)} category={r.category} />
   )
+}
+function ProductSpecs({specs}: {specs?:string}) {
+  const entries = Object.entries(JSON.parse(specs || '{}'))
+  if (!entries.length) return null
+  return <>
+    <h2>Thông số kỹ thuật</h2>
+    <dl>{entries.map(([key, value]) => (
+      <div key={key}>
+        <dt>{specLabel(key)}</dt>
+        <dd>{['phi_cang_day','phi_quan_can'].includes(key) ? money(Number(value)) : key.endsWith('_kg') ? Number(value) + ' kg' : String(value)}</dd>
+      </div>
+    ))}</dl>
+  </>
 }
 function Stats({ items, joined = false }: { items: (string | number)[][]; joined?: boolean }) {
   return (
@@ -133,7 +147,7 @@ function Detail({
   const [payments] = useLocalData('badmilux-admin-thanh-toan', adminResources['thanh-toan'].rows)
   const payment = payments.find((x) => x.order === r.id)
   return (
-    <div className="record">
+    <div className={order ? 'record' : 'record product-record'}>
       <div className="linebar">
         <button aria-label="Quay lại" onClick={back}>
           <ChevronLeft />
@@ -283,7 +297,7 @@ function Detail({
           </div>
         </div>
       ) : (
-        <div className={editing ? 'split gallery product-edit' : 'split gallery'}>
+        <div className={editing ? 'split gallery product-edit' : 'split gallery product-overview'}>
           <div>
             {editing ? (
               <CoverPicker row={r} value={draft} change={setDraft} />
@@ -306,7 +320,7 @@ function Detail({
                     </>
                   )}
                 </div>
-                <div className="linebar">
+                {images.length > 1 && <div className="linebar">
                   {images.map((url, j) => (
                     <button
                       className={'thumb ' + (i === j ? 'chosen' : '')}
@@ -316,7 +330,7 @@ function Detail({
                       <Picture r={r} index={j} />
                     </button>
                   ))}
-                </div>
+                </div>}
               </>
             )}
           </div>
@@ -377,50 +391,26 @@ function Detail({
               </form>
             ) : (
               <>
-                <Stats
-                  joined
-                  items={[
-                    [
-                      'Giá bán',
-                      variants(r).some((v) => v.active !== false)
-                        ? 'Từ ' + money(+r.price)
-                        : 'Chưa có biến thể bán',
-                    ],
-                    ['Tồn kho', r.stock],
-                    ['Thương hiệu', r.brand],
-                    ['Danh mục', r.category],
-                  ]}
-                />
-                <section>
+                <section className="product-summary">
+                  <div className="product-numbers">
+                    <div><small>Giá bán</small><strong>{variants(r).some(v=>v.active!==false) ? 'Từ '+money(+r.price) : 'Chưa có biến thể bán'}</strong></div>
+                    <div><small>Tồn kho</small><strong>{r.stock}</strong></div>
+                    <div><small>Khả dụng</small><strong>{available(r)}</strong></div>
+                  </div>
                   <h2>Thông tin sản phẩm</h2>
-                  <p>
-                    Tồn kho: {available(r)} ·{' '}
-                    <Link to={'/admin/kho?q=' + encodeURIComponent(r.name)}>
-                      Cập nhật số lượng tại Kho hàng
-                    </Link>
-                  </p>
-                  <div className="split">
-                    <div>
-                      <h3>Mô tả</h3>
-                      <p>{r.description || 'Chưa có mô tả'}</p>
-                    </div>
-                    <dl>
-                      <dt>Đường dẫn</dt>
-                      <dd>{r.slug || r.id}</dd>
-                      <dt>Nhãn</dt>
-                      <dd>{r.tag || '—'}</dd>
-                      <dt>Nổi bật</dt>
-                      <dd>{r.featured === '1' ? 'Có' : 'Không'}</dd>
-                      {Object.entries(JSON.parse(r.specs || '{}')).map(([key, val]) => (
-                        <div key={key}>
-                          <dt>{key}</dt>
-                          <dd>{String(val)}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                  <p>{r.description || 'Chưa có mô tả'}</p>
+                  <dl>
+                    <div><dt>Thương hiệu</dt><dd>{r.brand}</dd></div>
+                    <div><dt>Danh mục</dt><dd>{r.category}</dd></div>
+                    <div><dt>Nhãn</dt><dd>{r.tag || '—'}</dd></div>
+                    <div><dt>Nổi bật</dt><dd>{r.featured === '1' ? 'Có' : 'Không'}</dd></div>
+                  </dl>
+                  <ProductSpecs specs={r.specs}/>
+                  <div className="product-links">
+                    <Link to={'/admin/kho?q=' + encodeURIComponent(r.name)}>Cập nhật tồn kho</Link>
+                    <button onClick={edit}>Quản lý ảnh và thông tin đầy đủ</button>
                   </div>
                 </section>
-                <button onClick={edit}>Quản lý ảnh và thông tin đầy đủ</button>
               </>
             )}
           </div>
@@ -579,7 +569,7 @@ function ProductForm({
     }
   }
   return (
-    <form className="record" onSubmit={save}>
+    <form className="record product-record" onSubmit={save}>
       <div className="linebar">
         <button type="button" onClick={back} aria-label="Quay lại">
           <ChevronLeft />

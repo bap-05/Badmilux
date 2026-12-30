@@ -3,6 +3,7 @@ import { useAdminCatalog, type AdminBrand } from '../services/adminCatalog'
 import { productError } from '../services/adminProducts'
 import { DeleteCatalogEntry } from './DeleteCatalogEntry'
 import './BrandDialog.css'
+import { X } from 'lucide-react'
 import { useState } from 'react'
 import { Search, Plus, Eye, EyeOff, Pencil, ExternalLink, Package } from 'lucide-react'
 import './BrandList.css'
@@ -98,7 +99,7 @@ export function AdminBrands() {
       </div>
       {editing && (
         <dialog
-          className="catalog-popup"
+          className="catalog-popup catalog-editor"
           aria-label={
             confirming ? 'Xác nhận ẩn' : editing.id ? 'Sửa thương hiệu' : 'Thêm thương hiệu'
           }
@@ -108,12 +109,21 @@ export function AdminBrands() {
           onCancel={(e) => (busy ? e.preventDefault() : setEditing(null))}
         >
           <form
-            className="stack-form"
+            className="catalog-form"
             onSubmit={(e) => {
               e.preventDefault()
               void save()
             }}
           >
+            <button
+              className="catalog-close"
+              aria-label="Đóng"
+              type="button"
+              disabled={busy}
+              onClick={() => setEditing(null)}
+            >
+              <X size={18} />
+            </button>
             {confirming ? (
               <>
                 <h2>Ẩn thương hiệu {editing.name}?</h2>
@@ -122,7 +132,9 @@ export function AdminBrands() {
                   kho vẫn được giữ nguyên.
                 </p>
                 <label>
-                  Nhập <strong>confirm</strong> để tiếp tục
+                  <span>
+                    Nhập <strong>confirm</strong> để tiếp tục
+                  </span>
                   <input
                     autoComplete="off"
                     value={word}
@@ -145,6 +157,8 @@ export function AdminBrands() {
                 <label>
                   Mô tả
                   <textarea
+                    rows={3}
+                    placeholder="Nhập mô tả (tùy chọn)"
                     value={editing.description || ''}
                     onChange={(e) => setEditing({ ...editing, description: e.target.value })}
                   />

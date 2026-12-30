@@ -14,6 +14,12 @@ const snapshot = z.object({
   subtotal: amount,
   items: z.array(
     z.object({
+      category: z.string().optional(),
+      isGrip: z.boolean().optional(),
+      minimum: z.number().nullish(),
+      maximum: z.number().nullish(),
+      fee: amount.nullish(),
+      gripFee: amount.nullish(),
       designSummary: z.string().nullish(),
       lineId: id,
       variantId: id,
@@ -55,6 +61,11 @@ export async function addItem(variantId: number, quantity: number, design?: Desi
   return snapshot.parse(
     (await api.post('/cart/items', { variantId, quantity, design }, config)).data,
   )
+}
+
+export type Bundle = { stringLineId?: number; gripLineId?: number; tension?: number; note: string }
+export async function bundleItem(id: number, body: Bundle) {
+  return snapshot.parse((await api.post('/cart/items/' + id + '/service', body, config)).data)
 }
 
 export async function changeQuantity(lineId: number, quantity: number) {

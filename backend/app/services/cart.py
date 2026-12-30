@@ -1,6 +1,6 @@
 from app.models.shop import cart_items
 from app.repositories import cart, catalog
-from app.schemas.cart import CartIssue, CartLine, CartResponse, Design
+from app.schemas.cart import Bundle, CartIssue, CartLine, CartResponse, Design
 from app.services import studio
 from fastapi import HTTPException
 from sqlalchemy import insert, select
@@ -30,6 +30,7 @@ def get_cart(session: Session, owner_id: int) -> CartResponse:
         i for row in rows for i in (row.bien_the_day_id, row.bien_the_quan_can_id) if i
     }
     parts, stocks = studio.stock(session, ids) if ids else ({}, {})
+    prices = studio.defaults(session)
     images = cart.image_urls(session, {row.product_id for row in rows})
     items = []
     for row in rows:
@@ -41,12 +42,15 @@ def get_cart(session: Session, owner_id: int) -> CartResponse:
         )
         description = None
         price = row.price
-        if row.bien_the_day_id:
-            string = parts[row.bien_the_day_id]
+        specs = row.specifications
+        configured = row.category == "Vợt cầu lông" and studio.configured(specs)
+        fee, grip_fee = studio.rates(specs, prices) if configured else (None, None)
+        if row.bien_the_day_id or row.bien_the_quan_can_id:
+            string = parts.get(row.bien_the_day_id)
             grip = parts.get(row.bien_the_quan_can_id)
             available = min(
                 available,
-                stocks[row.bien_the_day_id],
+                stocks.get(row.bien_the_day_id, available),
                 stocks.get(row.bien_the_quan_can_id, available),
             )
             if not issue:
@@ -55,13 +59,20 @@ def get_cart(session: Session, owner_id: int) -> CartResponse:
                 studio.validate(row, string, grip, row)
             except HTTPException:
                 issue = "DESIGN_UNAVAILABLE"
-            price += sum(studio.fees(row, string, grip).values())
+            price += sum(studio.fees(row, string, grip, prices).values())
+            fee = fee if string else None
+            grip_fee = grip_fee if grip else None
             description = studio.summary(row, string, grip)
         image = images.get((row.product_id, row.variant_id)) or images.get(
             (row.product_id, None)
         )
         items.append(
             CartLine(
+                category=row.category,
+                is_grip=studio.is_grip(row.name, row.category),
+                minimum=specs["muc_cang_min_kg"] if configured else None,
+                maximum=specs["muc_cang_max_kg"] if configured else None,
+                fee=fee, grip_fee=grip_fee,
                 line_id=row.line_id,
                 variant_id=row.variant_id,
                 sku=row.sku,
@@ -122,6 +133,8 @@ def add_item(
 ) -> CartResponse:
     cart_id = cart.get_or_create_cart_for_update(session, owner_id)
     config = studio.configuration(design)
+    if design and not (design.stringId or design.gripId):
+        raise HTTPException(422, "Chọn dây hoặc quấn cán.")
     if design:
         line = session.execute(
             select(cart_items)
@@ -150,6 +163,33 @@ def add_item(
         )
     session.commit()
     return get_cart(session, owner_id)
+
+
+def bundle(session: Session, owner_id: int, line_id: int, body: Bundle):
+    ids = [i for i in (line_id, body.stringLineId, body.gripLineId) if i]
+    if len(ids) < 2 or len(set(ids)) != len(ids):
+        raise HTTPException(422, "Chọn các dòng vợt và phụ kiện riêng biệt.")
+    parts = {}
+    # Keep the cart lock until add_item validates all components and commits the set.
+    for i in ids:
+        line = cart.owned_line_for_update(session, owner_id, i)
+        if not line or line.bien_the_day_id or line.bien_the_quan_can_id:
+            raise HTTPException(409, "Giỏ hàng đã đổi. Hãy chọn lại sản phẩm.")
+        parts[i] = cart.variant_for_update(session, line.bien_the_id)
+        if line.so_luong > 1:
+            cart.set_quantity(session, line.gio_hang_id, i, line.so_luong - 1)
+        else:
+            cart.delete_line(session, line.gio_hang_id, i)
+    string = parts.get(body.stringLineId)
+    grip = parts.get(body.gripLineId)
+    design = Design(
+        stringId=string.variant_id if string else None,
+        gripId=grip.variant_id if grip else None,
+        stringColor=(string.color or "Theo SKU") if string else None,
+        gripColor=(grip.color or "Theo SKU") if grip else None,
+        tension=body.tension, note=body.note,
+    )
+    return add_item(session, owner_id, parts[line_id].variant_id, 1, design)
 
 
 def change_item(

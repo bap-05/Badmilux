@@ -83,3 +83,130 @@
   background: none;
   font-weight: 600;
 }
+
+.studio dialog.catalog-editor {
+  width: min(540px, 94vw);
+  padding: 0;
+  overflow: auto;
+}
+.studio .catalog-form {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 22px 24px 0;
+}
+.studio .catalog-form h2 {
+  font-size: 19px;
+  line-height: 28px;
+  margin: 0;
+  padding: 0 42px 16px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.studio .catalog-form .catalog-close {
+  position: absolute;
+  right: 20px;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--text);
+}
+.studio .catalog-form .catalog-close:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.studio .catalog-form label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.studio .catalog-form :is(input, select, textarea) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  min-height: 42px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.studio .catalog-form textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+.studio .catalog-form :is(input, select, textarea):focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--wash);
+  border-color: var(--action);
+}
+.studio .catalog-form .brand-picker {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+.studio .catalog-form .brand-picker > :not(img, button) {
+  grid-column: 1/-1;
+}
+.studio .catalog-form .brand-picker img {
+  height: 48px;
+  max-width: 100%;
+  padding: 6px;
+}
+.studio .catalog-form .brand-picker input[type='file'] {
+  padding: 0;
+  border: none;
+  min-height: 34px;
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.studio .catalog-form input::file-selector-button {
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 10px;
+}
+.studio .catalog-form .linebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 0;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.studio .catalog-form [role='alert'] {
+  color: #dc4949;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .studio .catalog-form {
+    padding: 18px 16px 0;
+    gap: 13px;
+  }
+}

@@ -148,6 +148,10 @@ def save_product(db: Session, actor: int, body: ProductInput, product_id: int | 
         if body.cover_id is not None:
             set_cover(db, p, body.cover_id)
         for key, value in body.model_dump(exclude={"status", "cover_id"}).items():
+            if key == "specifications":
+                from app.services.studio import SETTING_KEYS
+                value = {k: v for k, v in value.items() if k not in SETTING_KEYS}
+                value.update({k: v for k, v in (p.specifications or {}).items() if k in SETTING_KEYS})
             setattr(p, key, value)
         p.active = body.status == "active"
         db.add(p)

@@ -1,0 +1,127 @@
+.studio .record.product-record {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+@media (min-width: 1320px) {
+  .studio .product-record .product-overview {
+    grid-template-columns: minmax(250px, min(33%, 460px)) minmax(0, 1fr);
+  }
+}
+.studio .record .product-overview {
+  align-items: start;
+}
+.studio .product-overview .hero-art {
+  padding: 18px;
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  max-height: 460px;
+}
+.studio .product-overview .hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.studio .record .product-summary {
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio .product-summary .product-numbers {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  background: var(--wash);
+  color: var(--ink);
+  padding: 15px 0;
+  border-radius: 12px;
+}
+.product-numbers > div {
+  padding: 0 15px;
+}
+.product-numbers > div + div {
+  border-left: 1px solid var(--border);
+}
+.product-numbers strong {
+  font-size: 18px;
+  display: block;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.studio .record .product-summary h2 {
+  margin: 22px 0 10px;
+  font-size: 16px;
+}
+.studio .record .product-summary p {
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+.studio .record .product-summary dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  border: none;
+  gap: 0 28px;
+}
+.product-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.studio .record .product-summary dd {
+  font-weight: 500;
+  margin: 0;
+  max-width: 60%;
+  color: var(--text);
+}
+.product-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+}
+.studio .product-links a {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1220px) and (min-width: 961px), (max-width: 680px) {
+  .studio .record .product-summary dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .record .product-summary {
+    padding: 14px;
+  }
+  .product-numbers > div {
+    padding: 0 8px;
+  }
+  .product-numbers strong {
+    font-size: 15px;
+  }
+}
+@media (max-width: 960px) {
+  .studio .record .product-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .product-overview .hero-art {
+    margin: 0 auto;
+    max-width: 350px;
+  }
+}
+@media (max-width: 490px) {
+  .studio .product-summary .product-numbers {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 12px;
+  }
+  .product-numbers > div:first-child {
+    grid-column: 1/-1;
+  }
+  .product-numbers > div:nth-child(2) {
+    border: none;
+  }
+}
