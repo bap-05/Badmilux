@@ -1,3 +1,4 @@
+import { BundlePicker } from '../components/BundlePicker'
 import { OrderStatus } from './OrderStatus'
 import { AddressFields } from '../components/AddressFields'
 import { addressApiEnabled } from '../services/addresses'
@@ -66,6 +67,9 @@ export function CartPage() {
                     </p>
                     {warning && <span className="cart-warning">{warning}</span>}
                     <CartPrices line={line} />
+                    {line.minimum != null && !line.designSummary && line.canCheckout && (
+                      <BundlePicker racket={line} cart={cart} busy={status !== 'ready'} />
+                    )}
                   </div>
                   <div className="cart-line-actions">
                     <CartQuantity line={line} name={name} />

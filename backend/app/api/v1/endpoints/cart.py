@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Path
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.auth import current, database
-from app.schemas.cart import AddCartItem, CartQuantity, CartResponse
+from app.schemas.cart import AddCartItem, Bundle, CartQuantity, CartResponse
 from app.services import cart
 
 router = APIRouter()
@@ -27,6 +27,11 @@ def get_cart(db: Database, owner: Owner) -> CartResponse:
 @router.post("/items")
 def add_item(body: AddCartItem, db: Database, owner: Owner) -> CartResponse:
     return cart.add_item(db, owner, body.variant_id, body.quantity, body.design)
+
+
+@router.post("/items/{line_id}/service")
+def bundle(line_id: LineId, body: Bundle, db: Database, owner: Owner) -> CartResponse:
+    return cart.bundle(db, owner, line_id, body)
 
 
 @router.patch("/items/{line_id}")

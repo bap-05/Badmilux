@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from app.api.v1.endpoints.auth import current, database, now, require, staff
 from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
 from app.models.shop import (
+    studio_defaults,
     cart_items,
     carts,
     inventory_history,
@@ -37,8 +38,32 @@ states = {
 }
 
 
+Price = Annotated[int, Field(ge=0, le=10000000, strict=True)]
+
+
+class Defaults(BaseModel):
+    fee: Price
+    gripFee: Price
+
+
+@router.get("/defaults")
+def get_defaults(db: DB):
+    return studio.defaults(db)
+
+
+@router.put("/defaults")
+def save_defaults(body: Defaults, db: DB, actor: Staff):
+    from sqlalchemy.dialects.mysql import insert as mysql_insert
+
+    values = dict(phi_cang_day=body.fee, phi_quan_can=body.gripFee)
+    db.execute(mysql_insert(studio_defaults).values(id=1, **values).on_duplicate_key_update(**values))
+    db.commit()
+    return body
+
+
 class Settings(BaseModel):
-    fee: int = Field(ge=0, le=10000000, strict=True)
+    fee: Price | None = None
+    gripFee: Price | None = None
     minimum: float = Field(gt=0, le=99, multiple_of=0.5)
     maximum: float = Field(gt=0, le=99, multiple_of=0.5)
 
@@ -62,8 +87,8 @@ def list_settings(db: DB, actor: Staff):
     return [
         dict(id=p.slug, name=p.name, brand=brand, image=cover,
              sku=" ".join(v.sku for v in p.variants),
-             settings=dict(zip(("fee", "minimum", "maximum"),
-                               (p.specifications[k] for k in studio.SETTING_KEYS)))
+             settings=dict(fee=p.specifications.get("phi_cang_day"), gripFee=p.specifications.get("phi_quan_can"),
+                           minimum=p.specifications["muc_cang_min_kg"], maximum=p.specifications["muc_cang_max_kg"])
              if studio.configured(p.specifications) else None)
         for p, brand, cover in db.execute(query)
     ]
@@ -91,8 +116,9 @@ def settings(slug: str, body: Settings, db: DB, actor: Staff):
     ):
         raise HTTPException(422, "Kiểm tra mẫu vợt và giới hạn căng.")
     product.specifications = {
-        **product.specifications,
-        "phi_cang_day": str(body.fee),
+        **{k: v for k, v in product.specifications.items() if k not in studio.SETTING_KEYS},
+        **({"phi_cang_day": str(body.fee)} if body.fee is not None else {}),
+        **({"phi_quan_can": str(body.gripFee)} if body.gripFee is not None else {}),
         "muc_cang_min_kg": str(body.minimum),
         "muc_cang_max_kg": str(body.maximum),
     }
@@ -148,7 +174,7 @@ def checkout(body: Checkout, db: DB, user: Customer):
         .where(cart_items.c.gio_hang_id == cid, cart_items.c.id.in_(wanted))
         .with_for_update()
     ).all()
-    if len(lines) != len(body.items) or not any(l.bien_the_day_id for l in lines):
+    if len(lines) != len(body.items) or not any(l.bien_the_day_id or l.bien_the_quan_can_id for l in lines):
         raise HTTPException(409, "Chọn lại thiết kế trong giỏ hàng.")
     need = Counter()
     for line in lines:
@@ -159,6 +185,7 @@ def checkout(body: Checkout, db: DB, user: Customer):
     if any(q > available.get(i, 0) for i, q in need.items()):
         raise HTTPException(409, "Vợt hoặc phụ kiện không còn đủ tồn kho.")
     images = cart.image_urls(db, {v.product_id for v in rows.values()})
+    prices = studio.defaults(db, lock=True)
     subtotal = 0
     details = []
     for line in lines:
@@ -171,17 +198,17 @@ def checkout(body: Checkout, db: DB, user: Customer):
             or images.get((v.product_id, None)),
         }
         options = {}
-        if line.bien_the_day_id:
+        if line.bien_the_day_id or line.bien_the_quan_can_id:
             string, grip = (
-                rows[line.bien_the_day_id],
+                rows.get(line.bien_the_day_id),
                 rows.get(line.bien_the_quan_can_id),
             )
             studio.validate(v, string, grip, line)
-            charges = studio.fees(v, string, grip)
+            charges = studio.fees(v, string, grip, prices)
             price += sum(charges.values())
             snapshot.update(
                 designSummary=studio.summary(line, string, grip),
-                stringSku=string.sku,
+                stringSku=string.sku if string else None,
                 gripSku=grip.sku if grip else None,
             )
             options = {
@@ -304,7 +331,8 @@ def report(db, query):
                     extraPrice=0,
                     lineTotal=l.don_gia * l.so_luong,
                     work=l.trang_thai_cang_day,
-                    fee=l.phi_cang_day,
+                    fee=l.phi_cang_day if l.bien_the_day_id else None,
+                    gripFee=(l.phi_quan_can or 0) if l.bien_the_quan_can_id else None,
                     stringPrice=l.gia_day,
                     gripPrice=l.gia_quan_can,
                 )
@@ -357,7 +385,7 @@ def progress(
             .values(trang_thai_cang_day=stage)
         ).rowcount
     ):
-        raise HTTPException(409, "Hãy kiểm tra lại trạng thái đơn và tiến độ căng dây.")
+        raise HTTPException(409, "Hãy kiểm tra lại trạng thái đơn và tiến độ dịch vụ.")
     db.commit()
     return {"stage": stage}
 
@@ -403,7 +431,7 @@ def transition(code: str, stage: str, db: DB, user: Customer):
     if stage == "DANG_GIAO" and any(
         l.trang_thai_cang_day in ("CHO_CANG", "DANG_CANG") for l in lines
     ):
-        raise HTTPException(409, "Cần hoàn tất căng dây trước khi giao.")
+        raise HTTPException(409, "Cần hoàn tất dịch vụ vợt trước khi giao.")
     if cancel or stage == "DA_XAC_NHAN":
         need = Counter()
         for line in lines:

@@ -576,3 +576,31 @@
     max-width: none;
   }
 }
+
+.rs-defaults {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px;
+  border: 1px solid var(--border, #dbe6e0);
+  border-radius: 14px;
+  margin-block: 16px;
+  background: rgba(31, 158, 106, 0.045);
+}
+.rs-defaults > div {
+  margin-right: auto;
+  align-self: center;
+}
+.rs-defaults label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 145px;
+  max-width: 250px;
+}
+.rs-defaults input {
+  width: 100%;
+  border: 1px solid #9daea666;
+  border-radius: 9px;
+  padding: 9px 12px;
+}

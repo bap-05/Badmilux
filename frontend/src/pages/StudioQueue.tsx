@@ -1,3 +1,4 @@
+import { Fee, ServiceFees, useRates, type Rates } from '../components/ServiceFees'
 import { StudioPicker } from './StudioPicker'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -26,9 +27,9 @@ import { OrderStatus } from './OrderStatus'
 import './StudioQueue.css'
 
 const work: Record<string, string> = {
-  CHO_CANG: 'Chờ căng',
-  DANG_CANG: 'Đang căng',
-  HOAN_THANH: 'Đã căng',
+  CHO_CANG: 'Chờ xử lý',
+  DANG_CANG: 'Đang làm',
+  HOAN_THANH: 'Đã làm',
 }
 const next: Record<string, string[]> = {
   'Chờ xác nhận': ['DA_XAC_NHAN', 'Xác nhận đơn'],
@@ -45,9 +46,18 @@ export function WorkSummary({ line }: { line: CartLine }) {
       <strong>{line.work && work[line.work]}</strong>
       <span>{line.designSummary}</span>
       <small>
-        Dây {money(line.stringPrice ?? 0)} · Quấn cán {money(line.gripPrice ?? 0)} · Công{' '}
-        {money(line.fee ?? 0)}
+        {line.stringSku && (
+          <>
+            Dây {line.stringSku} · {money(line.stringPrice ?? 0)}{' '}
+          </>
+        )}
+        {line.gripSku && (
+          <>
+            Quấn cán {line.gripSku} · {money(line.gripPrice ?? 0)}
+          </>
+        )}
       </small>
+      <ServiceFees {...line} />
     </span>
   )
 }
@@ -60,14 +70,14 @@ export function OrderTabs({ studio = false }: { studio?: boolean | 'settings' })
       </Link>
       <Link to="/admin/don-hang?studio=1" aria-current={studio === true ? 'page' : undefined}>
         <Grid3X3 size={17} />
-        Đơn căng vợt
+        Đơn dịch vụ vợt
       </Link>
       <Link
         to="/admin/don-hang?studio=settings"
         aria-current={studio === 'settings' ? 'page' : undefined}
       >
         <SlidersHorizontal size={17} />
-        Cấu hình căng vợt
+        Cấu hình dịch vụ vợt
       </Link>
     </nav>
   )
@@ -78,14 +88,16 @@ type Racket = {
   brand: string
   sku: string
   image?: string | null
-  settings: { fee: string; minimum: string; maximum: string } | null
+  settings: { fee: string | null; gripFee: string | null; minimum: string; maximum: string } | null
 }
 const settingsPath = '/studio/settings'
 function SettingsEditor({
+  rates,
   item,
   close,
   saved,
 }: {
+  rates: Rates
   item: Racket
   close: () => void
   saved: (item: Racket) => void
@@ -103,7 +115,7 @@ function SettingsEditor({
     <dialog
       ref={ref}
       className="rs-editor"
-      aria-label="Cấu hình căng vợt"
+      aria-label="Cấu hình dịch vụ vợt"
       onCancel={(e) => {
         e.preventDefault()
         if (!busy) close()
@@ -127,7 +139,9 @@ function SettingsEditor({
           e.preventDefault()
           if (busy) return
           const data = new FormData(e.currentTarget)
-          const fee = Number(data.get('fee')),
+          const read = (k: string) => (data.get(k) === '' ? null : Number(data.get(k)))
+          const fee = read('fee'),
+            gripFee = read('gripFee'),
             minimum = Number(data.get('minimum')),
             maximum = Number(data.get('maximum'))
           if (minimum > maximum) return fail('Mức tối thiểu không được vượt mức tối đa.')
@@ -137,12 +151,17 @@ function SettingsEditor({
           try {
             await api.put(
               settingsPath + '/' + encodeURIComponent(item.id),
-              { fee, minimum, maximum },
+              { fee, gripFee, minimum, maximum },
               config,
             )
             saved({
               ...item,
-              settings: { fee: String(fee), minimum: String(minimum), maximum: String(maximum) },
+              settings: {
+                fee: fee == null ? null : String(fee),
+                gripFee: gripFee == null ? null : String(gripFee),
+                minimum: String(minimum),
+                maximum: String(maximum),
+              },
             })
             notify('Đã lưu cấu hình ' + item.name)
           } catch (e) {
@@ -152,18 +171,23 @@ function SettingsEditor({
           }
         }}
       >
-        <label>
-          Công căng (₫)
-          <input
-            name="fee"
-            type="number"
-            min="0"
-            max="10000000"
-            required
-            readOnly={confirm}
-            defaultValue={item.settings?.fee ?? 80000}
-          />
-        </label>
+        <p>Để trống để dùng giá chung. Nhập 0 để miễn phí.</p>
+        <div className="rs-limits">
+          {(['fee', 'gripFee'] as const).map((k) => (
+            <label key={k}>
+              {k === 'fee' ? 'Công căng dây' : 'Công quấn cán'} (₫)
+              <input
+                name={k}
+                type="number"
+                min={0}
+                max={10000000}
+                readOnly={confirm}
+                defaultValue={item.settings?.[k] ?? ''}
+                placeholder={'Chung · ' + money(rates[k])}
+              />
+            </label>
+          ))}
+        </div>
         <div className="rs-limits">
           <label>
             Tối thiểu (kg)
@@ -227,6 +251,8 @@ export function StudioSettings() {
       })
     return () => c.abort()
   }, [revision])
+  const { rates, setRates } = useRates(revision)
+  const [saving, setSaving] = useState(false)
   const all = rows ?? []
   const configured = all.filter((x) => x.settings)
   const available = all
@@ -269,10 +295,60 @@ export function StudioSettings() {
       <OrderTabs studio="settings" />
       {error ? (
         <p role="alert">{error}</p>
-      ) : !rows ? (
+      ) : rates === null ? (
+        <p role="alert">Không tải được giá công chung.</p>
+      ) : !rows || !rates ? (
         <p>Đang tải cấu hình…</p>
       ) : (
         <>
+          <form
+            className="rs-defaults"
+            key={[revision, rates.fee, rates.gripFee].join('-')}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const data = new FormData(e.currentTarget)
+              const body = { fee: Number(data.get('fee')), gripFee: Number(data.get('gripFee')) }
+              if (
+                saving ||
+                !(await ask(
+                  'Áp dụng giá mới cho các mẫu dùng giá chung? Các đơn đã đặt vẫn giữ nguyên giá.',
+                ))
+              )
+                return
+              setSaving(true)
+              try {
+                await api.put('/studio/defaults', body, config)
+                setRates(body)
+                notify('Đã lưu giá công chung')
+              } catch (e) {
+                notify(cartFailure(e).message)
+              } finally {
+                setSaving(false)
+              }
+            }}
+          >
+            <div>
+              <h2>Giá công chung</h2>
+              <small>Tính cho mỗi vợt. Nhập 0 để miễn phí.</small>
+            </div>
+            {(['fee', 'gripFee'] as const).map((k) => (
+              <label key={k}>
+                {k === 'fee' ? 'Căng dây' : 'Quấn cán'} (₫)
+                <input
+                  type="number"
+                  name={k}
+                  required
+                  min={0}
+                  max={10000000}
+                  defaultValue={rates[k]}
+                  disabled={saving}
+                />
+              </label>
+            ))}
+            <button className="solid" disabled={saving}>
+              Lưu giá chung
+            </button>
+          </form>
           <div className="rs-counts">
             {[
               ['Tổng mẫu vợt', all.length],
@@ -287,7 +363,7 @@ export function StudioSettings() {
           </div>
           <section className="rs-panel">
             <div className="rs-toolbar">
-              <h2>Cấu hình căng vợt</h2>
+              <h2>Cấu hình dịch vụ vợt</h2>
               <div className="rs-pick">
                 <StudioPicker
                   label="Mẫu vợt"
@@ -331,7 +407,7 @@ export function StudioSettings() {
                 <b>
                   {configured.length
                     ? 'Không tìm thấy cấu hình phù hợp'
-                    : 'Chưa có cấu hình căng vợt'}
+                    : 'Chưa có cấu hình dịch vụ vợt'}
                 </b>
                 {configured.length > 0 && (
                   <button
@@ -353,6 +429,7 @@ export function StudioSettings() {
                       <tr>
                         <th>Mẫu vợt</th>
                         <th>Công căng</th>
+                        <th>Công quấn cán</th>
                         <th>Tối thiểu</th>
                         <th>Tối đa</th>
                         <th>Thao tác</th>
@@ -370,7 +447,14 @@ export function StudioSettings() {
                               </span>
                             </button>
                           </td>
-                          <td>{money(Number(x.settings!.fee))}</td>
+                          {(['fee', 'gripFee'] as const).map((k) => (
+                            <td key={k}>
+                              <Fee amount={Number(x.settings![k] ?? rates[k])} />
+                              <small style={{ display: 'block' }}>
+                                {x.settings![k] == null ? 'Giá chung' : 'Giá riêng'}
+                              </small>
+                            </td>
+                          ))}
                           <td>{Number(x.settings!.minimum)} kg</td>
                           <td>{Number(x.settings!.maximum)} kg</td>
                           <td>
@@ -423,6 +507,7 @@ export function StudioSettings() {
       )}
       {item && (
         <SettingsEditor
+          rates={rates!}
           item={item}
           close={() => edit(undefined)}
           saved={(updated) => {
@@ -498,8 +583,8 @@ export function StudioQueue() {
 
       <section className="rs-panel">
         <div className="rs-toolbar">
-          <h2>Đơn căng vợt</h2>
-          <div role="group" aria-label="Tiến độ căng">
+          <h2>Đơn dịch vụ vợt</h2>
+          <div role="group" aria-label="Tiến độ dịch vụ">
             {Object.entries({ '': 'Tất cả', ...work }).map(([id, label]) => (
               <button
                 key={id}
@@ -530,10 +615,10 @@ export function StudioQueue() {
               {error
                 ? 'Không tải được đơn hàng'
                 : !rows
-                  ? 'Đang tải đơn căng vợt…'
+                  ? 'Đang tải đơn dịch vụ vợt…'
                   : filter
                     ? 'Không có đơn phù hợp'
-                    : 'Chưa có đơn căng vợt'}
+                    : 'Chưa có đơn dịch vụ vợt'}
             </b>
             {error ? (
               <p>{error}</p>
@@ -617,7 +702,7 @@ export function StudioQueue() {
                             )
                           }
                         >
-                          {l.work === 'CHO_CANG' ? 'Bắt đầu căng' : 'Hoàn tất căng'}
+                          {l.work === 'CHO_CANG' ? 'Bắt đầu làm' : 'Hoàn tất'}
                         </button>
                       )}
                     </div>

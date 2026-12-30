@@ -344,7 +344,8 @@ export function AdminVariants({
                   </label>
                   <label>
                     Thông số riêng
-                    <input name="specs" defaultValue={v.specs} />
+                    <input name="specs" defaultValue={v.specs} aria-describedby="variant-note" />
+                    <small id="variant-note">Ghi chú riêng cho phiên bản này, ví dụ hộp 6 quả.</small>
                   </label>
                   <label>
                     Giá gốc

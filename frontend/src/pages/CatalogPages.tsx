@@ -1,3 +1,4 @@
+import { displayTags, playStyles, tagKey } from '../utils/productLabels'
 import { hiddenCategories } from '../pages/categoryTree'
 import { visibleProducts } from './brandSettings'
 import { useEffect, useState } from 'react'
@@ -111,8 +112,15 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
   const query = params.get('q') ?? '',
     brand = params.get('brand') ?? '',
     collection = params.get('collection') ?? '',
+    tag = tagKey(params.get('tag')),
     sort = params.get('sort') ?? 'featured',
     budget = Number(params.get('budget') ?? budgetMax)
+  const availableTags = new Set(entries.map((p) => tagKey(p.tag)).filter(Boolean))
+  if (tag) availableTags.add(tag)
+  const tags = [...new Set([...displayTags.filter((t) => availableTags.has(t)), ...availableTags])]
+  const styles = [
+    ...new Set([...playStyles, ...entries.map((p) => p.style), collection].filter(Boolean)),
+  ]
   const setFilter = (key: string, value: string) => {
     // Read the current URL so consecutive filter changes do not revive stale values.
     const next = new URLSearchParams(window.location.search)
@@ -126,6 +134,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       (live || !category || category === product.category) &&
       (!brand || brand === product.brand) &&
       (!collection || collection === product.style) &&
+      (!tag || tag === tagKey(product.tag)) &&
       displayPrice(product) <= budget &&
       normalize(`${product.name} ${product.brand} ${product.category}`).includes(normalize(query)),
   )
@@ -150,6 +159,26 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
           Đặt lại
         </button>
       </div>
+      <Select
+        label="Lối chơi"
+        value={collection}
+        onChange={(event) => setFilter('collection', event.target.value)}
+      >
+        <option value="">Mọi lối chơi</option>
+        {styles.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </Select>
+      <Select
+        label="Nhãn hiển thị"
+        value={tag}
+        onChange={(event) => setFilter('tag', event.target.value)}
+      >
+        <option value="">Tất cả nhãn</option>
+        {tags.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </Select>
       <fieldset>
         <legend>Danh mục sản phẩm</legend>
         {['', ...categoryOptions].map((item) => (
@@ -190,16 +219,6 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
           onChange={(event) => setFilter('budget', event.target.value)}
         />
       </label>
-      <Select
-        label="Lối chơi"
-        value={collection}
-        onChange={(event) => setFilter('collection', event.target.value)}
-      >
-        <option value="">Mọi lối chơi</option>
-        {['Tấn công', 'Phòng thủ', 'Toàn diện', 'Người mới'].map((item) => (
-          <option key={item}>{item}</option>
-        ))}
-      </Select>
     </div>
   )
   return (
@@ -266,6 +285,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
               ['category', category],
               ['brand', brand],
               ['collection', collection],
+              ['tag', tag],
             ]
               .filter(([, value]) => value)
               .map(([key, value]) => (

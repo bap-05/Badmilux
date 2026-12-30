@@ -1,7 +1,8 @@
+import { Fee, useRates } from '../components/ServiceFees'
 import { visibleProducts } from './brandSettings'
 import { StudioPicker } from './StudioPicker'
 import { useEffect } from 'react'
-import { fetchCatalog, type CatalogProduct, type CatalogVariant } from '../services/catalog'
+import { fetchCatalog, type CatalogProduct } from '../services/catalog'
 import { addCartItem, useCartSaving } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
 import { useState } from 'react'
@@ -147,49 +148,6 @@ export function AdvisorPage() {
     </div>
   )
 }
-const colorOptions = [
-  { name: 'Trắng ngà', value: '#e5e8d9' },
-  { name: 'Lime', value: '#c8f45d' },
-  { name: 'Cam đất', value: '#df8866' },
-  { name: 'Xanh dương', value: '#8fbad7' },
-  { name: 'Đen', value: '#24312b' },
-]
-function Colors({
-  label,
-  sku,
-  value,
-  choose,
-}: {
-  label: string
-  sku: CatalogVariant
-  value: string
-  choose: (s: string) => void
-}) {
-  return (
-    <fieldset className="swatch-field">
-      <legend>
-        {label}: <strong>{sku.color || value}</strong>
-      </legend>
-      {!sku.color && (
-        <>
-          <div>
-            {colorOptions.map((c) => (
-              <button
-                key={c.name}
-                style={{ background: c.value }}
-                aria-label={label + ' ' + c.name}
-                aria-pressed={value === c.name}
-                className={value === c.name ? 'active' : ''}
-                onClick={() => choose(c.name)}
-              />
-            ))}
-          </div>
-          <small>Màu theo yêu cầu, cửa hàng sẽ xác nhận lại.</small>
-        </>
-      )}
-    </fieldset>
-  )
-}
 export function BuilderPage() {
   const [catalog, set] = useState<CatalogProduct[]>(),
     [error, fail] = useState(false)
@@ -216,17 +174,20 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
     [vid, version] = useState(0),
     [sid, string] = useState(0),
     [gid, grip] = useState(0)
-  const [color, setColor] = useState('Trắng ngà'),
-    [handle, setHandle] = useState('Đen'),
-    [tension, setTension] = useState(10.5),
+  const [tension, setTension] = useState(10.5),
     [note, setNote] = useState('')
   const saving = useCartSaving()
+  const { rates } = useRates()
+  if (!rates)
+    return (
+      <p className="container page-space">
+        {rates === null ? 'Không tải được giá công. Vui lòng tải lại trang.' : 'Đang tải giá công…'}
+      </p>
+    )
   const rackets = catalog.filter(
     (p) =>
       p.category === 'Vợt cầu lông' &&
-      ['phi_cang_day', 'muc_cang_min_kg', 'muc_cang_max_kg'].every(
-        (k) => p.specifications[k] != null,
-      ),
+      ['muc_cang_min_kg', 'muc_cang_max_kg'].every((k) => p.specifications[k] != null),
   )
   if (!rackets.length)
     return (
@@ -267,8 +228,9 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
   const min = Number(specs.muc_cang_min_kg),
     max = Number(specs.muc_cang_max_kg)
   const kg = Math.max(min, Math.min(max, tension)),
-    fee = Number(specs.phi_cang_day)
-  const swatch = (name: string) => colorOptions.find((c) => c.name === name)?.value
+    fee = Number(specs.phi_cang_day ?? rates.fee),
+    gripFee = wrap ? Number(specs.phi_quan_can ?? rates.gripFee) : 0
+  const photo = v?.images?.[0] || product.images?.[0]
   const option = (p: (typeof parts)[number]) => ({
     id: p.id,
     name: p.name,
@@ -287,20 +249,20 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
       </div>
       <div className="builder-layout">
         <div className="builder-preview">
-          <div className="studio-grid-lines" />
-          <span className="preview-label">MINH HỌA THIẾT KẾ</span>
-          {product && (
-            <ProductArt
-              product={product}
-              stringColor={swatch(wire?.color || color)}
-              gripColor={wrap ? swatch(wrap.color || handle) : undefined}
-            />
-          )}
+          <div className="builder-photo">
+            {photo ? (
+              <img
+                key={photo}
+                src={photo}
+                alt={[product.name, v?.color, v?.label].filter(Boolean).join(' · ')}
+              />
+            ) : (
+              <span>Chưa có ảnh vợt</span>
+            )}
+          </div>
           <div className="builder-preview-caption">
             <h2>{product?.name}</h2>
-            <span>
-              {v?.label} · {wire?.name} · {kg} kg
-            </span>
+            <span>{[v?.color, v?.label, wire?.name, kg + ' kg'].filter(Boolean).join(' · ')}</span>
           </div>
         </div>
         <div className="builder-controls">
@@ -352,7 +314,6 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
                 onSelect={string}
                 options={strings.map(option)}
               />
-              <Colors label="Màu dây" sku={wire} value={color} choose={setColor} />
               <label className="field tension-field">
                 <span>
                   Mức căng dây <strong>{kg} kg</strong>
@@ -375,7 +336,6 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
                 onSelect={grip}
                 options={[{ id: 0, name: 'Không quấn cán', price: 0 }, ...grips.map(option)]}
               />
-              {wrap && <Colors label="Màu quấn cán" sku={wrap} value={handle} choose={setHandle} />}
               <label className="field">
                 <span>Ghi chú cho cây vợt này</span>
                 <textarea
@@ -403,11 +363,19 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
                 )}
                 <div>
                   <span>Công căng dây</span>
-                  <span>{money(fee)}</span>
+                  <Fee amount={fee} />
                 </div>
+                {wrap && (
+                  <div>
+                    <span>Công quấn cán</span>
+                    <Fee amount={gripFee} />
+                  </div>
+                )}
                 <div className="total">
                   <span>Tổng dự kiến</span>
-                  <strong>{money(v.price + wire.price + (wrap?.price ?? 0) + fee)}</strong>
+                  <strong>
+                    {money(v.price + wire.price + (wrap?.price ?? 0) + fee + gripFee)}
+                  </strong>
                 </div>
               </div>
               <Button
@@ -417,8 +385,8 @@ function Builder({ catalog }: { catalog: CatalogProduct[] }) {
                   void addCartItem(product.id, v, 1, undefined, {
                     stringId: wire.id,
                     gripId: wrap?.id,
-                    stringColor: wire.color || color,
-                    gripColor: wrap ? wrap.color || handle : undefined,
+                    stringColor: wire.color?.trim() || 'Theo SKU',
+                    gripColor: wrap ? wrap.color?.trim() || 'Theo SKU' : undefined,
                     tension: kg,
                     note,
                   })

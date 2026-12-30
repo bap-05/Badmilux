@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { syncAuth } from '../services/auth'
 import {
   addItem,
+  bundleItem,
+  type Bundle,
   cartFailure,
   changeQuantity,
   deleteItem,
@@ -68,6 +70,12 @@ function accept(snapshot: CartSnapshot) {
       sku: item.sku,
       name: item.name,
       variant: item.label,
+      fee: item.fee,
+      gripFee: item.gripFee,
+      category: item.category,
+      isGrip: item.isGrip,
+      minimum: item.minimum,
+      maximum: item.maximum,
       designSummary: item.designSummary,
       image: item.image,
       quantity: item.quantity,
@@ -130,6 +138,10 @@ async function request(load: () => Promise<CartSnapshot>, write: boolean) {
     }
     return false
   }
+}
+
+export function bundleCart(id: number, body: Bundle) {
+  return request(() => bundleItem(id, body), true)
 }
 
 export function refreshCart() {

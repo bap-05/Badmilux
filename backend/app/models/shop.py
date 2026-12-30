@@ -23,6 +23,13 @@ def timestamp(name="ngay_tao"):
     return Column(name, DateTime, nullable=False, server_default=func.now())
 
 
+studio_defaults = table(
+    "cau_hinh_cong_vot", Column("id", Integer, primary_key=True, autoincrement=False),
+    Column("phi_cang_day", BigInteger, nullable=False),
+    Column("phi_quan_can", BigInteger, nullable=False),
+    CheckConstraint("id=1 AND phi_cang_day BETWEEN 0 AND 10000000 AND phi_quan_can BETWEEN 0 AND 10000000", name="ck_cong_vot"),
+)
+
 roles = table(
     "vai_tro", pk(),
     Column("ten_vai_tro", String(50), nullable=False, unique=True),
@@ -173,6 +180,8 @@ order_items = table(
     Column("giam_gia_moi_sp", BigInteger, nullable=False, server_default=text("0")),
     *racket_options("don_hang"),
     Column("gia_day", BigInteger), Column("gia_quan_can", BigInteger), Column("phi_cang_day", BigInteger),
+    Column("phi_quan_can", BigInteger),
+    CheckConstraint("phi_quan_can >= 0", name="ck_ctdh_phi_can"),
     Column("trang_thai_cang_day", String(30)),
     CheckConstraint("gia_day >= 0 AND gia_quan_can >= 0 AND phi_cang_day >= 0", name="ck_ctdh_gia_cang"),
     CheckConstraint("trang_thai_cang_day IN ('CHO_CANG','DANG_CANG','HOAN_THANH')", name="ck_ctdh_cang"),

@@ -368,8 +368,7 @@ def test_racket_configuration_uniqueness(buyer, variants):
         ).all() == [1, 1, 2]
 
 
-def test_studio_cod(buyer, variants):
-    client, uid = buyer
+def studio_parts(variants):
     first, _ = variants
     with SessionLocal.begin() as db:
         racket = db.get(Product, first.product_id)
@@ -400,6 +399,12 @@ def test_studio_cod(buyer, variants):
             db.add(p)
             db.flush()
             parts.append(p.variants[0].id)
+    return first, slug, parts
+
+
+def test_studio_cod(buyer, variants):
+    client, uid = buyer
+    first, slug, parts = studio_parts(variants)
     design = {
         "stringId": parts[0],
         "gripId": parts[1],
@@ -505,3 +510,47 @@ def test_studio_cod(buyer, variants):
     finally:
         del app.dependency_overrides[auth.current]
     assert client.patch(path + "?stage=HOAN_THANH").is_success
+
+def test_bundle_services(buyer, variants):
+    client, uid = buyer
+    first, slug, parts = studio_parts(variants)
+    defaults = "/api/v1/studio/defaults"
+    route = "/api/v1/studio/settings/" + slug
+    previous = client.get(defaults).json()
+    rates = dict(fee=65000, gripFee=12000)
+    assert client.put(defaults, json=rates).status_code == 403
+    app.dependency_overrides[auth.current] = lambda: {"id": str(uid), "permission": "ADMIN"}
+    try:
+        assert client.put(defaults, json=rates).is_success
+        assert client.put(route, json=dict(fee=0, minimum=9, maximum=11)).is_success
+        for v in [first.id, *parts]:
+            result = client.post(ITEMS, json=dict(variantId=v, quantity=1))
+            assert result.is_success
+        racket, string, grip = result.json()["items"]
+        assert (racket["fee"], racket["gripFee"]) == (0, 12000)
+        endpoint = ITEMS + "/" + str(racket["lineId"]) + "/service"
+        both = dict(stringLineId=string["lineId"], gripLineId=grip["lineId"], tension=12)
+        assert client.post(endpoint, json=both).status_code == 422
+        assert len(client.get(CART).json()["items"]) == 3
+        both["tension"] = 10
+        merged = client.post(endpoint, json=both).json()["items"]
+        assert len(merged) == 1 and merged[0]["unitPrice"] == 12500
+        assert client.delete(ITEMS + "/" + str(merged[0]["lineId"])).is_success
+        add(client, first, 2)
+        racket, grip = client.post(ITEMS, json=dict(variantId=parts[1], quantity=1)).json()["items"]
+        endpoint = ITEMS + "/" + str(racket["lineId"]) + "/service"
+        plain, line = client.post(endpoint, json=dict(gripLineId=grip["lineId"])).json()["items"]
+        assert plain["quantity"] == 1 and line["fee"] is None and line["unitPrice"] == 12300
+        body = dict(key=str(uuid4()), name="Test", phone="0900000000", address="Test",
+                    items=[dict(id=line["lineId"], quantity=1, price=12300)])
+        admin = app.dependency_overrides.pop(auth.current)
+        try:
+            assert client.post("/api/v1/studio/checkout", json=body).is_success
+        finally:
+            app.dependency_overrides[auth.current] = admin
+        assert client.put(defaults, json=dict(fee=1, gripFee=0)).is_success
+        item = client.get("/api/v1/studio/orders").json()[0]["items"][0]
+        assert item["fee"] is None and item["gripFee"] == 12000 and item["unitPrice"] == 12300
+    finally:
+        client.put(defaults, json=previous)
+        del app.dependency_overrides[auth.current]

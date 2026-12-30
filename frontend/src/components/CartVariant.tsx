@@ -1,3 +1,4 @@
+import { ServiceFees } from './ServiceFees'
 import { ShoppingBag } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { needsVariant, useShop } from '../stores/shop'
@@ -19,6 +20,7 @@ export function CartVariant({ line }: { line: CartLine }) {
         {line.designSummary && (
           <small style={{ display: 'block', overflowWrap: 'anywhere' }}>{line.designSummary}</small>
         )}
+        {line.designSummary && <ServiceFees {...line} />}
       </>
     )
   return (
