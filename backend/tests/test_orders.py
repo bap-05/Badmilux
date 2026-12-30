@@ -197,6 +197,35 @@ def test_visibility_and_stock(buyer, variants, manager):
     assert client.get(ORDERS + path + "/history").json()[-1]["reason"] is None
 
 
+def test_missing_delivery_notifies_staff_once(buyer, variants, manager):
+    client, _ = buyer
+    admin, _ = manager
+    path = ORDERS + buy(client, variants[0])
+    url = path + "/report-missing"
+    data = {"description": "Bảo vệ chưa nhận được kiện hàng.", "version": client.get(path).json()["version"]}
+    assert client.post(url, json=data).status_code == 409
+    for status in ["DA_XAC_NHAN", "DANG_DONG_GOI", "DANG_GIAO", "DA_GIAO"]:
+        assert advance(admin, path[len(ORDERS):], status).is_success
+    detail = client.get(path).json()
+    assert "REPORT_MISSING" in detail["allowedActions"]
+    assert client.post(url, json=data).status_code == 409
+    data["version"] = detail["version"]
+    assert client.post(url, json={**data, "description": "  "}).status_code == 422
+    other, _ = customer()
+    with other:
+        assert other.post(url, json=data).status_code == 404
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        calls = [pool.submit(client.post, url, json=data) for _ in range(2)]
+        assert [call.result().status_code for call in calls] == [204, 204]
+    after = client.get(path).json()
+    assert after["deliveryReported"] and "REPORT_MISSING" not in after["allowedActions"]
+    assert after["status"] == "DA_GIAO" and after["history"] == detail["history"]
+    assert client.get(ORDERS).json()["items"][0]["deliveryReported"]
+    inbox = admin.get("/api/v1/admin/notifications").json()
+    alerts = [n for n in inbox if detail["orderCode"] in n["text"]]
+    assert len(alerts) == 1 and alerts[0]["body"] == data["description"]
+
+
 def test_delivery_and_receipt(buyer, variants, manager):
     client, _ = buyer
     admin, _ = manager

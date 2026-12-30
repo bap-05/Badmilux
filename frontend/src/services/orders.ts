@@ -41,6 +41,7 @@ type Item = {
 export type ListedOrder = {
   version: number
   allowedActions: string[]
+  deliveryReported?: boolean
   id: number
   orderCode: string
   createdAt: string
@@ -145,6 +146,14 @@ const config = { withCredentials: true, timeout: 20000 }
 
 export function cancelOrder(order: ListedOrder, reason: string) {
   return api.post('/orders/' + order.id + '/cancel', { version: order.version, reason }, config)
+}
+
+export function reportMissing(order: ListedOrder, description: string) {
+  return api.post(
+    '/orders/' + order.id + '/report-missing',
+    { version: order.version, description },
+    config,
+  )
 }
 
 export function confirmReceipt(order: ListedOrder) {

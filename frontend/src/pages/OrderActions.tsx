@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { isAxiosError } from 'axios'
+import { RotateCcw } from 'lucide-react'
 import { Button } from '../components/ui'
 import { ask, notify } from '../components/feedback'
 import {
   cancelOrder,
   confirmReceipt,
+  reportMissing,
   type ListedOrder,
   type ReorderResult,
 } from '../services/orders'
@@ -23,6 +25,7 @@ export function OrderActions({
 }) {
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState<string | null>(null)
+  const [description, setDescription] = useState<string | null>(null)
   const [result, setResult] = useState<ReorderResult>()
   const [error, setError] = useState('')
   const [requestKey, setRequestKey] = useState<string | null>(null)
@@ -48,25 +51,38 @@ export function OrderActions({
       setBusy(false)
     }
   }
-  async function update(action: 'cancel' | 'receive') {
+  async function update(action: 'cancel' | 'receive' | 'report') {
     if (busy) return
     const cancel = action === 'cancel'
+    const report = action === 'report'
+    if (report && !description?.trim()) return
     if (cancel && !reason?.trim()) return
     setBusy(true)
     setError('')
     try {
       if (
-        !cancel &&
+        action === 'receive' &&
         !(await ask(
-          'Bạn đã nhận đủ sản phẩm của đơn ' + order.orderCode + '?',
+          (order.deliveryReported
+            ? 'Bạn đã tìm thấy và nhận đủ sản phẩm của đơn '
+            : 'Bạn đã nhận đủ sản phẩm của đơn ') +
+            order.orderCode +
+            '?',
           'Xác nhận đã nhận hàng',
         ))
       )
         return
       if (useShop.getState().userId !== owner) return
       if (cancel) await cancelOrder(order, reason!.trim())
+      else if (report) await reportMissing(order, description!.trim())
       else await confirmReceipt(order)
-      notify(cancel ? 'Đã hủy đơn hàng.' : 'Đã xác nhận nhận hàng.')
+      notify(
+        report
+          ? 'Đã gửi báo cáo cho cửa hàng.'
+          : cancel
+            ? 'Đã hủy đơn hàng.'
+            : 'Đã xác nhận nhận hàng.',
+      )
       reload()
     } catch (e) {
       const response = isAxiosError(e) ? e.response : undefined
@@ -94,8 +110,27 @@ export function OrderActions({
             Hủy đơn hàng
           </Button>
         )}
-        {reason === null && allowed.includes('HOAN_THANH') && (
-          <Button disabled={busy} onClick={() => update('receive')}>
+        {order.status === 'DA_GIAO' &&
+          description === null &&
+          !order.deliveryReported &&
+          allowed.includes('REPORT_MISSING') && (
+            <Button
+              variant="secondary"
+              className="report-missing"
+              disabled={busy}
+              onClick={() => {
+                setDescription('')
+                setError('')
+              }}
+            >
+              Chưa nhận hàng
+            </Button>
+          )}
+        {order.status === 'DA_GIAO' && description === null && (
+          <Button
+            disabled={busy || !allowed.includes('HOAN_THANH')}
+            onClick={() => update('receive')}
+          >
             Đã nhận hàng
           </Button>
         )}
@@ -104,10 +139,12 @@ export function OrderActions({
           allowed.includes('REORDER') &&
           !added && (
             <Button
-              variant={allowed.includes('HOAN_THANH') ? 'secondary' : 'primary'}
+              className="order-buy-again"
+              variant="primary"
               disabled={busy || saving}
               onClick={buyAgain}
             >
+              <RotateCcw size={17} aria-hidden="true" />
               Mua lại
             </Button>
           )}
@@ -117,11 +154,53 @@ export function OrderActions({
           </Link>
         )}
       </div>
-      {order.status === 'DA_GIAO' &&
-        !allowed.includes('HOAN_THANH') &&
-        order.paymentStatus !== 'THANH_CONG' && (
-          <p>Đang chờ xác nhận thanh toán để hoàn tất đơn hàng.</p>
-        )}
+      {order.status === 'DA_GIAO' && order.deliveryReported && (
+        <p role="status">
+          Đã báo cho cửa hàng rằng bạn chưa nhận được hàng. Nếu đã tìm thấy hàng, bạn có thể xác
+          nhận khi đủ điều kiện.
+        </p>
+      )}
+      {description !== null && (
+        <form
+          className="cancel-order"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void update('report')
+          }}
+        >
+          <label className="field">
+            Mô tả tình trạng giao hàng
+            <textarea
+              required
+              rows={3}
+              maxLength={1000}
+              disabled={busy}
+              value={description}
+              placeholder="Ví dụ, đơn hiển thị đã giao nhưng tôi chưa nhận được kiện hàng."
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+          <div className="customer-buttons">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setDescription(null)
+                setError('')
+              }}
+            >
+              Quay lại
+            </Button>
+            <Button type="submit" disabled={busy || !description.trim()}>
+              Gửi báo cáo
+            </Button>
+          </div>
+        </form>
+      )}
+      {order.status === 'DA_GIAO' && !allowed.includes('HOAN_THANH') && (
+        <p>Đang chờ xác nhận thanh toán để hoàn tất đơn hàng.</p>
+      )}
       {reason !== null && (
         <form
           className="cancel-order"

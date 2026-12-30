@@ -1,17 +1,19 @@
 from collections import defaultdict
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from fastapi import HTTPException
-from sqlalchemy import insert, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
-from app.models.shop import order_history, orders
+from app.models.shop import notifications, order_history, orders, recipients
+from app.services.stock_alerts import active_staff_ids
 from app.repositories import cart as carts, orders as repo
 from app.schemas.cart import Design
 from app.services import cart, studio
 from app.schemas.orders import (
     HistoryEntry, ListedOrder, OrderDetail, OrderFilters, OrderPage, OrderResult, OrderSummary, PurchasedItem,
-    Reorder, ReorderIssue, ReorderResult,
+    MissingDelivery, Reorder, ReorderIssue, ReorderResult,
 )
 from app.services.order_stock import adjust_stock
 
@@ -55,14 +57,54 @@ def timeline(events, admin: bool):
     ]
 
 
-def summary(order, payment, events, admin: bool):
+def order_link(order):
+    return "/admin/don-hang?q=" + quote(order.ma_don_hang, safe="")
+
+
+def reported_links(db, rows, *, lock=False):
+    links = [order_link(row) for row in rows if row.trang_thai == "DA_GIAO"]
+    if not links:
+        return set()
+    query = select(notifications.c.duong_dan).where(
+        notifications.c.loai_thong_bao == "DELIVERY_MISSING",
+        notifications.c.duong_dan.in_(links),
+    )
+    return set(db.scalars(query.with_for_update(read=True) if lock else query))
+
+
+def report_missing(db: Session, order_id: int, owner: int, body: MissingDelivery):
+    order = repo.order_by_id(db, order_id, owner, lock=True)
+    events = timeline(repo.history(db, [order_id], lock=True), False)
+    if order.trang_thai != "DA_GIAO" or body.version != (events[-1].id if events else 0):
+        raise HTTPException(409, "Đơn hàng đã thay đổi. Vui lòng tải lại đơn.")
+    if reported_links(db, [order], lock=True):
+        return
+    staff = active_staff_ids(db)
+    if not staff:
+        raise HTTPException(503, "Chưa có người tiếp nhận. Vui lòng thử lại sau.")
+    note_id = db.execute(insert(notifications).values(
+        tieu_de=f"Khách báo chưa nhận hàng · {order.ma_don_hang}",
+        noi_dung=body.description, loai_thong_bao="DELIVERY_MISSING",
+        muc_do="WARNING", duong_dan=order_link(order),
+    )).inserted_primary_key[0]
+    db.execute(insert(recipients), [
+        {"thong_bao_id": note_id, "nguoi_dung_id": uid} for uid in staff
+    ])
+    db.commit()
+
+
+def summary(order, payment, events, admin: bool, reports):
+    reported = order_link(order) in reports
+    allowed = actions(order, payment, admin)
+    if not admin and order.trang_thai == "DA_GIAO" and not reported:
+        allowed.append("REPORT_MISSING")
     return OrderSummary(
         id=order.id, customer_id=order.nguoi_dung_id, name=order.ten_nguoi_nhan,
         order_code=order.ma_don_hang, status=order.trang_thai, total=order.tong_tien,
         created_at=order.ngay_dat.replace(tzinfo=UTC),
         payment_status=payment.trang_thai if payment else None,
         payment_method=payment.phuong_thuc if payment else None,
-        version=events[-1].id if events else 0, allowed_actions=actions(order, payment, admin),
+        version=events[-1].id if events else 0, allowed_actions=allowed, delivery_reported=reported,
     )
 
 
@@ -74,13 +116,14 @@ def search(db: Session, owner: int | None, filters: OrderFilters) -> OrderPage:
         if row.trang_thai_cu != row.trang_thai_moi:
             events[row.don_hang_id].append(row)
     payments = repo.payment_records(db, ids)
+    reports = reported_links(db, rows)
     lines = defaultdict(list)
     for line in repo.page_items(db, ids):
         lines[line.don_hang_id].append(purchased_item(line))
     return OrderPage(
         page=filters.page, page_size=filters.page_size, total=total,
         items=[ListedOrder(
-            **summary(row, payments.get(row.id), events[row.id], owner is None).model_dump(),
+            **summary(row, payments.get(row.id), events[row.id], owner is None, reports).model_dump(),
             items=lines[row.id],
         ) for row in rows],
     )
@@ -103,7 +146,7 @@ def detail(db: Session, order_id: int, owner: int | None) -> OrderDetail:
     payment = repo.payment_records(db, [order_id]).get(order_id)
     events = timeline(repo.history(db, [order_id]), owner is None)
     return OrderDetail(
-        **summary(row, payment, events, owner is None).model_dump(),
+        **summary(row, payment, events, owner is None, reported_links(db, [row])).model_dump(),
         address=row.dia_chi_giao_hang, phone=row.so_dien_thoai, email=row.email_nhan,
         note=row.ghi_chu, subtotal=row.tien_hang, discount=row.tien_giam, shipping=row.phi_van_chuyen,
         items=[purchased_item(line) for line in repo.items(db, order_id)], history=events,

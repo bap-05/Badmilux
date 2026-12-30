@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+// The storefront server uses the demo cart. Use the API-mode Vite server for order fixtures.
+test.use({ baseURL: 'http://127.0.0.1:5194' })
+
 const path = '/tai-khoan/don-hang'
 const createdAt = '2026-12-30T04:00:00Z'
 const order = {
@@ -128,6 +131,37 @@ test('Hủy đơn cần lý do, gửi phiên bản và tải lại trạng thái
   await expect(page.getByRole('button', { name: 'Hủy đơn hàng' })).toHaveCount(0)
 })
 
+test('Báo chưa nhận từ danh sách và xem lại trong chi tiết khi chưa thu COD', async ({ page }) => {
+  let sent: unknown
+  const delivered = () => ({
+    ...order,
+    status: 'DA_GIAO',
+    deliveryReported: !!sent,
+    allowedActions: sent ? [] : ['REPORT_MISSING'],
+  })
+  await page.route('**/orders?*', (r) =>
+    r.fulfill({ json: { items: [delivered()], total: 1, page: 1, pageSize: 8 } }),
+  )
+  await page.route('**/orders/17', (r) => r.fulfill({ json: delivered() }))
+  await page.route('**/orders/17/report-missing', (r) => {
+    sent = r.request().postDataJSON()
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto(path)
+  await expect(page.getByRole('button', { name: 'Đã nhận hàng', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Chưa nhận hàng' }).click()
+  const send = page.getByRole('button', { name: 'Gửi báo cáo' })
+  await expect(send).toBeDisabled()
+  await page.getByLabel('Mô tả tình trạng giao hàng').fill('  Tôi chưa nhận được hàng.  ')
+  await send.click()
+  await expect(page.getByText(/Đã báo cho cửa hàng/)).toBeVisible()
+  expect(sent).toEqual({ version: 2, description: 'Tôi chưa nhận được hàng.' })
+  await page.getByText('Xem chi tiết đơn hàng').click()
+  await expect(page.getByText('Lịch sử trạng thái')).toBeVisible()
+  await expect(page.getByText(/Đã báo cho cửa hàng/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chưa nhận hàng' })).toHaveCount(0)
+})
+
 for (const stale of [false, true]) {
   test(stale ? 'Tải lại đơn khi phiên bản đã cũ' : 'Xác nhận đã nhận hàng', async ({ page }) => {
     let payload: unknown
@@ -137,7 +171,7 @@ for (const stale of [false, true]) {
           ...order,
           status: payload ? (stale ? 'DANG_GIAO' : 'HOAN_THANH') : 'DA_GIAO',
           paymentStatus: 'THANH_CONG',
-          allowedActions: payload ? (stale ? [] : ['REORDER']) : ['HOAN_THANH'],
+          allowedActions: payload ? (stale ? [] : ['REORDER']) : ['HOAN_THANH', 'REPORT_MISSING'],
         },
       }),
     )
@@ -147,6 +181,8 @@ for (const stale of [false, true]) {
     })
     await page.goto(path + '/17')
     await expect(page.getByRole('button', { name: 'Mua lại' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Chưa nhận hàng' }).click()
+    await page.getByRole('button', { name: 'Quay lại' }).click()
     await page.getByRole('button', { name: 'Đã nhận hàng', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận đã nhận hàng' }).click()
     await expect(page.locator('.order-status')).toHaveText(stale ? 'Đang giao' : 'Hoàn thành')
@@ -198,6 +234,16 @@ test('Mua lại trên danh sách, giữ khóa khi mất phản hồi và báo t�
   })
   await page.goto(path)
   const buy = page.getByRole('button', { name: 'Mua lại' })
+  await expect(buy.locator('svg')).toBeVisible()
+  const detail = page.getByRole('link', { name: 'Xem chi tiết đơn hàng' })
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    const link = (await detail.boundingBox())!
+    const button = (await buy.boundingBox())!
+    expect(button.x).toBeGreaterThan(link.x + link.width)
+    expect(Math.abs(button.y + button.height / 2 - link.y - link.height / 2)).toBeLessThan(2)
+    expect(button.x + button.width).toBeLessThanOrEqual(width)
+  }
   await expect(page.getByRole('button', { name: 'Hủy đơn hàng' })).toHaveCount(0)
   await buy.click()
   await expect(page.getByText(/Chưa xác nhận được kết quả mua lại/)).toBeVisible()

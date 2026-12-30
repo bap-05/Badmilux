@@ -7,7 +7,7 @@ from app.api.v1.endpoints.auth import current, database, require, staff
 from app.schemas.orders import (
     AdminCheckout, AdminCreateOrder, CancelOrder, ChangeStatus, Checkout, CreateOrder,
     HistoryEntry, OrderDetail, OrderFilters, OrderPage, OrderResult, OrderVersion,
-    Quote, Reorder, ReorderResult,
+    MissingDelivery, Quote, Reorder, ReorderResult,
 )
 from app.services import order_management as management, orders
 
@@ -51,6 +51,11 @@ def cancel_order(order_id: OrderId, body: CancelOrder, db: Database, customer: C
     return management.change_status(
         db, order_id, int(customer["id"]), body.version, "DA_HUY", reason=body.reason,
     )
+
+
+@router.post("/orders/{order_id}/report-missing", status_code=204)
+def report_missing(order_id: OrderId, body: MissingDelivery, db: Database, customer: Customer):
+    management.report_missing(db, order_id, int(customer["id"]), body)
 
 
 @router.post("/orders/{order_id}/confirm-receipt")

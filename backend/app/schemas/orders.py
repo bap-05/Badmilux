@@ -136,6 +136,10 @@ class OrderVersion(OrderModel):
     version: int = Field(strict=True, ge=0)
 
 
+class MissingDelivery(OrderVersion):
+    description: str = Field(min_length=1, max_length=1000)
+
+
 class CancelOrder(OrderVersion):
     reason: str = Field(min_length=1, max_length=255)
 
@@ -186,6 +190,7 @@ class OrderSummary(OrderResult):
     payment_method: str | None
     payment_status: str | None
     allowed_actions: list[str]
+    delivery_reported: bool = False
 
 
 class PurchasedItem(Output):
