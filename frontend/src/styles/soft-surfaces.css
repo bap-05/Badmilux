@@ -62,7 +62,6 @@
 .payment-option { border-radius: var(--radius-control); }
 .advisor-page { overflow: hidden; border-radius: var(--radius-feature); box-shadow: var(--surface-shadow); }
 .advisor-options button { border-radius: var(--radius-control); }
-.option-letter { border-radius: 8px; }
 .builder-layout { gap: clamp(28px, 4vw, 60px); }
 .account-sidebar nav > a, .account-sidebar nav > button { border-radius: 10px; }
 .account-sidebar nav > a:not(.active):hover, .account-sidebar nav > button:hover { background: #edf2e9; }
@@ -71,8 +70,7 @@
 .modal { border-radius: 20px; }
 .drawer { border-radius: 20px 0 0 20px; }
 .look-modal { border-radius: 20px; }
-.chat-panel { border-radius: 18px; }
-.chat-messages p, .admin-messages p { border-radius: 13px; }
+.admin-messages p { border-radius: 13px; }
 .toast { border-radius: 12px; }
 .search-suggestions .product-art { border-radius: 10px; }
 

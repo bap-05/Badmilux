@@ -1,5 +1,6 @@
 import { submitLogin, test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
+import type { ChatMessage } from '../src/services/chat'
 
 async function login(page: Page, username = 'minhanh') {
   await page.goto('/dang-nhap')
@@ -46,6 +47,59 @@ test('responsive demo homepage at all requested sizes', async ({ page }) => {
   expect(errors).toEqual([])
   expect(backendRequests.some(url => url.endsWith('/auth/session'))).toBe(true)
 })
+
+for (const width of [1440, 375]) {
+  test(`racket catalog opens the chat finder at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 })
+    const rackets = '/san-pham?category=' + encodeURIComponent('Vợt cầu lông')
+    await page.goto(rackets)
+
+    const desktopMenu = page.getByRole('navigation', { name: 'Điều hướng chính', includeHidden: true })
+    await expect(desktopMenu.getByText('Tìm vợt của bạn', { exact: true })).toHaveCount(0)
+    await expect(desktopMenu.getByText('Racket Studio', { exact: true })).toHaveCount(1)
+    if (width === 375) {
+      await page.getByRole('button', { name: 'Mở menu' }).click()
+      const mobileMenu = page.getByRole('dialog', { name: 'Khám phá Badmilux' })
+      await expect(mobileMenu).toBeVisible()
+      await expect(mobileMenu.getByText('Tìm vợt của bạn', { exact: true })).toHaveCount(0)
+      await expect(mobileMenu.getByRole('link', { name: 'Racket Studio', exact: true })).toBeVisible()
+      await mobileMenu.getByRole('button', { name: 'Đóng', exact: true }).click()
+      await expect(mobileMenu).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Bộ lọc', exact: true })).toBeVisible()
+    }
+
+    const advice = page.getByRole('button', { name: 'Chưa biết chọn vợt nào?' })
+    await expect(advice).toBeVisible()
+    const url = page.url()
+    await advice.click()
+    const chat = page.getByRole('dialog', { name: 'Badmilux Companion' })
+    await expect(chat.locator('.chat-links').getByText('Racket Studio', { exact: true })).toHaveCount(0)
+    await expect(chat.getByRole('button', { name: 'Đóng cửa sổ chat' })).toHaveCount(0)
+    const finder = chat.getByRole('region', { name: 'Tìm vợt của bạn' })
+    await expect(finder).toBeVisible()
+    await expect(finder.getByRole('button', { name: 'Mới bắt đầu' })).toBeFocused()
+    await expect(page).toHaveURL(url)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+
+    await finder.getByRole('button', { name: 'Đóng phần tìm vợt' }).click()
+    await chat.getByRole('button', { name: 'Tìm vợt', exact: true }).click()
+    await expect(finder).toBeVisible()
+    await chat.getByRole('heading', { name: 'Badmilux Companion' }).click()
+    await expect(finder).toBeVisible()
+    await page.mouse.click(2, 2)
+    await expect(chat).toHaveCount(0)
+    await expect(page).toHaveURL(url)
+    await page.getByRole('button', { name: 'Trợ lý mua sắm', exact: true }).click()
+    await expect(chat).toBeVisible()
+    await page.getByRole('button', { name: 'Đóng trợ lý mua sắm' }).click()
+    await expect(chat).toHaveCount(0)
+
+    await page.goto('/san-pham?category=' + encodeURIComponent('Giày cầu lông'))
+    await expect(advice).toHaveCount(0)
+    await page.goto('/san-pham')
+    await expect(advice).toHaveCount(0)
+  })
+}
 
 test('search, filters, comparison, favorites persistence, quick view and cart drawer', async ({
   page,
@@ -146,6 +200,81 @@ test('admin delivery waits for customer receipt and cancellation restores stock'
   await expect.poll(stock).toBe(before)
 })
 
+test('admin tabs preserve the shell and support a single banner model', async ({ page }) => {
+  await login(page, 'admin')
+  const sidebar = await page.locator('.admin-sidebar').elementHandle()
+  await page.locator('a[href="/admin/email"]').first().click()
+  await expect(page.locator('.letter')).toBeVisible()
+  expect(await sidebar?.evaluate((el) => el.isConnected)).toBe(true)
+  const top = await page.locator('.mail-list, .letter').evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().top),
+  )
+  expect(top[0]).toBeCloseTo(top[1], 0)
+  await page.locator('a[href="/admin/thanh-toan"]').first().click()
+  await expect(page.locator('.pay-list > div')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tạm dừng' }).click()
+  await page.getByRole('button', { name: 'Bật lại' }).click()
+  await page.locator('a[href="/admin/banner"]').first().click()
+  const removeButtons = page.locator('.model-grid').getByRole('button', { name: 'Xóa mẫu ảnh' })
+  const remove = removeButtons.first()
+  for (let i = 0; i < 4; i++) {
+    await remove.click()
+    await page.locator('.decision-box .accept').click()
+  }
+  await expect(remove).toBeDisabled()
+  const publish = page.getByRole('button', { name: 'Xuất bản' })
+  await expect(publish).toBeEnabled()
+  const [saved] = await Promise.all([
+    page.waitForResponse('**/api/v1/admin/banner/publish'),
+    publish.click(),
+  ])
+  expect(saved.ok()).toBe(true)
+  expect(saved.request().postDataJSON().slides).toHaveLength(1)
+  await page.reload()
+  await expect(removeButtons).toHaveCount(1)
+})
+
+test('racket advisor keeps answers when going back and shows suggestions on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/tu-van')
+  await expect(page.getByRole('heading', { name: 'Chọn vợt hợp lối chơi' })).toBeVisible()
+  const next = page.getByRole('button', { name: 'Tiếp tục', exact: true })
+  await expect(next).toBeDisabled()
+  const level = page.getByRole('button', { name: 'Mới bắt đầu', exact: true })
+  await level.click()
+  await expect(level).toHaveAttribute('aria-pressed', 'true')
+  await next.click()
+  await expect(page.getByText('Câu 2 / 5', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Quay lại', exact: true }).click()
+  await expect(level).toHaveAttribute('aria-pressed', 'true')
+  await next.click()
+  for (const answer of ['Phòng thủ', 'Khỏe, kiểm soát tốt', 'Đánh đôi']) {
+    await page.getByRole('button', { name: answer, exact: true }).click()
+    await next.click()
+  }
+  const priceRange = page.getByRole('button', { name: '3.000.000 – 4.500.000 ₫', exact: true })
+  await priceRange.click()
+  await page.getByRole('button', { name: 'Xem đề xuất', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Vợt đề xuất', exact: true })).toBeVisible()
+  const cards = page.locator('.advisor-results .product-card')
+  await expect(cards.first()).toBeVisible()
+  await expect(cards.first()).toBeInViewport()
+  const prices = await cards.locator('.product-price strong').allTextContents()
+  for (const text of prices) {
+    const price = Number(text.replace(/\D/g, ''))
+    expect(price).toBeGreaterThanOrEqual(3_000_000)
+    expect(price).toBeLessThanOrEqual(4_500_000)
+  }
+  await page.getByRole('button', { name: 'Điều chỉnh lựa chọn', exact: true }).click()
+  await expect(level).toHaveAttribute('aria-pressed', 'true')
+  for (let step = 0; step < 4; step++) await next.click()
+  await expect(priceRange).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Dưới 1.500.000 ₫', exact: true }).click()
+  await page.getByRole('button', { name: 'Xem đề xuất', exact: true }).click()
+  await expect(page.locator('.advisor-results')).toContainText('Honor S6')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+})
+
 test('advisor recommends rackets matching the chosen budget', async ({ page }) => {
   await login(page)
   await page.goto('/tu-van')
@@ -166,7 +295,6 @@ test('advisor recommends rackets matching the chosen budget', async ({ page }) =
   }
   await expect(page.locator('.three-columns .product-card')).toHaveCount(2)
   await expect(page.locator('.three-columns')).toContainText('Honor S6')
-
 })
 
 test('registration validation, OTP simulation, and address CRUD', async ({ page }) => {
@@ -242,10 +370,37 @@ test('admin CRUD, revenue period and conversation reply', async ({ page }) => {
   await expect(orderStatus).toHaveValue('Đã giao')
   await page.reload()
   await expect(orderStatus).toHaveValue('Đã giao')
+  const messages: ChatMessage[] = []
+  await page.routeWebSocket('**/api/v1/chat/ws', () => undefined)
+  await page.route('**/api/v1/chat/inbox', (route) =>
+    route.fulfill({ json: [{ id: 1, name: 'Khách thử', unread: 0, online: false }] }),
+  )
+  await page.route('**/api/v1/chat/inbox/1', (route) =>
+    route.fulfill({ json: { id: 1, status: 'NHAN_VIEN_DANG_XU_LY', has_more: false, messages } }),
+  )
+  await page.route('**/api/v1/chat/inbox/1/messages', (route) => {
+    const id = messages.length + 1
+    messages.push({
+      id,
+      sender: 'ADMIN',
+      text: route.request().postDataJSON().text,
+      sent_at: new Date().toISOString(),
+      read: false,
+      image: false,
+      products: [],
+      links: [],
+      offer_handoff: false,
+      handoff_confirmed: false,
+    })
+    return route.fulfill({ json: { id } })
+  })
   await page.goto('/admin/hoi-thoai')
   await page.getByLabel('Nội dung trả lời').fill('Đây là phản hồi kiểm thử demo.')
   await page.getByRole('button', { name: 'Gửi', exact: true }).click()
-  await expect(page.locator('.admin-messages')).toContainText('Đây là phản hồi kiểm thử demo.')
+  const conversation = page.getByRole('region', { name: 'Tin nhắn với Khách thử' })
+  await expect(conversation).toContainText('Đây là phản hồi kiểm thử demo.')
+  await page.reload()
+  await expect(conversation).toContainText('Đây là phản hồi kiểm thử demo.')
 })
 
 test('mobile navigation, filters and route coverage without overflow', async ({ page }) => {

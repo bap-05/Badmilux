@@ -29,7 +29,7 @@ export function CartVariant({ line }: { line: CartLine }) {
       <button
         type="button"
         className="text-link"
-        onClick={() => openCartProduct(line.productId, 'add', undefined, line.key)}
+        onClick={() => openCartProduct(line.productId, 'add', undefined, { replaceKey: line.key })}
       >
         Chọn lại phiên bản
       </button>
@@ -109,7 +109,7 @@ function ProductOptions() {
           </div>
         ) : (
           <p className="muted">
-            {[only?.label ?? product.specifications.weight, product.specifications.balance]
+            {[shown?.label ?? product.specifications.weight, product.specifications.balance]
               .filter(Boolean)
               .join(' · ')}
           </p>
@@ -119,7 +119,7 @@ function ProductOptions() {
             variant={cartApiEnabled && !previous ? 'secondary' : 'primary'}
             disabled={saving || outOfStock || (picking && !selected)}
             onClick={() => {
-              if (!picking) return openCartProduct(product.id, 'add', product)
+              if (!picking) return openCartProduct(product.id, 'add', product, { variantId: selectedId })
               if (selected) void addCartItem(product.id, selected, 1, replaceKey)
             }}
           >

@@ -1,18 +1,13 @@
+import { ChatWidget } from '../components/StoreChat'
 import { hiddenCategories } from '../pages/categoryTree'
 import { visibleProducts } from '../pages/brandSettings'
-import { ChatComposer } from '../components/ChatComposer'
 import { CartVariant, QuickView } from '../components/CartVariant'
 import { CartItemCheck, CartSelectAll } from '../components/CartChecks'
 import { CartImage, CartQuantity, CartStatus } from '../components/CartControls'
 import { useCart, useCartSync } from '../stores/cart'
-import { LookImage } from '../components/LookImage'
-import { useAdminData } from '../pages/adminData'
-import { conversationSeeds } from '../mocks/admin'
-import type { Chat } from '../pages/AdminInbox'
-import { useEffect, useLayoutEffect, useRef } from 'react'
 import { usePromotion } from '../utils/promotions'
 import { OfferPrice, CartPrices } from '../components/OfferPrice'
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -23,13 +18,11 @@ import {
   ShoppingBag,
   Menu,
   ChevronDown,
-  X,
   Instagram,
   Facebook,
   Send,
   Trash2,
   SlidersHorizontal,
-  MessageCircle,
 } from 'lucide-react'
 import { categories as demoCategories, products } from '../mocks/catalog'
 import { fetchCatalog, fetchCategoryNames } from '../services/catalog'
@@ -119,9 +112,6 @@ function Header() {
               Sản phẩm <ChevronDown size={14} />
             </button>
             <NavLink to="/san-pham">Bộ sưu tập</NavLink>
-            <NavLink to="/tu-van">
-              Tìm vợt của bạn <span className="nav-new">NEW</span>
-            </NavLink>
             <NavLink to="/ca-nhan-hoa">Racket Studio</NavLink>
           </nav>
           <div className="header-actions">
@@ -222,9 +212,6 @@ function Header() {
                 {category}
               </Link>
             ))}
-          <Link to="/tu-van" onClick={close}>
-            Tìm vợt của bạn
-          </Link>
           <Link to="/ca-nhan-hoa" onClick={close}>
             Racket Studio
           </Link>
@@ -464,90 +451,16 @@ function CartDrawer() {
     </Drawer>
   )
 }
-function ChatWidget() {
-  const { demoSignedIn, requestAuth, userId, profile } = useShop()
-  const [open, setOpen] = useState(false)
-  const [chats, save] = useAdminData<Chat[]>('badmilux-admin-conversations', conversationSeeds)
-  const id = userId === 'customer-demo' ? 'chat-1' : 'customer-' + userId
-  const thread = chats.find((c) => c.id === id)
-  const messages = thread?.messages ?? []
-  const log = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [open, messages.length])
-  const send = (value: string, image?: string) => {
-    if (!demoSignedIn || !userId) return false
-    const answer = /giao|đổi|trả/.test(value.toLowerCase())
-      ? 'Bạn có thể tìm thông tin giao hàng và đổi trả ở trang Liên hệ.'
-      : /dây|căng|cá nhân/.test(value.toLowerCase())
-        ? 'Hãy ghé Racket Studio để chọn mẫu vợt, màu dây và mức căng. Bản xem trước sẽ cập nhật theo lựa chọn của bạn.'
-        : 'Khảo sát “Tìm vợt của bạn” sẽ gợi ý từ danh mục theo trình độ, lối chơi và ngân sách. Bạn cũng có thể lọc sản phẩm trong danh mục.'
-    const next: Chat = {
-      id,
-      name: profile.name || profile.email,
-      subject: thread?.subject || 'Hỗ trợ mua hàng',
-      messages: [...messages, { text: value, own: false, image }],
-    }
-    if (!image) next.messages.push({ text: answer, own: true, ai: true })
-    return save(thread ? chats.map((c) => (c.id === id ? next : c)) : [next, ...chats])
-  }
-  return (
-    <>
-      <button className="chat-trigger" onClick={() => setOpen(!open)} aria-label="Trợ lý mua sắm">
-        {open ? <X size={22} /> : <MessageCircle size={23} />}
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.aside
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 15 }}
-            className="chat-panel"
-          >
-            <div>
-              <strong>Badmilux Companion</strong>
-              <small>Cùng bạn tìm lựa chọn phù hợp</small>
-            </div>
-            <div ref={log} className="chat-messages" aria-live="polite">
-              {!messages.length && (
-                <p>
-                  Chào bạn! Tôi có thể giúp bạn chọn dụng cụ cầu lông. Bạn muốn tìm vợt, tìm hiểu
-                  giao hàng hay cá nhân hóa vợt?
-                </p>
-              )}
-              {messages.map((message, i) => (
-                <p key={i} className={message.own ? '' : 'own'}>
-                  {message.image && <LookImage src={message.image} alt="Ảnh đính kèm" />}
-                  {message.text}
-                </p>
-              ))}
-            </div>
-            <div className="chat-links">
-              <Link to="/tu-van" onClick={() => setOpen(false)}>
-                Tìm vợt
-              </Link>
-              <Link to="/ca-nhan-hoa" onClick={() => setOpen(false)}>
-                Racket Studio
-              </Link>
-            </div>
-            {!demoSignedIn ? (
-              <div className="demo-notice">
-                <p>Đăng nhập để gửi lời nhắn cho trợ lý.</p>
-                <Button onClick={requestAuth}>Đăng nhập để trò chuyện</Button>
-              </div>
-            ) : (
-              <ChatComposer send={send} />
-            )}
-          </motion.aside>
-        )}
-      </AnimatePresence>
-    </>
-  )
-}
+export type StoreOutletContext = { openRacketFinder: () => void }
+
 export function StoreLayout() {
   usePromotion()
   const { authRequired, dismissAuth, userId } = useShop()
   const location = useLocation()
+  const [finderRequested, setFinderRequested] = useState(false)
+  const clearFinderRequest = useCallback(() => setFinderRequested(false), [])
+  const showChat = !['/dang-nhap', '/dang-ky', '/quen-mat-khau', '/xac-thuc-otp'].includes(location.pathname)
+  const outletContext: StoreOutletContext = { openRacketFinder: () => setFinderRequested(true) }
   useCartSync(location.pathname)
   const loginUrl = `/dang-nhap?next=${encodeURIComponent(location.pathname + location.search)}`
   return (
@@ -557,14 +470,12 @@ export function StoreLayout() {
       </a>
       <Header />
       <main id="main-content">
-        <Outlet />
+        <Outlet context={outletContext} />
       </main>
       <Footer />
       <CartDrawer />
       <QuickView />
-      {!['/dang-nhap', '/dang-ky', '/quen-mat-khau', '/xac-thuc-otp'].includes(
-        location.pathname,
-      ) && <ChatWidget key={userId ?? 'guest'} />}
+      {showChat && <ChatWidget key={userId ?? 'guest'} finderRequested={finderRequested} onFinderOpened={clearFinderRequest} />}
       <Modal open={authRequired} onClose={dismissAuth} title="Đăng nhập để tiếp tục">
         <p>Giỏ hàng và hội thoại được gắn với tài khoản của bạn. Vui lòng đăng nhập để tiếp tục.</p>
         <div className="button-row">

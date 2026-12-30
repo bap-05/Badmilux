@@ -52,7 +52,8 @@ export function ProductCard({ product }: { product: CardProduct }) {
     product.defaultVariantId ?? 0,
     favorites,
   )
-  const href = productPath(product.id, product.showVariant ? product.variantId : undefined)
+  const variantId = product.showVariant ? product.variantId : undefined
+  const href = productPath(product.id, variantId)
   return (
     <article className="product-card">
       <div className="product-image">
@@ -76,7 +77,7 @@ export function ProductCard({ product }: { product: CardProduct }) {
         {!product.browseOnly && (
           <div className="product-quick-actions">
             <button
-              onClick={() => openCartProduct(product.id, 'view', product.detail)}
+              onClick={() => openCartProduct(product.id, 'view', product.detail, { variantId })}
               aria-label={`Xem nhanh ${product.name}`}
             >
               <Eye size={17} /> Xem nhanh
@@ -129,7 +130,7 @@ export function ProductCard({ product }: { product: CardProduct }) {
             className="add-button"
             disabled={saving}
             aria-label={`Thêm ${product.name} vào giỏ`}
-            onClick={() => openCartProduct(product.id, 'add', product.detail)}
+            onClick={() => openCartProduct(product.id, 'add', product.detail, { variantId })}
           >
             <Plus size={21} />
           </button>

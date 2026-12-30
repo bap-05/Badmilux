@@ -1,154 +1,313 @@
 import { Fee, useRates } from '../components/ServiceFees'
 import { visibleProducts } from './brandSettings'
 import { StudioPicker } from './StudioPicker'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchCatalog, type CatalogProduct } from '../services/catalog'
 import { addCartItem, useCartSaving } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useShop } from '../stores/shop'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Check, RotateCcw, ShoppingBag, SlidersHorizontal } from 'lucide-react'
-import { advisorSteps, products } from '../mocks/catalog'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  RotateCcw,
+  ShoppingBag,
+  SlidersHorizontal,
+} from 'lucide-react'
+import { products } from '../mocks/catalog'
+import {
+  advisorSteps,
+  findRackets,
+  toRacketProfile,
+  type RacketProfile,
+} from '../services/racketFinder'
 import { Breadcrumb, Button } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
-import { ProductCard } from '../components/ProductCard'
+import { ProductCard, type CardProduct } from '../components/ProductCard'
+import { toCatalogCard } from '../utils/catalogCards'
 import { money } from '../utils/format'
+import { offer, usePromotion } from '../utils/promotions'
+
+const levelDescriptions = [
+  'Đang làm quen với các cú đánh cơ bản.',
+  'Ra sân đều đặn và đã có lối chơi riêng.',
+  'Thường tham gia giao lưu hoặc thi đấu.',
+]
+
+const racketCategory = 'Vợt cầu lông'
+const racketPriceRanges = {
+  under_1500: [0, 1_499_999],
+  '1500_to_3000': [1_500_000, 2_999_999],
+  '3000_to_4500': [3_000_000, 4_500_000],
+  over_4500: [4_500_001, Infinity],
+}
 
 export function AdvisorPage() {
   const [step, setStep] = useState(0),
-    [answers, setAnswers] = useState<string[]>([]),
-    [done, setDone] = useState(false)
-  const choose = (value: string) =>
+    [answers, setAnswers] = useState<number[]>([]),
+    [profile, setProfile] = useState<RacketProfile>(),
+    [result, setResult] = useState<CardProduct[] | 'error'>()
+  const live = Boolean(import.meta.env.VITE_API_BASE_URL)
+  const campaign = usePromotion()
+  const reducedMotion = useReducedMotion()
+  const resultsHeading = useRef<HTMLHeadingElement>(null)
+  const done = Boolean(profile)
+  const question = advisorSteps[step]
+  const lastStep = step === advisorSteps.length - 1
+  const choose = (index: number) =>
     setAnswers((items) => {
       const copy = [...items]
-      copy[step] = value
+      copy[step] = index
       return copy
     })
-  const budgetIndex = advisorSteps[4].options.indexOf(answers[4]),
-    maxPrice = [1500000, 3000000, 4500000, Infinity][budgetIndex] ?? Infinity
-  const recommendations = visibleProducts(products)
-    .filter((product) => product.category === 'Vợt cầu lông' && product.price <= maxPrice)
-    .map((product) => ({
-      product,
-      score:
-        (product.style === answers[1] ? 6 : 0) +
-        (answers[0] === 'Mới bắt đầu' && product.flex === 'Dẻo' ? 7 : 0) +
-        (answers[2] === 'Cần trợ lực' && product.flex !== 'Cứng' ? 5 : 0) +
-        (answers[3] === 'Đánh đôi' ? product.speed / 20 : product.power / 20),
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
+  function submit() {
+    setResult(undefined)
+    setProfile(toRacketProfile(answers))
+  }
+
+  useEffect(() => {
+    const heading = resultsHeading.current
+    if (done && heading) {
+      heading.focus({ preventScroll: true })
+      heading.scrollIntoView({ block: 'start' })
+    }
+  }, [done])
+
+  useEffect(() => {
+    if (!live || !profile) return
+    const controller = new AbortController()
+    const [minimum, maximum] = racketPriceRanges[profile.price]
+    Promise.all([
+      findRackets(profile, controller.signal),
+      fetchCatalog(controller.signal, racketCategory),
+    ])
+      .then(([suggestions, catalog]) => {
+        if (controller.signal.aborted) return
+        const bySlug = new Map(visibleProducts(catalog).map((product) => [product.id, product]))
+        setResult(
+          suggestions.products.flatMap((suggestion) => {
+            const product = bySlug.get(suggestion.slug)
+            const variant = product?.variants.find((item) => item.sku === suggestion.sku)
+            if (
+              !product ||
+              !variant ||
+              variant.stock <= 0 ||
+              variant.price < minimum ||
+              variant.price > maximum
+            )
+              return []
+            const weight = variant.weight ?? product.specifications.weight ?? ''
+            return [
+              {
+                ...toCatalogCard(product),
+                image: variant.images?.[0] ?? suggestion.image ?? product.images?.[0],
+                variantId: variant.id,
+                variantLabel: variant.label,
+                showVariant: true,
+                price: variant.price,
+                originalPrice: variant.originalPrice,
+                weight: variant.label.split(' / ').includes(weight) ? '' : weight,
+                style: variant.specifications?.style ?? product.specifications.style ?? '',
+              },
+            ]
+          }),
+        )
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult('error')
+      })
+    return () => controller.abort()
+  }, [live, profile])
+
+  let recommendations = Array.isArray(result) ? result : []
+  if (profile && !live) {
+    const [minimum, maximum] = racketPriceRanges[profile.price]
+    recommendations = visibleProducts(products)
+      .filter((product) => {
+        const price = offer(product, undefined, campaign).price
+        return (
+          product.category === racketCategory &&
+          product.stock > 0 &&
+          price >= minimum &&
+          price <= maximum
+        )
+      })
+      .map((product) => ({
+        product,
+        score:
+          (product.style === advisorSteps[1].options[answers[1]] ? 6 : 0) +
+          (profile.level === 'beginner' && product.flex === 'Dẻo' ? 7 : 0) +
+          (profile.wrist === 'assisted' && product.flex !== 'Cứng' ? 5 : 0) +
+          (profile.game === 'doubles' ? product.speed / 20 : product.power / 20),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(({ product }) => product)
+  }
+  const loading = live && result === undefined
+  const racketCatalogLink = '/san-pham?category=' + encodeURIComponent(racketCategory)
+
   return (
-    <div className="container page-space">
+    <div className="container page-space advisor-shell">
       <Breadcrumb items={[{ label: 'Tư vấn chọn vợt' }]} />
-      <div className="advisor-page">
-        <div className="advisor-intro">
-          <p className="eyebrow">YOUR PERFECT MATCH</p>
-          <h1>
-            Một cây vợt.
-            <br />
-            Đúng <span>chất bạn.</span>
-          </h1>
-          <p>Hiểu cách bạn chơi để tìm người đồng đội phù hợp.</p>
-          <ProductArt product={products[2]} stringColor="#aebf8a" />
-          <small>Khám phá lựa chọn theo trình độ, sức tay và phong cách của bạn.</small>
-        </div>
-        <div className="advisor-steps">
-          {done ? (
-            <div>
-              <p className="eyebrow">YOUR MATCH IS HERE</p>
-              <h2>Lựa chọn dành cho cuộc chơi của bạn.</h2>
-              <p>
-                Ưu tiên ngân sách {answers[4]?.toLowerCase()}, kết hợp lối chơi{' '}
-                {answers[1]?.toLowerCase()}, trình độ, lực cổ tay và hình thức thi đấu của bạn.
+      {done ? (
+        <div className="advisor-outcome">
+          <header className="advisor-summary">
+            <h1 ref={resultsHeading} tabIndex={-1}>
+              Kết quả tư vấn
+            </h1>
+            <div className="answer-chips">
+              {advisorSteps.map(({ id, label, options }, index) => (
+                <span key={id}>
+                  <span>{label}</span>
+                  {options[answers[index]]}
+                </span>
+              ))}
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setProfile(undefined)
+                setStep(0)
+              }}
+            >
+              <RotateCcw size={17} /> Điều chỉnh lựa chọn
+            </Button>
+          </header>
+          <section
+            className="advisor-results"
+            aria-labelledby="advisor-results-title"
+            aria-busy={loading}
+          >
+            <div className="advisor-results-heading">
+              <h2 id="advisor-results-title">Vợt đề xuất</h2>
+              <Link className="text-link" to={racketCatalogLink}>
+                Xem tất cả vợt
+              </Link>
+            </div>
+            {loading ? (
+              <p className="advisor-result-message" role="status">
+                Đang tìm vợt còn hàng trong tầm giá bạn chọn…
               </p>
-              <div className="answer-chips">
-                {answers.map((answer) => (
-                  <span key={answer}>{answer}</span>
+            ) : result === 'error' ? (
+              <div className="advisor-result-message">
+                <p role="alert">Chưa tải được danh sách vợt. Bạn thử lại nhé.</p>
+                <Button variant="secondary" onClick={submit}>
+                  Thử lại
+                </Button>
+              </div>
+            ) : recommendations.length ? (
+              <div className="product-grid three-columns">
+                {recommendations.map((product) => (
+                  <ProductCard key={product.id} product={product} />
                 ))}
               </div>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setDone(false)
-                  setStep(0)
-                }}
+            ) : (
+              <div className="advisor-result-message">
+                <p role="status">Chưa có vợt còn hàng trong tầm giá bạn chọn.</p>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setProfile(undefined)
+                    setStep(advisorSteps.length - 1)
+                  }}
+                >
+                  Đổi tầm giá
+                </Button>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="advisor-page">
+          <div className="advisor-intro">
+            <div className="advisor-intro-copy">
+              <h1>
+                Chọn vợt <span>hợp lối chơi</span>
+              </h1>
+              <p>
+                Trả lời {advisorSteps.length} câu để tìm vợt phù hợp với trình độ, lực cổ tay và tầm
+                giá của bạn.
+              </p>
+            </div>
+            <div className="advisor-art" aria-hidden="true">
+              <ProductArt color="#dae5a3" accent="#d8fb7a" stringColor="#b5d383" />
+            </div>
+          </div>
+          <div className="advisor-steps">
+            <div className="step-top">
+              <span aria-live="polite">
+                Câu {step + 1} / {advisorSteps.length}
+              </span>
+              <span>{question.label}</span>
+            </div>
+            <div className="progress-track" aria-hidden="true">
+              {advisorSteps.map(({ id }, index) => (
+                <span
+                  key={id}
+                  data-state={index === step ? 'current' : index < step ? 'complete' : 'upcoming'}
+                />
+              ))}
+            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={step}
+                initial={reducedMotion ? false : { opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reducedMotion ? {} : { opacity: 0, x: -12 }}
+                transition={{ duration: reducedMotion ? 0 : 0.18 }}
               >
-                <RotateCcw size={17} /> Điều chỉnh lựa chọn
+                <h2 id="advisor-question">{question.title}</h2>
+                <div className="advisor-options" role="group" aria-labelledby="advisor-question">
+                  {question.options.map((option, index) => (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={answers[step] === index}
+                      aria-labelledby={step === 0 ? `advisor-option-${index}` : undefined}
+                      aria-describedby={
+                        step === 0 ? `advisor-option-description-${index}` : undefined
+                      }
+                      onClick={() => choose(index)}
+                    >
+                      <span className="advisor-option-copy">
+                        <strong id={step === 0 ? `advisor-option-${index}` : undefined}>
+                          {option}
+                        </strong>
+                        {step === 0 && (
+                          <small id={`advisor-option-description-${index}`}>
+                            {levelDescriptions[index]}
+                          </small>
+                        )}
+                      </span>
+                      <span className="advisor-option-mark" aria-hidden="true">
+                        {answers[step] === index && <Check size={14} strokeWidth={2.7} />}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            </AnimatePresence>
+            <div className="step-actions">
+              <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
+                <ArrowLeft size={17} aria-hidden="true" /> Quay lại
+              </Button>
+              <Button
+                disabled={answers[step] === undefined}
+                onClick={() => (lastStep ? submit() : setStep(step + 1))}
+              >
+                {lastStep ? 'Xem đề xuất' : 'Tiếp tục'} <ArrowRight size={17} aria-hidden="true" />
               </Button>
             </div>
-          ) : (
-            <>
-              <div className="step-top">
-                <span>BƯỚC {step + 1} / 5</span>
-                <span>{advisorSteps[step].label}</span>
-              </div>
-              <div className="progress-track">
-                <div style={{ width: `${(step + 1) * 20}%` }} />
-              </div>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={step}
-                  initial={{ opacity: 0, x: 15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -15 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <h2>{advisorSteps[step].title}</h2>
-                  <div className="advisor-options">
-                    {advisorSteps[step].options.map((option, index) => (
-                      <button
-                        key={option}
-                        className={answers[step] === option ? 'selected' : ''}
-                        aria-pressed={answers[step] === option}
-                        onClick={() => choose(option)}
-                      >
-                        <span className="option-letter">{String.fromCharCode(65 + index)}</span>
-                        <span>{option}</span>
-                        {answers[step] === option && <Check size={20} />}
-                      </button>
-                    ))}
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-              <div className="step-actions">
-                <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
-                  Quay lại
-                </Button>
-                <Button
-                  disabled={!answers[step]}
-                  onClick={() => (step === 4 ? setDone(true) : setStep(step + 1))}
-                >
-                  {step === 4 ? 'Xem đề xuất' : 'Tiếp tục'}
-                </Button>
-              </div>
-              <p className="demo-note">
-                Không có câu trả lời đúng hay sai. Chỉ có lựa chọn phù hợp với bạn.
-              </p>
-            </>
-          )}
+          </div>
         </div>
-      </div>
-      {done && (
-        <section className="section">
-          <div className="section-heading">
-            <h2>Người đồng đội tiềm năng.</h2>
-            <Link className="text-link" to="/san-pham">
-              Khám phá thêm
-            </Link>
-          </div>
-          <div className="product-grid three-columns">
-            {recommendations.map(({ product }) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </section>
       )}
     </div>
   )
 }
+
 export function BuilderPage() {
   const [catalog, set] = useState<CatalogProduct[]>(),
     [error, fail] = useState(false)

@@ -274,6 +274,7 @@ product_promotions = table(
 conversations = table(
     "hoi_thoai", pk(), fk("khach_hang_id", "nguoi_dung"), fk("admin_id", "nguoi_dung", nullable=True),
     Column("trang_thai", String(30), nullable=False), timestamp(), timestamp("ngay_cap_nhat"),
+    Column("an_den_tin_nhan_id", BigInteger),
     CheckConstraint("trang_thai IN ('AI_DANG_HO_TRO', 'CHO_NHAN_VIEN', 'NHAN_VIEN_DANG_XU_LY', 'DA_DONG')",
                     name="ck_hoi_thoai_trang_thai"),
     Index("ix_hoi_thoai_khach_hang_ngay", "khach_hang_id", "ngay_cap_nhat"),
@@ -286,6 +287,8 @@ messages = table(
     Column("loai_nguoi_gui", String(10), nullable=False), Column("ma_tin_client", String(100)),
     Column("noi_dung", Text, nullable=False), timestamp("ngay_gui"), Column("ngay_doc", DateTime),
     Column("hinh_anh", JSON(none_as_null=True), nullable=True),
+    Column("du_lieu", JSON(none_as_null=True), nullable=True),
+    Column("an_voi_shop", Boolean, server_default=text("0"), nullable=False),
     UniqueConstraint("hoi_thoai_id", "ma_tin_client", name="uq_tin_nhan_ma_tin_client"),
     CheckConstraint("(loai_nguoi_gui = 'AI' AND nguoi_gui_id IS NULL) OR "
                     "(loai_nguoi_gui IN ('KHACH', 'ADMIN') AND nguoi_gui_id IS NOT NULL)", name="ck_tin_nhan_nguoi_gui"),

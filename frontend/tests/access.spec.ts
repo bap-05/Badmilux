@@ -14,6 +14,72 @@ test('admin login opens dashboard and storefront exposes the admin entry', async
   await expect(page.locator('.admin-sidebar')).toBeVisible()
 })
 
+test('admin messages badge updates on new and read messages', async ({ page }) => {
+  const identity = { id: '81', name: 'Admin test', email: 'admin@example.test', role: 'admin', permission: 'ADMIN' }
+  let unread = 0
+  let handoff = false
+  let handoffRead = false
+  let sendUpdate: (() => void) | undefined
+  let inboxLoads = 0
+  await page.routeWebSocket('**/api/v1/chat/ws', (socket) => {
+    sendUpdate = () => socket.send(JSON.stringify({ type: 'chat.changed' }))
+  })
+  await page.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/auth/staff') || path.endsWith('/auth/session'))
+      return route.fulfill({ json: { identity } })
+    if (path.endsWith('/admin/notifications')) {
+      const stock = { id: '2', text: 'Sắp hết hàng', body: '', level: 'warning', to: '/admin/san-pham', read: false }
+      const chat = { id: '3', text: 'Khách yêu cầu hỗ trợ', body: '', level: 'info', to: '/admin/hoi-thoai?id=1', read: handoffRead }
+      return route.fulfill({ json: handoff ? [stock, chat] : [stock] })
+    }
+    if (path.endsWith('/admin/notifications/3/read')) {
+      handoffRead = true
+      return route.fulfill({ status: 204 })
+    }
+    if (path.endsWith('/chat/inbox')) {
+      inboxLoads++
+      return route.fulfill({ json: [{ id: 1, name: 'Khách test', unread, online: false }] })
+    }
+    if (path.endsWith('/chat/inbox/1')) {
+      return route.fulfill({ json: {
+        id: 1, status: 'NHAN_VIEN_DANG_XU_LY', has_more: false,
+        messages: unread ? [{
+          id: 2, sender: 'KHACH', text: 'Shop ơi', read: false,
+          sent_at: '2026-01-01T12:00:00Z', products: [], links: [],
+        }] : [],
+      } })
+    }
+    if (path.endsWith('/chat/threads/1/read')) {
+      unread = 0
+      return route.fulfill({ json: { ok: true } })
+    }
+    return route.fallback()
+  })
+
+  await page.goto('/admin')
+  const menu = page.locator('.admin-sidebar')
+  const badge = menu.locator('.admin-chat-unread')
+  await expect(menu.getByRole('link', { name: 'Tin nhắn', exact: true })).toBeVisible()
+  await expect.poll(() => inboxLoads).toBeGreaterThan(0)
+  await expect.poll(() => Boolean(sendUpdate)).toBe(true)
+  await expect(badge).toHaveCount(0)
+  const bell = page.getByRole('button', { name: 'Thông báo', exact: true })
+  await expect(bell.locator('sup')).toHaveText('1')
+
+  unread = 2
+  handoff = true
+  sendUpdate?.()
+  await expect(badge).toHaveText('2')
+  await expect(bell.locator('sup')).toHaveText('2')
+  await bell.click()
+  await expect(page.getByRole('link', { name: /Khách yêu cầu hỗ trợ/ })).toHaveCount(1)
+  await page.getByRole('link', { name: /Khách yêu cầu hỗ trợ/ }).click()
+  await expect(page.getByRole('heading', { name: 'Tin nhắn', exact: true })).toBeVisible()
+  await expect(badge).toHaveCount(0)
+  await expect(bell.locator('sup')).toHaveText('1')
+})
+
 async function login(page: Page, username = 'minhanh') {
   await submitLogin(page, username === 'admin' ? 'admin@example.test' : 'buyer@example.test')
 }

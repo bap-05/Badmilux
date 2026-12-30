@@ -188,9 +188,13 @@ def active():
 
 
 def current(request: Request, db=Depends(database), _=Depends(guard)):
+    return session_identity(db, request.cookies.get("access", ""))
+
+
+def session_identity(db, access):
     try:
         claims = jwt.decode(
-            request.cookies.get("access", ""),
+            access,
             cfg.jwt_secret,
             algorithms=["HS256"],
             issuer="badmilux",

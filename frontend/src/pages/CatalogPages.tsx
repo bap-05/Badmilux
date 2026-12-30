@@ -3,8 +3,9 @@ import { hiddenCategories } from '../pages/categoryTree'
 import { visibleProducts } from './brandSettings'
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import {
+  Crosshair,
   GitCompareArrows,
   Heart,
   Minus,
@@ -30,7 +31,7 @@ import {
   Skeleton,
   Tabs,
 } from '../components/ui'
-import { FilterButton } from '../layouts/StoreLayout'
+import { FilterButton, type StoreOutletContext } from '../layouts/StoreLayout'
 import {
   fetchCatalog,
   fetchCategoryNames,
@@ -57,6 +58,8 @@ function normalize(value: string) {
 export function CatalogPage({ search = false }: { search?: boolean }) {
   const [params, setParams] = useSearchParams()
   const category = params.get('category') ?? ''
+  const { openRacketFinder } = useOutletContext<StoreOutletContext>()
+  const showRacketFinder = !search && category === 'Vợt cầu lông'
   const campaign = usePromotion()
   const displayPrice = (product: CardProduct) =>
     cartApiEnabled ? product.price : offer(product, product.variantLabel, campaign).price
@@ -258,7 +261,7 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
       <div className="catalog-layout">
         <aside className="desktop-filters">{filters}</aside>
         <div>
-          <div className="catalog-toolbar">
+          <div className={`catalog-toolbar${showRacketFinder ? ' catalog-toolbar--racket' : ''}`}>
             <span aria-live="polite">
               {live && catalog === null ? (
                 'Đang tải sản phẩm…'
@@ -269,6 +272,11 @@ export function CatalogPage({ search = false }: { search?: boolean }) {
               )}
             </span>
             <FilterButton onClick={() => setFiltersOpen(true)} />
+            {showRacketFinder && (
+              <Button type="button" variant="secondary" className="catalog-racket-advice" onClick={openRacketFinder}>
+                <Crosshair size={16} aria-hidden="true" /> Chưa biết chọn vợt nào?
+              </Button>
+            )}
             <Select
               label="Sắp xếp"
               value={sort}
