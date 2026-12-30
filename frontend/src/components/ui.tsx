@@ -212,10 +212,11 @@ export function Overlay({
     const previous = document.activeElement as HTMLElement | null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const timer = setTimeout(
-      () => ref.current?.querySelector<HTMLElement>('button, input, a, select')?.focus(),
-      40,
-    )
+    const timer = setTimeout(() => {
+      // Opening animation must not steal focus from a field the customer already picked.
+      if (!ref.current?.contains(document.activeElement))
+        ref.current?.querySelector<HTMLElement>('button, input, a, select')?.focus()
+    }, 40)
     const handler = (event: KeyboardEvent) => {
       if (event.key === 'Escape') closeRef.current()
       if (event.key === 'Tab') {

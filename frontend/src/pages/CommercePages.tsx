@@ -1,5 +1,7 @@
 import { OrderStatus } from './OrderStatus'
 import { AddressFields } from '../components/AddressFields'
+import { addressApiEnabled } from '../services/addresses'
+import { useAddressBook } from '../stores/addresses'
 import { ask, notify } from '../components/feedback'
 import { registerCheckout, useCustomerOrders, writeOrder, stages } from './orderFlow'
 import type { DemoOrder } from '../types/shop'
@@ -118,14 +120,21 @@ export function CartPage() {
   )
 }
 export function CheckoutPage() {
+  const owner = useShop((state) => state.userId)
+  return <CustomerCheckout key={owner} />
+}
+
+function CustomerCheckout() {
   const [paymentResult, setPaymentResult] = useState('success')
   const [paymentError, setPaymentError] = useState('')
   const [completedOrderId, setCompletedOrderId] = useState('')
-  const { profile, addresses, placeDemoOrder } = useShop()
+  const { profile, placeDemoOrder } = useShop()
+  const { addresses, loading, error, reload } = useAddressBook()
   const { cart, status } = useCart()
   const [cardPublished] = useAdminData(cardSetting, true)
   const [requestedPayment, setPayment] = useState('cod'),
-    [addressId, setAddressId] = useState(addresses.find((item) => item.isDefault)?.id ?? 'new')
+    [selection, setAddressId] = useState<string>()
+  const addressId = selection ?? addresses.find((item) => item.isDefault)?.id ?? 'new'
   const payment = cardPublished ? requestedPayment : 'cod'
   const address = addresses.find((item) => item.id === addressId)
   usePromotion()
@@ -231,26 +240,45 @@ export function CheckoutPage() {
             <h2>
               <MapPin size={22} /> Thông tin giao hàng
             </h2>
+            {loading && <p role="status">Đang tải sổ địa chỉ…</p>}
+            {error && (
+              <p role="alert">
+                {error}{' '}
+                <button type="button" className="text-link" onClick={reload}>
+                  Tải lại sổ địa chỉ
+                </button>
+              </p>
+            )}
             <div className="address-select">
               {addresses.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   className={addressId === item.id ? 'selected' : ''}
+                  aria-pressed={addressId === item.id}
+                  title={[item.detail, item.ward, item.province].filter(Boolean).join(', ')}
                   onClick={() => setAddressId(item.id)}
                 >
                   {item.isDefault ? 'Địa chỉ mặc định' : item.name}
+                  {!item.isDefault && addresses.some((a) => a.id !== item.id && a.name === item.name)
+                    ? ' · ' + item.detail
+                    : ''}
                 </button>
               ))}
               <button
                 type="button"
                 className={addressId === 'new' ? 'selected' : ''}
+                aria-pressed={addressId === 'new'}
                 onClick={() => setAddressId('new')}
               >
                 Địa chỉ mới
               </button>
             </div>
-            <div className="form-grid" key={addressId}>
+            <div
+              className="form-grid"
+              key={addressId}
+              onChangeCapture={() => setAddressId(addressId)}
+            >
               <Input
                 label="Họ và tên"
                 name="name"
@@ -267,7 +295,11 @@ export function CheckoutPage() {
                 required
               />
               <div className="span-two">
-                <AddressFields detail={address?.detail} />
+                <AddressFields
+                  detail={address?.detail}
+                  saved={address}
+                  useCodes={addressApiEnabled}
+                />
               </div>
               <div className="span-two">
                 <Input

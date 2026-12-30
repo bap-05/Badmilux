@@ -3063,6 +3063,8 @@ hr {
   gap: 20px;
 }
 .address-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 24px;
   background: white;
   border: 1px solid var(--border);
@@ -3083,13 +3085,23 @@ hr {
 }
 .address-card > div:last-child {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 12px 18px;
   margin-top: 20px;
 }
 .address-card button {
   display: flex;
   align-items: center;
   gap: 7px;
+  font-size: 0.75rem;
+}
+.address-card button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.address-card > small {
+  display: block;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 .order-card {

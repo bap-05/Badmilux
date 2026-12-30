@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import regions from '../pages/regions.json'
+import { loadAreas, type Areas } from '../services/addresses'
+import type { Address } from '../types/shop'
 import './AddressFields.css'
 
 const provinces = Object.keys(regions).sort((a, b) => a.localeCompare(b, 'vi'))
@@ -141,13 +143,52 @@ function RegionPicker({
 export function AddressFields({
   detail = '',
   name = 'address',
+  useCodes = false,
+  saved,
 }: {
   detail?: string
   name?: string
+  useCodes?: boolean
+  saved?: Address
 }) {
-  const [location, setLocation] = useState(() => parse(detail))
+  const [areas, setAreas] = useState<Areas>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!useCodes || failed) return
+    let active = true
+    loadAreas().then(
+      (data) => {
+        if (active) setAreas(data)
+      },
+      () => {
+        if (active) setFailed(true)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [useCodes, failed])
+  const [location, setLocation] = useState(() => {
+    if (!useCodes) return parse(detail)
+    return { province: saved?.province ?? '', ward: saved?.ward ?? '', street: detail }
+  })
   const { province, ward, street } = location
-  const [legacy, setLegacy] = useState(Boolean(detail && !province))
+  const [legacy, setLegacy] = useState(Boolean(!useCodes && detail && !province))
+  if (useCodes && !areas)
+    return (
+      <div className="delivery-fields" role="status">
+        {failed ? (
+          <>
+            Chưa tải được danh mục địa bàn.{' '}
+            <button type="button" onClick={() => setFailed(false)}>
+              Thử lại
+            </button>
+          </>
+        ) : (
+          'Đang tải danh mục địa bàn…'
+        )}
+      </div>
+    )
   if (legacy)
     return (
       <div className="delivery-fields">
@@ -160,11 +201,17 @@ export function AddressFields({
     )
   return (
     <div className="delivery-fields">
+      {useCodes && saved && !saved.ward && (
+        <small>
+          Địa chỉ cũ chưa có mã hợp lệ. Vui lòng chọn tỉnh/thành, phường/xã và kiểm tra lại phần địa
+          chỉ chi tiết.
+        </small>
+      )}
       <div className="region-pair">
         <RegionPicker
           label="Tỉnh/Thành phố"
           value={province}
-          choices={provinces}
+          choices={areas ? Object.keys(areas).sort((a, b) => a.localeCompare(b, 'vi')) : provinces}
           choose={(p) => {
             if (p !== province) setLocation({ ...location, province: p, ward: '' })
           }}
@@ -174,7 +221,7 @@ export function AddressFields({
           label="Phường/Xã"
           disabled={!province}
           value={ward}
-          choices={wards(province)}
+          choices={areas ? Object.keys(areas[province] ?? {}) : wards(province)}
           choose={(w) => setLocation({ ...location, ward: w })}
         />
       </div>
@@ -185,11 +232,17 @@ export function AddressFields({
           pattern=".*\S.*"
           placeholder="Số nhà, tên đường, thôn…"
           autoComplete="address-line1"
+          maxLength={useCodes ? 255 : undefined}
           value={street}
           onChange={(e) => setLocation({ ...location, street: e.target.value })}
         />
       </label>
-      <input type="hidden" name={name} value={[street.trim(), ward, province].join(', ')} />
+      {areas && <input type="hidden" name="areaCode" value={areas[province]?.[ward] ?? ''} />}
+      <input
+        type="hidden"
+        name={name}
+        value={areas && name === 'detail' ? street.trim() : [street.trim(), ward, province].join(', ')}
+      />
     </div>
   )
 }
