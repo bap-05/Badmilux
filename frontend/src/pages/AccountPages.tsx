@@ -1,6 +1,8 @@
 import {logout} from '../services/auth'
 import { OrderStatus } from './OrderStatus'
 import { AddressFields } from '../components/AddressFields'
+import { useAddressBook } from '../stores/addresses'
+import { addressApiEnabled, addressError, addAddress, editAddress, deleteAddress, setDefaultAddress } from '../services/addresses'
 import { useCustomerOrders, labelStatus, states } from './orderFlow'
 import './OrderFilters.css'
 import { useLayoutEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
@@ -68,7 +70,8 @@ export function AccountLayout() {
   )
 }
 export function ProfilePage() {
-  const { profile, saveProfile, setAvatar, addresses, favorites } = useShop()
+  const { profile, saveProfile, setAvatar, favorites } = useShop()
+  const { addresses, loading, error } = useAddressBook()
   const {orders}=useCustomerOrders()
   const [avatarError, setAvatarError] = useState('')
   const changeAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -122,7 +125,7 @@ export function ProfilePage() {
       </div>
       <div className="profile-shortcuts" aria-label="Truy cập nhanh">
         <Link to="/tai-khoan/don-hang"><span className="profile-shortcut-icon"><Package size={20} /></span><span><small>HÀNH TRÌNH CỦA BẠN</small><strong>Đơn hàng <span>{orders.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
-        <Link to="/tai-khoan/dia-chi"><span className="profile-shortcut-icon"><MapPin size={20} /></span><span><small>GIAO ĐẾN BẠN</small><strong>Địa chỉ <span>{addresses.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
+        <Link to="/tai-khoan/dia-chi"><span className="profile-shortcut-icon"><MapPin size={20} /></span><span><small>GIAO ĐẾN BẠN</small><strong>Địa chỉ <span>{loading || error ? '–' : addresses.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
         <Link to="/tai-khoan/yeu-thich"><span className="profile-shortcut-icon"><Heart size={20} /></span><span><small>DANH SÁCH CỦA BẠN</small><strong>Yêu thích <span>{favorites.length.toString().padStart(2, '0')}</span></strong></span><ArrowUpRight size={17} /></Link>
       </div>
       <form className="form-panel profile-form" onSubmit={submit}>
@@ -147,22 +150,80 @@ export function ProfilePage() {
   )
 }
 export function AddressesPage() {
-  const { addresses, saveAddress, removeAddress } = useShop(),
-    [editing, setEditing] = useState<Address | null>(null),
-    [open, setOpen] = useState(false),
-    [deleting, setDeleting] = useState<string | null>(null)
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const owner = useShop((s) => s.userId)
+  return <AddressBook key={owner} />
+}
+
+function AddressBook() {
+  const { addresses, loading, error, reload } = useAddressBook()
+  const { userId, saveAddress, removeAddress, notify } = useShop()
+  const [editing, setEditing] = useState<Address | null>(null)
+  const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState<Address | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [failure, setFailure] = useState('')
+  const busy = useRef(false)
+
+  function close() {
+    if (busy.current) return
+    setOpen(false)
+    setDeleting(null)
+    setFailure('')
+  }
+
+  async function write(action: () => Promise<unknown>, message: string) {
+    if (busy.current || userId !== useShop.getState().userId) return
+    busy.current = true
+    setSaving(true)
+    setFailure('')
+    try {
+      await action()
+      if (userId !== useShop.getState().userId) return
+      setOpen(false)
+      setDeleting(null)
+      notify(message)
+      reload()
+    } catch (err) {
+      if (userId !== useShop.getState().userId) return
+      setFailure(addressError(err))
+      reload()
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    saveAddress({
-      id: editing?.id ?? `address-${Date.now()}`,
-      name: String(data.get('name')),
-      phone: String(data.get('phone')),
-      detail: String(data.get('detail')),
-      isDefault: data.get('default') === 'on' || addresses.length === 0,
-    })
-    setOpen(false)
+    const fields = {
+      name: String(data.get('name') ?? '').trim(),
+      phone: String(data.get('phone') ?? '').trim(),
+      detail: String(data.get('detail') ?? '').trim(),
+      areaCode: String(data.get('areaCode') ?? ''),
+    }
+    if (!fields.name || !fields.detail || (addressApiEnabled && !fields.areaCode))
+      return setFailure('Vui lòng nhập tên, chọn đầy đủ địa bàn và nhập địa chỉ chi tiết.')
+    const isDefault = data.has('default')
+    if (!addressApiEnabled) {
+      saveAddress({
+        ...fields,
+        id: editing?.id ?? crypto.randomUUID(),
+        isDefault: editing?.isDefault ?? isDefault,
+      })
+      return close()
+    }
+    void write(
+      () => (editing ? editAddress(editing.id, fields) : addAddress(fields, isDefault)),
+      editing ? 'Đã cập nhật địa chỉ' : 'Đã thêm địa chỉ',
+    )
   }
+
+  const problem = failure && (
+    <p role="alert" className="form-error">
+      {failure}
+    </p>
+  )
   return (
     <>
       <div className="section-heading">
@@ -171,14 +232,27 @@ export function AddressesPage() {
           <h1>Sổ địa chỉ.</h1>
         </div>
         <Button
+          disabled={saving || loading || !!error}
           onClick={() => {
             setEditing(null)
+            setFailure('')
             setOpen(true)
           }}
         >
           <Plus size={18} /> Thêm địa chỉ
         </Button>
       </div>
+      {loading && <p role="status">Đang tải sổ địa chỉ…</p>}
+      {error && (
+        <p role="alert">
+          {error}{' '}
+          <button className="text-link" onClick={reload}>
+            Tải lại sổ địa chỉ
+          </button>
+        </p>
+      )}
+      {!open && !deleting && problem}
+      {!error && !loading && !addresses.length && <p>Bạn chưa có địa chỉ giao hàng nào.</p>}
       <div className="address-grid">
         {addresses.map((address) => (
           <article className="address-card" key={address.id}>
@@ -187,56 +261,95 @@ export function AddressesPage() {
               {address.isDefault && <Badge>Mặc định</Badge>}
             </div>
             <p>{address.phone}</p>
-            <p>{address.detail}</p>
+            <p>{[address.detail, address.ward, address.province].filter(Boolean).join(', ')}</p>
+            {address.isDefault && <small>Để xóa, hãy đặt địa chỉ khác làm mặc định trước.</small>}
             <div>
+              {!address.isDefault && (
+                <button
+                  disabled={saving}
+                  onClick={() => {
+                    if (!addressApiEnabled) return saveAddress({ ...address, isDefault: true })
+                    void write(() => setDefaultAddress(address.id), 'Đã đổi địa chỉ mặc định')
+                  }}
+                >
+                  Đặt làm mặc định
+                </button>
+              )}
               <button
+                disabled={saving}
                 onClick={() => {
                   setEditing(address)
+                  setFailure('')
                   setOpen(true)
                 }}
               >
                 <Pencil size={16} /> Chỉnh sửa
               </button>
-              <button onClick={() => setDeleting(address.id)}>
+              <button
+                disabled={saving || address.isDefault}
+                onClick={() => {
+                  setFailure('')
+                  setDeleting(address)
+                }}
+              >
                 <Trash2 size={16} /> Xóa
               </button>
             </div>
           </article>
         ))}
       </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={editing ? 'Chỉnh sửa địa chỉ' : "Thêm địa chỉ"}
-      >
+      <Modal open={open} onClose={close} title={editing ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ'}>
         <form className="stack-form" onSubmit={submit} key={editing?.id ?? 'new'}>
-          <Input label="Tên người nhận" name="name" defaultValue={editing?.name} required />
+          <Input
+            label="Tên người nhận"
+            name="name"
+            defaultValue={editing?.name}
+            maxLength={150}
+            required
+          />
           <Input
             label="Số điện thoại"
             name="phone"
             type="tel"
-            pattern="[0-9+ ()-]{9,15}"
+            maxLength={20}
+            pattern={String.raw`\+?[0-9 \(\)\-]{9,20}`}
             defaultValue={editing?.phone}
             required
           />
-          <AddressFields key={editing?.id || "new"} name="detail" detail={editing?.detail}/>
-          <label className="check-field">
-            <input type="checkbox" name="default" defaultChecked={editing?.isDefault} />
-            <span>Đặt làm địa chỉ mặc định</span>
-          </label>
-          <Button type="submit">Lưu địa chỉ</Button>
+          <AddressFields
+            name="detail"
+            detail={editing?.detail}
+            saved={editing ?? undefined}
+            useCodes={addressApiEnabled}
+          />
+          {!editing && (
+            <label className="check-field">
+              <input type="checkbox" name="default" />
+              <span>Đặt làm địa chỉ mặc định</span>
+            </label>
+          )}
+          {problem}
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Đang lưu…' : 'Lưu địa chỉ'}
+          </Button>
         </form>
       </Modal>
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Xóa địa chỉ?">
-        <p>Bạn có chắc muốn xóa địa chỉ này?</p>
+      <Modal open={!!deleting} onClose={close} title="Xóa địa chỉ?">
+        <p>Bạn có chắc muốn xóa địa chỉ của {deleting?.name}?</p>
+        {problem}
         <div className="button-row">
-          <Button variant="secondary" onClick={() => setDeleting(null)}>
+          <Button variant="secondary" disabled={saving} onClick={close}>
             Giữ lại
           </Button>
           <Button
+            disabled={saving}
             onClick={() => {
-              if (deleting) removeAddress(deleting)
-              setDeleting(null)
+              if (!deleting) return
+              if (!addressApiEnabled) {
+                removeAddress(deleting.id)
+                return close()
+              }
+              void write(() => deleteAddress(deleting.id), 'Đã xóa địa chỉ')
             }}
           >
             Xóa địa chỉ

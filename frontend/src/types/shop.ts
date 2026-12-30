@@ -46,6 +46,9 @@ export type CartLine = {
 }
 export type Address = {
   id: string
+  areaCode?: string | null
+  province?: string | null
+  ward?: string | null
   name: string
   phone: string
   detail: string

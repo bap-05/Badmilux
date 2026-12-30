@@ -2,15 +2,15 @@
 
 ## 1. Mốc bàn giao và cách dùng
 
-- Nhánh triển khai **`feature/nom-cart`** tách ngày 29/12/2026 từ [DEV tại `eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995). Mốc rà soát ban đầu là [`f1aec00`](https://github.com/bap-05/Badmilux/commit/f1aec008d80445082e5ecf6d22413e057b832b90) ngày 28/12/2026.
+- Nhánh triển khai **`feature/nom-cart`** tách ngày 29/12/2026 từ [DEV tại `eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995). Mốc rà soát ban đầu là [`f1aec00`](https://github.com/bap-05/Badmilux/commit/f1aec008d80445082e5ecf6d22413e057b832b90) ngày 28/12/2026. PR #7 giỏ hàng đã được gộp vào DEV tại `97bd902`. Nhánh `feature/nom-address` tách từ mốc này.
 - **Tiến độ P1.** Đã nối bốn API giỏ theo SKU với dấu +, Xem nhanh, trang chi tiết, biểu tượng giỏ, giỏ nhanh và trang giỏ. Khách chọn dòng hợp lệ để xem lại ở checkout. API báo giá, tạo đơn và thanh toán còn chờ tích hợp. Cách thử trên MySQL độc lập ở mục 8.
-- **Đề xuất** là phương án thảo luận. **Cần xác nhận** là quyết định còn mở ở mục 9, gồm phí giao hàng, khuyến mãi và các bước liên quan đến tạo đơn. Khi tiếp tục, kiểm tra nhánh, trạng thái Git, thay đổi trên DEV và phân công các màn hình ở mục 3.
+- **Phạm vi đơn hàng của Nôm chỉ ở phía khách hàng.** Cập nhật theo phân công của Nôm và bản trao đổi `Badmilux-nghiep-vu-don-hang.md` ngày 29/12/2026 của nhóm trưởng. Mục 9 phân biệt các quyết định đã chốt ở câu 6–9 với đề xuất cần duyệt. Mốc báo cáo 08/01/2027.
 - Tài liệu dùng chung gồm [README](../README.md), [Frontend](../frontend/README.md), [tài khoản và email](../backend/docs/email-account.md), [dịch vụ email](../backend/docs/email-service.md) và [COD](../backend/docs/cod.md).
 
 ### Kiến trúc đã xác minh
 
 - [Compose của ứng dụng](../docker-compose.yml) chạy Vite cổng 5173 và FastAPI cổng 8000 với MySQL Aiven dùng chung. Dùng [Compose cho giao diện và API](../compose.cart-local.yml) hoặc [Compose kiểm thử Backend](../compose.cart-test.yml) ở mục 8 để thử ghi trên MySQL độc lập.
-- Đường dẫn Backend dưới đây tính từ `backend/app/`. `main.py` gắn `api/v1/router.py` tại /api/v1. Nhánh này có health, products, brands, home, auth, payments và cart. [Giỏ hàng](../backend/app/api/v1/endpoints/cart.py) dùng `current()` và cùng SQLAlchemy Session với xác thực. Xem [schema](../backend/app/schemas/cart.py), [service](../backend/app/services/cart.py) và [repository](../backend/app/repositories/cart.py). Hai endpoint COD hiện trả 503 do còn chờ tích hợp xác thực.
+- Đường dẫn Backend dưới đây tính từ `backend/app/`. `main.py` gắn `api/v1/router.py` tại /api/v1. Nhánh này có health, products, brands, home, auth, payments, cart và addresses. [Giỏ hàng](../backend/app/api/v1/endpoints/cart.py) dùng `current()` và cùng SQLAlchemy Session với xác thực. Xem [schema](../backend/app/schemas/cart.py), [service](../backend/app/services/cart.py) và [repository](../backend/app/repositories/cart.py). Hai endpoint COD hiện trả 503 do còn chờ tích hợp xác thực.
 - Frontend tính từ `frontend/src/`. React, TypeScript, Vite, React Router qua `routes/AppRoutes.tsx`. [services/cart.ts](../frontend/src/services/cart.ts) gửi cookie bằng Axios với `withCredentials: true`. [stores/cart.ts](../frontend/src/stores/cart.ts) đồng bộ giỏ từ API, làm mới phiên qua `services/auth.ts` khi gặp 401 và bỏ phản hồi cũ khi đổi tài khoản. `stores/shop.ts` giữ dữ liệu demo riêng.
 - [README frontend](../frontend/README.md) mô tả bản demo cũ. Thực tế Axios `services/api.ts` đã được `services/catalog.ts`, `services/home.ts` dùng. GET /products và /products/{slug} có dữ liệu thật, id chuỗi là slug, productId là ID sản phẩm, variants[].id là ID biến thể, sku là mã hiển thị. Không suy SKU từ nhãn. Đơn demo đã chia sẻ một phần giữa khách và Admin qua `pages/orderFlow.ts`, useAdminData và sự kiện admin-data.
 
@@ -18,15 +18,16 @@
 
 | Người | Trách nhiệm và đầu vào cần thống nhất |
 |---|---|
-| Nôm | Phụ trách dữ liệu, API và nghiệp vụ giỏ, tạo đơn, tồn kho, lịch sử, thao tác khách, quản lý đơn Admin, báo chưa nhận và trả hàng. Tại checkout và trang kết quả đặt hàng, Nôm chỉ tích hợp dữ liệu, API và xử lý nghiệp vụ thuộc phạm vi của mình. Nôm xây dựng API sổ địa chỉ (lấy danh sách, thêm, sửa, xóa, đặt mặc định), kết nối với trang tài khoản và checkout, đổi nhãn “Thoát phiên” thành “Đăng xuất” và giữ nguyên logic đăng xuất. Phần Admin tập trung vào quản lý đơn đã có. Tạo đơn thay khách là chức năng bổ sung theo điều kiện ở mục 8. |
+| Nôm | Giỏ hàng, sổ địa chỉ, API và nghiệp vụ đơn của khách đăng nhập. Tích hợp dữ liệu checkout và trang kết quả, danh sách và chi tiết đơn của tôi, mua lại, hủy đơn, thử lại Stripe, xác nhận nhận hàng, gửi và theo dõi báo chưa nhận hoặc yêu cầu trả hàng. Không phụ trách màn hình hay API quản lý đơn Admin. |
 | Anh Quân | Thống nhất với Nôm cách xác thực phiên, xác định tài khoản đang đăng nhập, lấy email tài khoản và kiểm tra trạng thái tài khoản, quyền quản trị. |
-| Ngọc | Cùng xác nhận định danh SKU, trạng thái bán, ảnh, giá, khuyến mãi, khóa tồn, thời điểm giữ/trừ/nhả và ghi lịch sử kho. |
+| Ngọc | Phụ trách nghiệp vụ kho. Phối hợp với Nôm và Nam về SKU, tồn khả dụng, thời điểm giữ, trừ, nhả, bù và lịch sử kho. |
 | Nam | Phương thức khả dụng, COD, Stripe, phiên thanh toán, giao dịch, webhook, hoàn tiền và gửi thông báo đơn hàng đến email Nôm đã lưu trong `don_hang.email_nhan`. Chốt hợp đồng sự kiện cập nhật đơn và tồn kho với Nôm. Kết quả Stripe thành công đã xác minh là căn cứ trừ số lượng đã mua khỏi giỏ đúng một lần. |
-| Nhóm trưởng và người phụ trách UI | Cùng Nôm đối chiếu 14 hạng mục tại mục 3 với DEV mới nhất và phân công từng phần trước khi sửa. Người phụ trách UI thực hiện các thay đổi giao diện tại checkout và trang kết quả đặt hàng nếu cần hỗ trợ nguồn Mua ngay hoặc dữ liệu đơn. |
+| Nhóm trưởng và người phụ trách UI | Phân công các thay đổi giao diện phía khách. Người phụ trách UI chỉnh sửa checkout và trang kết quả nếu cần. Nhóm trưởng duyệt chính sách còn mở và phương án thay đổi dữ liệu. |
+| Người phụ trách đơn hàng Admin | Phụ trách màn hình và thao tác quản trị đơn, tiếp nhận hồ sơ khách gửi và cập nhật kết quả. Thống nhất với Nôm dữ liệu trạng thái, lịch sử và kết quả được phép hiển thị cho khách. |
 
-## 3. Danh sách 14 hạng mục phối hợp giao diện
+## 3. Giao diện phía khách hàng và các điểm phối hợp
 
-**Đã chốt ở câu 10 mục 9.** Nôm trao đổi với người phụ trách UI để thống nhất ai làm từng phần, đối chiếu các thay đổi đang thực hiện trên cùng file và tận dụng component đã có. Với phần giao diện đã hoàn thành, Nôm kết nối API, xử lý nghiệp vụ và kiểm thử theo phân công. Các đường dẫn Frontend dưới đây tính từ `frontend/src/`.
+**Đã chốt ở câu 10 mục 9.** Nôm trao đổi với người phụ trách UI để thống nhất ai làm từng phần, đối chiếu các thay đổi đang thực hiện trên cùng file và tận dụng component đã có. Với phần giao diện đã hoàn thành, Nôm kết nối API, xử lý nghiệp vụ và kiểm thử theo phân công. Các đường dẫn Frontend dưới đây tính từ `frontend/src/`. Giữ số thứ tự của danh sách gốc để đối chiếu. Mục 12 và 13 đã chuyển sang phía Admin, ngoài phạm vi triển khai của Nôm.
 
 | STT | Màn hình và file liên quan | Đã xác minh tại mốc rà soát | Nội dung cần phối hợp và nghiệm thu |
 |---|---|---|---|
@@ -36,13 +37,11 @@
 | 4 | **Giỏ hàng nhanh** · `layouts/StoreLayout.tsx` | Dùng số lượng, ảnh và giá từ API. Có chọn dòng, sửa số lượng, xóa, cảnh báo tồn kho, tạm tính, phí và tổng dự kiến. | Hiển thị ngay tại từng dòng thông báo hết hàng, số lượng còn lại nếu thiếu tồn hoặc ngừng bán theo mục 5. Cho khách sửa số lượng hoặc xóa. Giữ liên kết Xem giỏ hàng và Tiến hành thanh toán. |
 | 5 | **Trang giỏ hàng** · `/gio-hang`, `pages/CommercePages.tsx` | Đã nối lấy, sửa và xóa dòng, đồng bộ ô chọn và cảnh báo với giỏ nhanh. | Kiểm tra ô tích từng dòng và **Chọn tất cả sản phẩm hợp lệ**. Hiện cảnh báo tồn kho theo dòng, tính tiền hàng, ưu đãi, phí và tổng theo các dòng đã chọn. |
 | 6 | **Racket Studio** · `/ca-nhan-hoa`, `pages/ExperiencePages.tsx` | Đã vô hiệu hóa “Thêm thiết kế vào giỏ”. | Giữ nguyên giao diện, lựa chọn tùy chỉnh, xem trước, tính tổng dự kiến cùng mọi chức năng còn lại. Chờ nhóm hoàn thiện và thống nhất DB trước khi tích hợp API. |
-| 7 | **Sổ địa chỉ** · `/tai-khoan/dia-chi`, `pages/AccountPages.tsx`, `components/AddressFields.tsx` | CRUD local, tự đặt địa chỉ đầu tiên và chọn lại khi xóa mặc định. Tỉnh/phường/đường ghép một dòng, có xử lý dữ liệu cũ. | Nôm nối API chung, giữ bộ chọn và ánh xạ tên địa bàn sang mã. Chỉ đổi mặc định khi khách yêu cầu. Khóa xóa địa chỉ mặc định và thông báo “Vui lòng đặt địa chỉ khác làm mặc định trước khi xóa địa chỉ này.” |
+| 7 | **Sổ địa chỉ** · `/tai-khoan/dia-chi`, `pages/AccountPages.tsx`, `components/AddressFields.tsx` | Đã nối lấy danh sách, thêm, sửa, xóa và đặt mặc định. Trên hồ sơ hiển thị số địa chỉ từ API. | Chỉ đặt mặc định khi khách chọn. Khóa xóa địa chỉ mặc định và hướng dẫn đặt địa chỉ khác trước. |
 | 8 | **Đơn hàng của tôi** · `/tai-khoan/don-hang`, `pages/AccountPages.tsx`, `pages/OrderStatus.tsx` | Có bộ lọc trạng thái qua URL và thẻ đơn demo. | Hiển thị đầy đủ trạng thái đơn và thanh toán thực tế, lọc theo dữ liệu Backend và chỉ cho phép các thao tác hợp lệ với từng đơn. |
-| 9 | **Chi tiết đơn hàng** · `/tai-khoan/don-hang/:id`, `pages/CommercePages.tsx` | Có tiến trình, một số đơn demo có nút hủy hoặc xác nhận nhận hàng. `/nhan-hang/:token` nằm ngoài RequireSession, tra local. | Hiển thị **Mua lại**, **Hủy đơn** kèm lý do, **Đã nhận hàng**, **Chưa nhận hàng** và **Yêu cầu hoàn sản phẩm** theo điều kiện. Chỉ chủ đơn đăng nhập thao tác xác nhận tại đây. Token demo không cấp quyền xem hoặc xác nhận đơn. |
+| 9 | **Chi tiết đơn hàng** · `/tai-khoan/don-hang/:id`, `pages/CommercePages.tsx` | Có tiến trình, một số đơn demo có nút hủy hoặc xác nhận nhận hàng. `/nhan-hang/:token` nằm ngoài RequireSession, tra local. | Hiển thị **Thử lại Stripe** trong thời hạn hợp lệ, **Mua lại**, **Hủy đơn** kèm lý do, **Đã nhận hàng**, **Chưa nhận hàng** và **Yêu cầu hoàn sản phẩm** theo điều kiện. Chỉ chủ đơn đăng nhập thao tác xác nhận tại đây. Token demo không cấp quyền xem hoặc xác nhận đơn. |
 | 10 | **Form báo chưa nhận hàng** · mở từ chi tiết đơn | Chưa thấy form riêng. | Cho khách nhập mô tả, bổ sung minh chứng nếu có, gửi báo cáo và theo dõi tiến độ, kết quả xử lý từ Admin. |
-| 11 | **Form yêu cầu hoàn sản phẩm** · mở từ chi tiết đơn | Chưa thấy form yêu cầu hoàn riêng cho khách. | Chọn lý do, tải minh chứng, ghi chú, gửi yêu cầu và theo dõi trạng thái. Cho chọn dòng và số lượng nếu nhóm duyệt hoàn một phần. |
-| 12 | **Quản lý đơn hàng Admin** · `/admin/don-hang`, `pages/AdminPages.tsx`, `pages/AdminCommerce.tsx` | Danh sách đã bỏ cột Sản phẩm. Chi tiết có ảnh theo SKU. Có tìm/lọc, xem, StatusPicker, liên kết nhận hàng, thêm đơn và hoàn tiền demo. | Xử lý hủy đơn kèm lý do, báo chưa nhận và yêu cầu hoàn sản phẩm. Khóa thao tác theo quyền và trạng thái, hiển thị lịch sử và kết quả từng hồ sơ. Nếu giữ liên kết nhận hàng, chỉ dẫn tới trang chi tiết có kiểm tra đăng nhập và chủ đơn. Thêm đơn thuộc phạm vi bổ sung ở mục 8. |
-| 13 | **Form chỉnh sửa đơn Admin** · `pages/OrderEditor.tsx`, `pages/AdminCommerce.tsx` | Bút sửa qua query edit, cho chọn SKU, số lượng, người nhận, địa chỉ và tính lại tiền. Đã có kiểm tra editable. Tìm khách qua API nhưng còn dùng ID theo email, địa chỉ và lưu đơn demo. | Dùng quyền và trạng thái thực để khóa cả bút sửa, form và thao tác lưu khi hết điều kiện. Nếu trạng thái đổi trong khi mở form, hiển thị xung đột và tải lại đơn. Chặn sửa làm đổi tiền đã thu theo mục 5. |
+| 11 | **Form yêu cầu hoàn sản phẩm** · mở từ chi tiết đơn | Chưa thấy form yêu cầu hoàn riêng cho khách. | Chọn lý do, tải minh chứng, ghi chú, gửi yêu cầu và theo dõi trạng thái. Cho trả toàn đơn hoặc chọn từng sản phẩm, SKU và số lượng. Nêu rõ khách chịu phí trả khi đổi ý. |
 | 14 | **Menu tài khoản** · `pages/AccountPages.tsx` | Chỉ hiển thị nút **Đăng xuất** gọi `logout()` cho phiên hiện tại. | Kiểm tra trong `frontend/tests/access.spec.ts` rằng nút chỉ gọi `POST /api/v1/auth/logout`. |
 
 **Dữ liệu chung cho hai giỏ.** API cung cấp ảnh, tên, SKU, nhãn, đơn giá, thành tiền, số lượng, tồn và trạng thái từng dòng. Biểu tượng giỏ đếm toàn bộ số lượng. Giỏ nhanh và trang giỏ đồng bộ lựa chọn, tạm tính, cảnh báo theo mục 5 và thao tác tải lại khi lỗi. Phí giao hàng hiện là ước tính của giao diện. Chờ API báo giá để xác nhận phí và ưu đãi.
@@ -78,7 +77,7 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 
 ### Ánh xạ địa chỉ và email theo quyết định ở câu 4
 
-- `AddressFields.tsx` hiện dùng tên tỉnh/thành và phường/xã từ `pages/regions.json` rồi ghép với địa chỉ chi tiết. Khi tích hợp, Nôm dùng chung danh mục mã địa bàn cho sổ địa chỉ và checkout. Lưu mã vào `dia_chi.ma_dia_chi`, phần số nhà, đường và thông tin chi tiết vào `dia_chi.dia_chi_chi_tiet`. Backend kiểm tra mã và quan hệ phường/xã với tỉnh/thành. Với địa chỉ cũ thiếu mã, giữ nội dung để khách đối chiếu và chọn lại địa bàn nếu không xác định được chính xác.
+- Khi dùng API, `AddressFields.tsx` lấy danh mục theo tỉnh/thành từ `GET /api/v1/addresses/areas`. Giữ `areaCode` là chuỗi có đủ số 0 ở đầu. Lưu mã vào `dia_chi.ma_dia_chi`, phần số nhà, đường và thông tin chi tiết vào `dia_chi.dia_chi_chi_tiet`. Với địa chỉ cũ thiếu mã, giữ nội dung để khách kiểm tra và chọn lại địa bàn trước khi sửa. Danh mục `pages/regions.json` vẫn phục vụ bản demo và các biểu mẫu cũ.
 - Ràng buộc duy nhất trên `nguoi_dung_mac_dinh_id` giới hạn số địa chỉ mặc định. API phải kiểm tra riêng điều kiện cấm xóa địa chỉ đang mặc định.
 - Khi đặt hàng, Backend lưu địa chỉ giao đầy đủ tại thời điểm mua vào `don_hang.dia_chi_giao_hang` và chép `nguoi_dung.email` của tài khoản đăng nhập vào `don_hang.email_nhan`. Cả hai cột email đều bắt buộc, tối đa 254 ký tự. Thay đổi hồ sơ hoặc sổ địa chỉ sau đó không làm đổi thông tin đã lưu trên đơn.
 
@@ -86,10 +85,10 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 
 - **Chưa thấy** bảng hoặc trường chuyên quản yêu cầu trả sản phẩm, chi tiết trả, báo chưa nhận, người xử lý hoặc vòng đời các yêu cầu này. HOAN_HANG và ly_do_hoan của giao dịch không đủ biểu diễn yêu cầu đang chờ. Không dùng lịch sử trạng thái thay hồ sơ.
 - **Đề xuất** hồ sơ gắn FK đơn, loại báo chưa nhận/trả hàng, người gửi, lý do, mô tả hoặc ghi chú theo loại yêu cầu, tham chiếu minh chứng gắn với hồ sơ, trạng thái, người phụ trách, kết quả, thời điểm gửi/cập nhật/quyết định/đóng và lịch sử thao tác. Khóa chống gửi trùng, giới hạn hồ sơ mở theo quy tắc nhóm. Báo chưa nhận đi từ mới → đang kiểm tra → đã giải quyết, lưu kết luận riêng.
-- Trả hàng cần dòng liên kết hồ sơ và chi tiết đơn thuộc đúng đơn, duy nhất theo cặp, số đề nghị > 0, số duyệt, số thực nhận và số đủ điều kiện nhập lại. Khóa dòng khi kiểm tra tổng các yêu cầu mở và đã chấp nhận không vượt lượng mua. Trạng thái đề xuất chờ duyệt → từ chối hoặc chấp nhận → chờ hàng → đã nhận → kiểm tra → đóng. Tách kết quả hoàn tiền và nhập kho. **Cần xác nhận** thời hạn, mốc tính, trường hợp bắt buộc có minh chứng khi trả hàng, ngoại lệ hàng tùy chỉnh, toàn bộ hay một phần. Ưu tiên toàn bộ nếu nhóm giữ ràng buộc thanh toán hiện nay. Nếu hoàn tiền từng phần hoặc trừ phí, cần Nam cùng thiết kế bản ghi từng lần hoàn, tổng tối đa đã thu và sửa CHECK trước.
+- **Đã chốt** trả toàn bộ hoặc một phần theo dòng, SKU và số lượng. **Đề xuất lưu** số đề nghị, số duyệt, số thực nhận, lượng đủ điều kiện nhập lại và lịch sử trên từng dòng. Kiểm soát tổng lượng đang yêu cầu và đã trả. Tách trả hàng, hoàn tiền và nhập kho. `ck_thanh_toan_flow` đang yêu cầu hoàn toàn bộ khoản thu. Cần duyệt cách lưu từng lần hoàn, kiểm soát tổng tiền và xử lý phí trước khi thực hiện hoàn một phần. Không ghi giả hoàn toàn bộ hay tự bỏ ràng buộc.
 - **Racket Studio — Cần xác nhận.** Hai cấu hình có thể dùng cùng SKU. Các ràng buộc duy nhất `(gio_hang_id, bien_the_id)` và `(don_hang_id, bien_the_id)` hiện chặn lưu riêng hai dòng như vậy. Nhóm chưa chốt người thiết kế DB, cách phân biệt cấu hình, cách quản lý tồn linh kiện và phụ phí. Giữ các lựa chọn vợt, dây, màu dây, mức căng và màu quấn cán trong Studio. Việc tích hợp API đưa cấu hình vào giỏ chỉ bắt đầu sau khi nhóm hoàn thiện và thống nhất DB Studio. Giữ riêng quy tắc gộp dòng và định giá để có thể mở rộng sau này.
 - **Đề xuất lưu dữ liệu phục vụ cập nhật giỏ.** Backend cần nhận biết nguồn CART hoặc BUY_NOW, dòng giỏ gốc, biến thể, số lượng đã mua và việc đã trừ số lượng khỏi giỏ cho từng đơn. Dữ liệu phải đủ để xử lý cả khi webhook Stripe đến sau khi khách đóng trình duyệt. Chưa thấy trường chuyên biệt cho nguồn checkout và dòng giỏ gốc trên đơn. Cách lưu và cơ chế chống trừ lặp cần nhóm duyệt.
-- **Cần xác nhận** ảnh lịch sử nếu cần và dấu vân tay nội dung yêu cầu để phát hiện dùng lại khóa sai. Chưa thấy trường chuyên biệt cho các mục này trên đơn. Không tạo migration trong phiên này.
+- **Chờ nhóm trưởng duyệt trước mọi thay đổi schema hoặc migration.** Chưa thay đổi MySQL Aiven. Cần phương án cho xác nhận nhận hàng độc lập với COD, kết thúc khoản COD chờ khi hủy, hạn giữ tồn bắt buộc, hồ sơ và minh chứng, chi tiết trả và hoàn từng phần. Rà soát thêm ảnh lịch sử và dấu vân tay yêu cầu. Không tạo bảng tạm để thay thế quyết định của nhóm.
 
 ## 5. Luồng nghiệp vụ đề xuất
 
@@ -122,8 +121,8 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 1. Chỉ gửi khi bấm **Xác nhận đơn hàng**, đã tích checkbox và chọn phương thức hợp lệ. Giữ cùng khóa cho một ý định qua nhấp đúp, timeout và gửi lại. Khóa nút trong lúc chờ. Server xác thực lại phiên khi khách gửi yêu cầu, sau đó kiểm tra khóa theo tài khoản **trước khi kiểm tra lại các dòng giỏ có thể đã thay đổi**, trả đơn cũ nếu cùng nội dung, từ chối xung đột nếu khác. Đề xuất lưu dấu vân tay yêu cầu chuẩn hóa nếu nhóm duyệt. Khi đụng UQ đồng thời, rollback và đọc lại đơn thắng.
 2. Một service chung cho CART và BUY_NOW. Trong giao dịch khóa dữ liệu nguồn, biến thể theo thứ tự ID ổn định và hạn mức ưu đãi liên quan. Kiểm tra lại số lượng, trạng thái bán, giá, phí, ưu đãi, địa chỉ và khả dụng. Nếu sản phẩm hoặc biến thể ngừng bán, hết hàng hoặc thiếu số lượng, trả lỗi theo dòng kèm số lượng khả dụng. Dừng trước khi tạo đơn hoặc giữ tồn và giữ nguyên giỏ. Nếu các dòng vẫn hợp lệ nhưng giá, phí hoặc ưu đãi thay đổi thì trả báo giá mới và yêu cầu xác nhận lại.
 3. Sinh mã server, ghi đầu đơn, dòng chụp tại thời điểm mua, lịch sử đầu tiên, giữ tồn và dữ liệu bàn giao Nam theo hợp đồng. Ghi nhận nguồn checkout và các dòng gốc đã mua để cập nhật giỏ theo quy tắc bên dưới. Lỗi DB rollback toàn bộ. Gọi dịch vụ ngoài sau commit, có cơ chế thử lại theo mã đơn. Không dựng lịch sử từ giá catalog hoặc địa chỉ cá nhân mới.
-4. [Repository catalog](../backend/app/repositories/catalog.py) cộng mọi DANG_GIU theo biến thể, **không lọc het_han_luc**. [Service](../backend/app/services/catalog.py) trả max(tồn vật lý − đang giữ, 0). Không trừ giữ lần nữa từ stock API. Đề xuất ghi DANG_GIU chưa giảm tồn vật lý. Tại mốc đã thống nhất, cùng giao dịch chuyển DANG_GIU → DA_TRU và giảm vật lý đúng một lần, ghi lịch sử. Hủy trước trừ hoặc hết hạn chuyển DA_NHA, không cộng vật lý. Đã trừ thì chỉ bù một lần khi đủ điều kiện, có dấu vết chống lặp. Khi sửa không tính giữ của chính đơn hai lần.
-5. Chốt với Ngọc và Nam thời hạn, múi giờ, tác vụ quét và điều kiện hết hạn theo phương thức. Khóa đơn và dòng giữ, kiểm tra lại trạng thái khi tác vụ hết hạn cạnh tranh webhook. Không để giữ quá hạn treo trong catalog. Webhook đến muộn sau nhả phải đối soát với Nam, không tự cấp hàng. COD hiện ngay dù chưa thu. Stripe chỉ đổi sang đã thu từ kết quả server do Nam xác minh, không tin URL quay lại. Thanh toán lỗi/hủy cho thấy trạng thái thật và lựa chọn thử lại hợp lệ, tránh sinh đơn mới.
+4. [Repository catalog](../backend/app/repositories/catalog.py) cộng mọi DANG_GIU theo biến thể, **không lọc het_han_luc**. [Service](../backend/app/services/catalog.py) trả max(tồn vật lý − đang giữ, 0). Không trừ giữ lần nữa từ stock API. Đề xuất ghi DANG_GIU chưa giảm tồn vật lý. Theo đề xuất ở câu 6d, khi cửa hàng xác nhận đơn, cùng giao dịch chuyển DANG_GIU → DA_TRU và giảm vật lý đúng một lần, ghi lịch sử. Hủy trước trừ hoặc hết hạn chuyển DA_NHA, không cộng vật lý. Đã trừ thì chỉ bù một lần khi đủ điều kiện, có dấu vết chống lặp.
+5. **Đã chốt** thử lại Stripe trên cùng đơn trong 30 phút từ khi tạo, không gia hạn khi khách thoát hoặc thanh toán lỗi. COD chậm xác nhận chỉ cảnh báo người phụ trách. **Đề xuất** đối chiếu với Nam trước khi đóng phiên và nhả tồn. Chỉ công nhận thanh toán từ kết quả đã xác minh. Xem câu 6 về tình huống báo muộn.
 
 ### Cập nhật giỏ theo nguồn và phương thức thanh toán
 
@@ -137,39 +136,39 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 
 **Đề xuất chống trừ lặp.** Khóa và đối chiếu đơn, chủ giỏ, `lineId` gốc và `variantId` trước khi cập nhật. Ghi nhận đã xử lý giỏ theo đơn trong cùng giao dịch với thao tác trừ. Gửi lại yêu cầu tạo đơn hoặc nhận nhiều sự kiện thành công cho cùng đơn chỉ có hiệu lực một lần. Nếu khách thêm 2 vào dòng đang mua 3 trong lúc chờ Stripe, sau khi thanh toán giỏ còn 2. Nếu khách đã xóa dòng rồi thêm lại cùng SKU thành dòng mới, giữ nguyên dòng mới. Khi số lượng trên dòng gốc đã giảm, chỉ trừ tối đa phần còn trên dòng đó. Sau khi xử lý, tải lại giỏ và badge từ Backend.
 
-### Theo dõi, nhận hàng và Admin
+### Theo dõi đơn, hủy, nhận và trả hàng trong tài khoản khách
 
-- Danh sách và chi tiết lấy theo tài khoản từ DB. Hiển thị mã, ngày, tên/ảnh nếu có, biến thể, SKU, số lượng, giá, giảm, phí, tổng, thông tin nhận, phương thức, trạng thái thanh toán và tiến trình theo lịch sử. Lọc theo mã trạng thái DB, tách trạng thái giao dịch. Dùng `allowedActions` từ Backend để xác định thao tác theo đơn. Khi khách chọn **Hủy đơn**, yêu cầu nhập lý do và kiểm tra lại trạng thái trước khi ghi nhận. Các bước được phép hủy còn chờ câu 7.
+- Danh sách và chi tiết lấy theo tài khoản từ DB. Hiển thị mã, ngày, tên/ảnh nếu có, biến thể, SKU, số lượng, giá, giảm, phí, tổng, thông tin nhận, phương thức, trạng thái thanh toán và tiến trình theo lịch sử. Lọc theo mã trạng thái DB, tách trạng thái giao dịch. Dùng `allowedActions` từ Backend để xác định thao tác theo đơn. Khi khách chọn **Hủy đơn**, yêu cầu nhập lý do và kiểm tra lại trạng thái trước khi ghi nhận. Khách tự hủy trước khi bàn giao, kể cả khi đã trả tiền hoặc đang đóng gói. Không sửa nội dung sau khi tạo. Nếu sai thông tin, khách hủy rồi đặt lại khi còn được phép.
 - **Mua lại → giỏ hàng.** Backend kiểm tra chủ đơn và từng biến thể trong đơn cũ theo giá, tồn khả dụng và trạng thái kinh doanh hiện tại. Dùng chung nghiệp vụ thêm giỏ, tính cả lượng cùng SKU đã có. Thêm các dòng hợp lệ và mở giỏ để khách xem giá mới, điều chỉnh số lượng và tích chọn trước khi thanh toán. Báo rõ tên, SKU và lý do từng dòng không thêm được. Dùng thông báo “Hết hàng” hoặc “Sản phẩm không còn được bán” theo trạng thái thực tế. Nếu thiếu tồn cho số lượng mua lại, báo lượng còn có thể thêm, không tự giảm số lượng hay thay SKU. Nếu tất cả đều không hợp lệ, giữ nguyên giỏ. Thao tác Mua lại không tạo đơn mới.
-- Khi đơn ở DA_GIAO, chủ đơn đăng nhập và mở **Tài khoản → Đơn hàng → Chi tiết đơn hàng** để xác nhận. Chỉ hiển thị hai nút ở trang này dưới trạng thái “Đã giao – Chờ khách xác nhận”. Backend kiểm tra phiên, quyền sở hữu và trạng thái đơn cho cả hai thao tác. **Đã nhận hàng** chuyển HOAN_THANH, ẩn cả hai nút, hiện **Yêu cầu hoàn sản phẩm** nếu đủ điều kiện. **Chưa nhận hàng** mở form nhập mô tả và đính kèm minh chứng nếu có. Chỉ tạo báo cáo cho Admin khi khách gửi. Hiển thị mã, tiến trình và kết quả cho chủ đơn, chặn gửi trùng. Không tự chuyển GIAO_THAT_BAI, hoàn tiền hoặc chỉnh kho. Chốt cách xác nhận sau khi tìm thấy hàng.
-- **Yêu cầu hoàn sản phẩm** mở form chọn lý do (lỗi, sai hàng, thiếu hàng, không hài lòng), tải minh chứng và ghi chú. Cho chọn sản phẩm và số lượng nếu nhóm duyệt hoàn một phần. Khi gửi, tạo hồ sơ để khách theo dõi trạng thái xử lý từ Admin. Nhân viên duyệt, ghi nhận thực nhận và kiểm định rồi mới xét nhập lại hàng bán được và chuyển Nam xử lý tiền theo chính sách. Không tự gắn HOAN_HANG cho cả đơn khi chỉ trả một phần.
-- Admin tìm theo mã/khách, lọc trạng thái, ngày, phân trang, xem sản phẩm, khách, tổng, ngày, thanh toán, lịch sử và hồ sơ liên quan. Kiểm tra quyền và trạng thái trước khi hủy đơn, xử lý báo chưa nhận hoặc yêu cầu hoàn. Admin xem mô tả, lý do và minh chứng của từng hồ sơ, ghi nhận kết quả để khách theo dõi. Sau mỗi thao tác tải lại chi tiết, danh sách và bộ đếm từ DB, cập nhật khi mở lại hoặc định kỳ nếu cần. Không coi sự kiện local là đồng bộ giữa hai máy.
-- Chỉ mở editor khi còn quyền sửa. Nếu đơn mất điều kiện trong lúc sửa, khóa form và thao tác lưu. Backend kiểm tra lại quyền, phiên bản và trạng thái dưới khóa kể cả khi gọi API trực tiếp. Đối chiếu cũ/mới theo SKU, tính lại chênh lệch kho, giữ, ưu đãi, phí và tổng trong một giao dịch. Không xóa tùy tiện dòng đã có FK giữ tồn. Ghi ai sửa, lý do, trước/sau, không sửa sổ cá nhân. Nếu đã thanh toán thì chặn thay đổi số tiền cho tới khi có quy trình với Nam. Nếu phiên Stripe đang mở, phối hợp vô hiệu hóa/báo giá lại trước khi sửa.
+- Ở `DA_GIAO`, chỉ chủ đơn đăng nhập thao tác tại **Tài khoản → Đơn hàng → Chi tiết đơn hàng**. Cho chọn **Đã nhận hàng** hoặc **Báo chưa nhận hàng**. Không tự hoàn thành theo thời gian. Sau khi xác nhận, tải lại trạng thái và quyền từ Backend. Không suy ra đã thu COD hay chuyển ngay sang hoàn thành chỉ từ thao tác này.
+- Khi báo chưa nhận, khách nhập mô tả, gửi và theo dõi mã hồ sơ, tiến độ và kết luận. Chặn gửi trùng. Không tự chuyển giao thất bại, hoàn tiền hay chỉnh kho. Chính sách minh chứng và đóng báo cáo ở câu 8.
+- Khi trả hàng, khách chọn toàn đơn hoặc từng SKU và số lượng, lý do, ghi chú và minh chứng theo chính sách. Cho phép đổi ý và thông báo khách chịu phí trả hàng. Phân biệt tiến độ trả hàng với trạng thái hoàn tiền. Không đổi cả đơn thành `HOAN_HANG` khi chỉ trả một phần.
+- **Phối hợp ngoài phạm vi Nôm.** Bên Admin cung cấp kết quả xử lý, Nam cung cấp trạng thái thanh toán và hoàn tiền, Ngọc cung cấp kết quả kho. Trang khách chỉ hiển thị dữ liệu được phép xem. Không đưa thông tin ngân hàng hay ghi chú nội bộ vào lịch sử công khai cho khách.
 
 ## 6. Ma trận chuyển trạng thái
 
-**Đã xác minh** 12 mã ở cột đầu thuộc ck_don_hang_flow. Demo orderFlow cho sửa ba bước đầu của stages, trừ kho khi Đã xác nhận, cho Đã giao/Hoàn thành → Hoàn hàng trực tiếp và tự bù kho. Không chuyển nguyên quy tắc demo vào Backend. **Cần xác nhận** toàn bộ ma trận đích dưới đây, đặc biệt thứ tự thanh toán và xác nhận.
+Cột đầu bao quát 12 mã trong `ck_don_hang_flow`. Đơn đã tạo không được sửa nội dung ở bất kỳ trạng thái nào. Khách tự hủy trước bàn giao, không cần chờ cửa hàng duyệt. Backend kiểm tra lại trạng thái khi ghi để xử lý trường hợp hủy cùng lúc với bàn giao. Các bước kỹ thuật dự kiến được ghi rõ bên dưới.
 
-| Trạng thái hiện tại | Chuyển đề xuất và quyền |
+| Trạng thái | Quyền khách và dữ liệu cần hiển thị |
 |---|---|
-| CHO_THANH_TOAN | Stripe chờ kết quả, có thể DA_THANH_TOAN khi Nam xác minh hoặc HET_HAN theo hạn. Hủy phải phối hợp phiên thanh toán. |
-| DA_THANH_TOAN | Chốt dùng bước này hay chỉ phản ánh tiền ở thanh_toan. Nếu dùng, chuyển sang CHO_XAC_NHAN theo quy trình, không tự thanh toán lần hai. |
-| CHO_XAC_NHAN | COD bắt đầu ở đây theo đề xuất. Admin xác nhận → DA_XAC_NHAN hoặc hủy → DA_HUY. Chốt quyền sửa và khách tự hủy. |
-| DA_XAC_NHAN | Admin → DANG_DONG_GOI. Cho sửa/hủy có lý do trước bàn giao. Chốt quyền khách tự hủy như demo. |
-| DANG_DONG_GOI | Nhãn Đang chuẩn bị. Admin sửa/hủy có lý do trước bàn giao hoặc chuyển DANG_GIAO khi bàn giao. |
-| DANG_GIAO | Chỉ cập nhật DA_GIAO hoặc GIAO_THAT_BAI khi có kết quả vận chuyển. Khóa hàng và địa chỉ. Muốn hủy thì ghi yêu cầu phối hợp vận chuyển, không hủy ngay. |
-| GIAO_THAT_BAI | Xác minh giao lại → DANG_GIAO hoặc nhận hàng quay về theo quy trình riêng. Không đồng nhất với khách báo chưa nhận. |
-| DA_GIAO | Chủ đơn đã đăng nhập thao tác tại trang chi tiết đơn trong tài khoản. Xác nhận đã nhận hàng → HOAN_THANH hoặc báo chưa nhận và giữ trạng thái để kiểm tra. Không cho Admin đảo trạng thái. |
-| HOAN_THANH | Không sửa/hủy. Chỉ qua hồ sơ trả được xử lý thực tế mới xét HOAN_HANG. |
-| DA_HUY, HET_HAN, HOAN_HANG | Khóa chỉnh sửa thông thường, giữ lịch sử, đối soát tiền/kho riêng. |
+| CHO_THANH_TOAN | Được hủy. Thử lại Stripe trên cùng đơn trong 30 phút kể từ lúc tạo nếu còn chờ thanh toán. Đề xuất chuyển thẳng sang CHO_XAC_NHAN sau xác minh hoặc HET_HAN sau đối soát. |
+| DA_THANH_TOAN | Nếu có bước này, cho tự hủy trước bàn giao. Không yêu cầu thanh toán lại. |
+| CHO_XAC_NHAN | Được tự hủy. COD xử lý chậm chỉ cảnh báo người phụ trách, không tự hủy. |
+| DA_XAC_NHAN | Được tự hủy trước bàn giao. Phân biệt hủy đơn với hoàn tiền. |
+| DANG_DONG_GOI | Hiển thị Đang chuẩn bị. Vẫn được tự hủy đến trước lúc bàn giao. |
+| DANG_GIAO | Đã bàn giao. Khóa tự hủy, hướng dẫn liên hệ cửa hàng. |
+| GIAO_THAT_BAI | Không tự hủy. Liên hệ cửa hàng. Phương án giao lại chờ duyệt. |
+| DA_GIAO | Khách xác nhận đã nhận hoặc báo chưa nhận. Không tự hủy, không tự hoàn thành. Đề xuất hoàn thành khi đã nhận, đã thanh toán và không còn báo chưa nhận đang mở. |
+| HOAN_THANH | Không tự hủy. Trả hàng theo điều kiện được duyệt. Đề xuất giữ trạng thái đơn gốc khi chỉ trả một phần. |
+| DA_HUY, HET_HAN, HOAN_HANG | Không tự hủy. Giữ lịch sử và hiển thị riêng tiến độ hoàn tiền nếu có. |
 
 Mọi chuyển đổi phải kiểm tra vai trò, chủ sở hữu, trạng thái nguồn và phiên bản ở Backend, ghi lich_su_trang_thai cùng giao dịch. Không cho client PATCH trạng thái tùy ý. Tách quyền xử lý đơn, xác nhận của khách và quyền hoàn tiền.
 
 ## 7. Hợp đồng API và tiến độ tích hợp
 
-Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự kiến `backend/app/api/v1/endpoints/M.py`, `schemas/M.py`, `services/M.py`, `repositories/M.py` dưới backend/app, đăng ký ở router.py, frontend `src/services/M.ts` dùng api.ts. Tái sử dụng orders cho nghiệp vụ Admin và checkout, tránh hai bộ chuyển trạng thái. Nôm phụ trách mô-đun `addresses` và tích hợp Frontend, dùng cơ chế xác thực thống nhất với Anh Quân. Dùng tên Python snake_case và JSON camelCase như catalog.
+Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự kiến `backend/app/api/v1/endpoints/M.py`, `schemas/M.py`, `services/M.py`, `repositories/M.py` dưới backend/app, đăng ký ở router.py, frontend `src/services/M.ts` dùng api.ts. Phía khách và bên Admin cần thống nhất mã trạng thái và hợp đồng dữ liệu. Nôm phụ trách mô-đun `addresses` và tích hợp Frontend, dùng cơ chế xác thực thống nhất với Anh Quân. Dùng tên Python snake_case và JSON camelCase như catalog.
 
-**K** là tài khoản đã xác thực, chỉ dữ liệu của mình. **A** là quyền quản lý đơn được Backend kiểm tra. Kiểm tra trạng thái tài khoản và quyền còn hiệu lực kể cả vai trò tạm thời nếu được cấp. Không suy quyền từ route. Các ID trong đường dẫn phải kiểm tra quan hệ sở hữu. Danh sách và chi tiết đơn trả trạng thái thực tế và `allowedActions` theo quyền hiện tại. Chi tiết gồm ảnh chụp, lịch sử, thanh toán và hồ sơ.
+**K** là tài khoản đã xác thực, chỉ dữ liệu của mình. Kiểm tra trạng thái tài khoản và quyền còn hiệu lực kể cả vai trò tạm thời nếu được cấp. Không suy quyền từ route. Các ID trong đường dẫn phải kiểm tra quan hệ sở hữu. Danh sách và chi tiết đơn trả trạng thái thực tế và `allowedActions` theo quyền hiện tại. Chi tiết gồm ảnh chụp, lịch sử, thanh toán và hồ sơ.
 
 ### Bốn API giỏ đã triển khai trên feature/nom-cart
 
@@ -184,47 +183,57 @@ Theo tiền tố **/api/v1**. Với mỗi tên mô-đun M bên dưới, dự ki�
 | cart K | PATCH /cart/items/{line_id} | Dùng `lineId` từ JSON, quantity đích > 0 → chỉ lưu nếu SKU còn bán và đủ tồn, trả giỏ đã kiểm tra lại |
 | cart K | DELETE /cart/items/{line_id} | Dùng `lineId` từ JSON → cho xóa kể cả khi hết hàng hoặc ngừng bán, kiểm tra lại các dòng còn lại |
 
+### Sổ địa chỉ trên feature/nom-address
+
+[Backend sổ địa chỉ](../backend/app/api/v1/endpoints/addresses.py) dùng chung cookie đăng nhập, tài khoản và kiểm tra Origin với giỏ hàng. Các đường dẫn dưới đây có tiền tố `/api/v1`. Frontend dùng [dịch vụ địa chỉ](../frontend/src/services/addresses.ts) và [useAddressBook](../frontend/src/stores/addresses.ts) với cùng `VITE_API_BASE_URL` như đăng nhập và giỏ hàng. Trang tài khoản và checkout tải sổ theo phiên. Không tải địa chỉ demo lên máy chủ, không lưu bản sao sổ thật vào localStorage.
+
+- `areaCode` là chuỗi 5 chữ số theo [Quyết định 19/2025/QĐ-TTg](https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/7/19ttg.signed.pdf). [Danh mục dùng tại Backend](../backend/app/data/wards.json) lấy từ [Province Open API v2](https://provinces.open-api.vn/api/v2/?depth=2), đối chiếu 3.321 tên phường/xã theo 34 tỉnh/thành trong `frontend/src/pages/regions.json`. Khi xử lý yêu cầu, Backend tra cứu cục bộ và suy ra tỉnh/thành từ mã phường/xã.
+- Ví dụ tạo địa chỉ với `{"name":"Nguyễn An","phone":"0901234567","areaCode":"00004","detail":"12 Đường A","isDefault":true}`. Nếu bỏ qua `isDefault`, địa chỉ mới không trở thành mặc định. Địa chỉ cũ thiếu mã vẫn được hiển thị với phần địa chỉ đã lưu.
+- Ở checkout, dùng địa chỉ mặc định nếu khách chưa chọn hoặc nhập thông tin. Nếu chưa có mặc định thì hiển thị địa chỉ mới. Thay đổi trong biểu mẫu giao hàng không tự ghi vào sổ. Phần tạo đơn vẫn chờ tích hợp.
+- Mọi thao tác ghi khóa theo tài khoản. Địa chỉ không tồn tại hoặc thuộc tài khoản khác trả 404. Dữ liệu sai, mã lạ, PATCH trống hoặc sửa cờ mặc định qua PATCH trả 422.
+
+| Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào → kết quả và mục đích |
+|---|---|---|
+| addresses K | GET /addresses/areas | Danh mục dùng chung cho sổ địa chỉ và checkout, theo tỉnh/thành → tên phường/xã → mã 5 chữ số. |
+| addresses K | GET /addresses | Danh sách của tài khoản, mặc định đứng đầu, gồm id, name, phone, areaCode, province, ward, detail và isDefault |
+| addresses K | POST /addresses | name, phone, areaCode, detail và isDefault nếu khách chủ động chọn → 201 cùng địa chỉ mới |
+| addresses K | PATCH /addresses/{id} | Các trường cần sửa trong name, phone, areaCode, detail → địa chỉ đã cập nhật. Đổi mặc định qua thao tác riêng |
+| addresses K | DELETE /addresses/{id} | ID thuộc tài khoản → 204 nếu xóa thành công. Trả 409 khi địa chỉ đang mặc định, kèm hướng dẫn đặt địa chỉ khác làm mặc định trước |
+| addresses K | PUT /addresses/{id}/default | ID địa chỉ thuộc tài khoản → chuyển mặc định trong một giao dịch, trả danh sách với đúng một địa chỉ mặc định |
+
 ### Các API còn lại đang ở bước đề xuất
 
 | Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào → kết quả và mục đích |
 |---|---|---|
-| addresses K | GET /addresses | Phiên → danh sách địa chỉ của tài khoản, gồm id, name, phone, areaCode, detail và isDefault |
-| addresses K | POST /addresses | name, phone, areaCode (mã địa bàn), detail và isDefault nếu khách chủ động chọn → địa chỉ mới |
-| addresses K | PATCH /addresses/{id} | Các trường cần sửa trong name, phone, areaCode, detail → địa chỉ đã cập nhật. Đổi mặc định qua thao tác riêng |
-| addresses K | DELETE /addresses/{id} | ID thuộc tài khoản → 204 nếu xóa thành công. Đề xuất trả 409 khi địa chỉ đang mặc định, kèm hướng dẫn đặt địa chỉ khác làm mặc định trước |
-| addresses K | PUT /addresses/{id}/default | ID địa chỉ thuộc tài khoản → chuyển mặc định trong một giao dịch, trả danh sách với đúng một địa chỉ mặc định |
 | checkout K | POST /checkout/preview | source CART + items[{lineId,quantity}] chỉ gồm các dòng đã tích hoặc BUY_NOW + items[{variantId,quantity}], địa chỉ nếu có → báo giá và mã phiên bản hoặc lỗi từng dòng nếu không đủ điều kiện thanh toán, không tạo đơn |
 | orders K | POST /orders | Cùng nguồn và danh sách mua đã báo giá, quoteVersion, confirmationKey, addressId thuộc tài khoản hoặc thông tin nhận đã nhập (name, phone, areaCode, detail), note, paymentMethod, confirmed → Backend lấy email từ tài khoản đã xác thực, kiểm tra lại trạng thái bán và tồn trong giao dịch trước khi tạo đơn. Thành công trả mã/ID đơn, tổng, trạng thái đơn và tiền, bước tiếp theo từ Nam |
 | orders K | GET /orders, GET /orders/{id} | status, page, pageSize hoặc ID → danh sách có tổng số hoặc chi tiết của chủ đơn |
 | orders K | POST /orders/{id}/reorder | ID đơn của khách, requestKey chống cộng lặp → kiểm tra từng SKU và thêm các dòng hợp lệ bằng service giỏ. Trả giỏ mới, danh sách đã thêm theo giá hiện tại và lỗi từng dòng kèm tồn khả dụng |
-| orders K | POST /orders/{id}/cancel | reason bắt buộc, version → đơn đã hủy nếu được phép, nếu không trả lỗi hành động |
-| orders K | POST /orders/{id}/confirm-receipt | version → chỉ chủ đơn đã đăng nhập xác nhận đã nhận hàng ở DA_GIAO, trả đơn và quyền mới |
-| order_requests K | POST /orders/{id}/requests | type, requestKey, description khi báo chưa nhận hoặc reason và note khi yêu cầu hoàn, tham chiếu tệp minh chứng, items[{orderItemId,quantity}] nếu cho phép hoàn một phần → hồ sơ chờ. Với báo chưa nhận, kiểm tra chủ đơn đã đăng nhập và trạng thái DA_GIAO |
+| orders K | POST /orders/{id}/cancel | reason bắt buộc, version → khách tự hủy trước bàn giao. Nếu đã thu tiền, trả riêng trạng thái xử lý hoàn tiền |
+| orders K | POST /orders/{id}/confirm-receipt | version → chỉ chủ đơn đã đăng nhập xác nhận đã nhận hàng ở DA_GIAO, trả trạng thái đơn, thanh toán và quyền mới, không suy ra đã thu COD |
+| order_requests K | POST /orders/{id}/requests | type, requestKey, description khi báo chưa nhận hoặc reason và note khi yêu cầu hoàn, tham chiếu tệp minh chứng, items[{orderItemId,quantity}] khi trả theo SKU và số lượng → hồ sơ chờ. Với báo chưa nhận, kiểm tra chủ đơn đã đăng nhập và trạng thái DA_GIAO |
 | order_requests K | GET /orders/{id}/requests | ID đơn → mã hồ sơ, trạng thái, tiến độ, minh chứng và kết luận mà chủ đơn được phép xem |
-| admin_orders A | GET /admin/orders, GET /admin/orders/{id} | q, status, from, to, page, pageSize hoặc ID → bảng có phân trang hoặc chi tiết |
-| admin_orders A | PATCH /admin/orders/{id} | version, reason, items[{variantId,quantity}], recipient, address → đơn đã tính lại, không nhận giá do Admin gửi |
-| admin_orders A | POST /admin/orders/{id}/transitions | action, reason, version → bước hợp lệ mới và lịch sử |
-| order_requests A | GET /admin/order-requests, GET /admin/order-requests/{id} | type, status, orderId, phân trang hoặc ID → hàng đợi hoặc chi tiết hồ sơ gồm mô tả, lý do, minh chứng và lịch sử xử lý |
-| order_requests A | POST /admin/order-requests/{id}/transitions | action, version, note, lượng duyệt/nhận theo dòng → hồ sơ, kết quả liên quan và việc cần bàn giao |
 
-**Minh chứng cho hai form.** Hai form hỗ trợ tải minh chứng. Đề xuất gắn tham chiếu tệp với hồ sơ tương ứng và kiểm tra quyền của chủ đơn khi tải lên, quyền chủ đơn hoặc Admin khi xem. Thống nhất với người phụ trách UI về cách gửi tệp và hiển thị lỗi. Báo chưa nhận có thể gửi chỉ với mô tả. Điều kiện bắt buộc minh chứng khi trả hàng còn chờ chính sách của nhóm.
+**Phối hợp với Nam.** Chi tiết đơn cần thời hạn Stripe tính từ lúc tạo, quyền thử lại và kết quả thanh toán. Nam và Nôm thống nhất cách mở lại thanh toán trên cùng đơn. Không tạo đơn mới để gia hạn.
+
+**Minh chứng.** Đề xuất gắn tham chiếu tệp vào hồ sơ, kiểm tra quyền tải lên và xem. Chờ duyệt giới hạn ảnh và trường hợp bắt buộc minh chứng ở câu 8–9.
 
 GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `NOT_FOR_SALE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK` hoặc null. Khi thêm/sửa vượt tồn hoặc ngừng bán, HTTP 409 trả `detail` gồm `message`, `variantId`, `lineId` (có thể null), `issueCode` và `available`. Đề xuất dùng cùng cách báo lỗi cho báo giá và đặt hàng.
 
-401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe. Chỉ tích hợp API Racket Studio sau khi nhóm hoàn thiện và thống nhất DB. Trong thời gian chờ, đã vô hiệu hóa nút thêm thiết kế vào giỏ để chặn cả API giỏ thường lẫn addToCart demo. API Admin tạo đơn thay khách chỉ được xem xét theo điều kiện ở mục 8.
+401 thiếu phiên, 403 thiếu quyền, 404 không tìm thấy hoặc không thuộc chủ đơn, 409 xóa địa chỉ mặc định/hết tồn/ngừng bán/giá đổi/xung đột phiên bản/khóa, 422 dữ liệu sai. Không tự gửi lại POST cộng số lượng khi chưa biết kết quả, tải lại giỏ trước. Không hỗ trợ đặt hàng vãng lai hay xác nhận nhận hàng bằng token thay cho phiên đăng nhập. Nam phụ trách API Stripe. Chỉ tích hợp API Racket Studio sau khi nhóm hoàn thiện và thống nhất DB. Trong thời gian chờ, đã vô hiệu hóa nút thêm thiết kế vào giỏ để chặn cả API giỏ thường lẫn addToCart demo.
 
 ## 8. Thứ tự triển khai và nghiệm thu
 
 | Giai đoạn | Phụ thuộc và kết quả cần đạt |
 |---|---|
-| P0 — Chốt phạm vi | Rà DEV và phân công 14 hạng mục UI ở mục 3. Xác định dữ liệu người phụ trách UI cần cho checkout và trang kết quả. Chốt các câu hỏi liên quan đến từng giai đoạn ở mục 9. Thống nhất xác thực phiên, quyền và cách lấy email tài khoản với Anh Quân, kho/giá với Ngọc, thanh toán với Nam. Chuẩn bị MySQL thử nghiệm độc lập, kiểm tra đúng đích trước mọi thao tác ghi. |
+| P0 — Chốt phạm vi | Rà DEV và phân công các hạng mục UI phía khách ở mục 3. Xác định dữ liệu người phụ trách UI cần cho checkout và trang kết quả. Chốt các câu hỏi liên quan đến từng giai đoạn ở mục 9. Thống nhất xác thực phiên, quyền và cách lấy email tài khoản với Anh Quân, kho/giá với Ngọc, thanh toán với Nam. Chuẩn bị MySQL thử nghiệm độc lập, kiểm tra đúng đích trước mọi thao tác ghi. |
 | P1 — Giỏ thật | Sau xác thực và định danh SKU. Kiểm tra model với migration trên DB thử, API giỏ và kiểm thử đồng thời trước, sau đó nối ba nút, drawer, badge và trang giỏ. Đồng bộ lựa chọn theo dòng và hỗ trợ chọn tất cả dòng hợp lệ trên trang giỏ. Kiểm tra cảnh báo, thao tác sửa/xóa và chặn dòng không hợp lệ trên cả hai giao diện. Tạm vô hiệu hóa nút thêm thiết kế Studio vào giỏ, giữ các chức năng còn lại. |
-| P2 — Sổ địa chỉ và báo giá | Nôm triển khai năm thao tác API sổ địa chỉ, kết nối trang tài khoản và checkout theo mã địa bàn, đổi nhãn đăng xuất. Hoàn thiện kiểm tra thông tin giao hàng, ưu đãi, phí và preview. Khôi phục lựa chọn Mua ngay khi tải lại. Với CART, chỉ báo giá các dòng đã tích. Nghiệm thu chưa có đơn khi chỉ xem. |
+| P2 — Sổ địa chỉ và báo giá | Đã nối năm thao tác sổ địa chỉ và danh mục mã địa bàn vào trang tài khoản và checkout. Hoàn thiện kiểm tra thông tin giao hàng, ưu đãi, phí và preview. Khôi phục lựa chọn Mua ngay khi tải lại. Với CART, chỉ báo giá các dòng đã tích. Nghiệm thu chưa có đơn khi chỉ xem. |
 | P3 — Tạo đơn | Sau P2 và quy tắc kho/tiền. Lưu địa chỉ và email tài khoản trên đơn, phối hợp với Nam kiểm tra người nhận thông báo. Giao dịch, chống trùng, ảnh chụp, hết hạn, kết quả COD và Stripe với Nam. Nôm nối dữ liệu thật vào trang kết quả, phối hợp với người phụ trách UI khi cần thay đổi cách hiển thị. Kiểm thử thay đổi tồn và trạng thái bán sau báo giá, trước khi xác nhận. Kiểm thử trừ giỏ đúng thời điểm theo nguồn và phương thức, kể cả khi gửi lại yêu cầu hoặc webhook. |
-| P4 — Khách và Admin | Sau P3. Đọc/lọc đơn thật hai phía, quyền và lịch sử trước, sau đó chuyển trạng thái, khóa sửa theo điều kiện, hủy kèm lý do, xác nhận và đưa các SKU hợp lệ từ đơn cũ vào giỏ khi Mua lại. |
-| P5 — Hậu mãi | Chỉ sau khi duyệt dữ liệu và chính sách. Thiết kế migration riêng trên DB thử, kết nối hai form báo chưa nhận và yêu cầu hoàn với hồ sơ, minh chứng, tiến độ phía khách và hàng đợi Admin, đối soát kho/tiền, kiểm thử xuyên suốt. |
+| P4 — Đơn hàng của khách | Sau P3. Danh sách, bộ lọc, chi tiết, lịch sử, quyền thao tác, thử lại Stripe, hủy trước bàn giao, xác nhận nhận hàng và Mua lại. |
+| P5 — Hậu mãi phía khách | Sau khi duyệt chính sách và phương án dữ liệu. Nối hai form, chọn dòng và số lượng trả, gửi minh chứng, theo dõi kết quả xử lý và hoàn tiền. Phối hợp kiểm thử với bên Admin, Nam và Ngọc. |
 
-**Chức năng bổ sung trước ngày báo cáo 08/01/2027.** Admin tạo đơn hàng thay khách chỉ được triển khai khi đã hoàn thiện các chức năng chính, nhóm thống nhất triển khai và còn đủ thời gian trước ngày báo cáo. Chức năng này không thuộc tiêu chí nghiệm thu bắt buộc của phần quản lý đơn.
+**Bàn giao trước ngày báo cáo 08/01/2027.** Nghiệm thu phần đơn của khách theo dữ liệu và quyền thực tế. Việc tạo, quản lý đơn và xử lý hồ sơ tại trang Admin do bên Admin phụ trách.
 
 ### Chạy kiểm thử Backend bằng CMD trên Windows
 
@@ -306,23 +315,24 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 - [ ] Thử cả CART và BUY_NOW với người nhận khác chủ tài khoản. Checkout không có ô nhập email. Đơn và thông báo dùng email tài khoản đăng nhập kể cả khi gửi thêm email khác trực tiếp qua API. Sửa email hồ sơ, địa chỉ hoặc giá sau khi đặt không làm đổi đơn cũ.
 - [ ] Sửa giá/userId trên request không có tác dụng. Giá hoặc khuyến mãi đổi giữa xem và gửi phải xác nhận lại. Nhấp đúp, timeout rồi retry, hai request đồng thời cùng khóa chỉ một đơn, một lần giữ. Cùng khóa khác nội dung bị chặn.
 - [ ] Hai người tranh SKU cuối, rollback giữa giao dịch, giữ quá hạn, nhả/trừ lặp, hủy trước/sau trừ, webhook lặp hoặc đến muộn. So sánh tồn vật lý, khả dụng catalog, lịch sử kho và hạn mức.
-- [ ] COD chưa thu vẫn thấy đơn. Stripe chờ, thành công, lỗi, hủy, hết hạn, URL quay lại giả. Không báo thành công trước xác minh. Không ghi đè giỏ mới sau khi chờ thanh toán.
+- [ ] COD chưa thu vẫn thấy đơn. Stripe chờ, thành công, lỗi, hủy, hết hạn, URL quay lại giả. Không báo thành công trước xác minh. Không ghi đè giỏ mới sau khi chờ thanh toán. Thử lại ở phút 29 và khi đã hết 30 phút tính từ lúc tạo. Thoát trang và thử lại không gia hạn. COD chờ lâu không tự hủy.
 - [ ] CART + COD chỉ trừ số lượng đã mua khi tạo đơn thành công. Thử lỗi giữa giao dịch và gửi lại cùng khóa. Kiểm tra phần dư, dòng chưa chọn và badge.
 - [ ] CART + Stripe giữ nguyên giỏ khi chờ, thất bại, hủy hoặc hết hạn. Mua 3, thêm 2 cùng dòng khi đang chờ, sau thanh toán thành công còn 2. Thử đóng trình duyệt, webhook lặp, xóa rồi thêm lại cùng SKU và dòng chưa chọn. Kiểm tra chỉ trừ một lần trên dòng gốc.
 - [ ] Khách chưa đăng nhập, tài khoản khóa, khách A dùng ID giỏ/địa chỉ/đơn/hồ sơ của B, token demo và gọi trực tiếp API Admin đều bị chặn theo quyền.
 - [ ] Khi chưa đăng nhập, thử Mua ngay ở Xem nhanh và trang chi tiết, vào /thanh-toan từ giỏ và truy cập trực tiếp. Cả hai nguồn CART và BUY_NOW phải yêu cầu đăng nhập. Gọi trực tiếp API báo giá hoặc đặt hàng khi thiếu phiên hay phiên hết hạn phải trả 401, kể cả khi gửi kèm userId. Kiểm tra không phát sinh đơn hoặc giữ tồn.
 - [ ] Đăng nhập rồi đặt đơn từ từng nguồn. Kiểm tra nguoi_dung_id trùng với tài khoản trong phiên, kể cả khi khách sửa userId trong yêu cầu.
 - [ ] Với đơn DA_GIAO, thử cả “Đã nhận hàng” và “Chưa nhận hàng” trên các đơn riêng. Chỉ chủ đơn đã đăng nhập thao tác được tại trang chi tiết đơn trong tài khoản. Thử liên kết /nhan-hang/:token khi chưa đăng nhập, gọi API khi phiên hết hạn hoặc bằng tài khoản khác. Các lần bị từ chối phải giữ nguyên trạng thái và không tạo báo cáo.
-- [ ] Lọc, tìm, phân trang và xem chi tiết đơn. Đối chiếu trạng thái đơn, thanh toán và quyền thao tác với Backend. Kiểm tra hủy kèm lý do và trường hợp thiếu lý do. Admin sửa trước bàn giao, đổi SKU, thiếu tồn, xung đột hai người sửa, đơn đã thu, hủy đúng/sai bước. Thử mở form trước khi bàn giao rồi lưu sau bàn giao. Cả giao diện lẫn API phải chặn sửa khi hết điều kiện. Không đảo đơn đã giao.
+- [ ] Lọc và xem chi tiết đúng chủ đơn. Không cho sửa nội dung đã đặt. Thử tự hủy từng trạng thái trước bàn giao, kể cả Stripe đã thu và đơn đang đóng gói. Chặn từ DANG_GIAO trở đi, kể cả giao thất bại. Khi bàn giao và hủy đồng thời, kiểm tra kết quả cuối cùng và lịch sử, không ghi trùng.
 - [ ] Thử form báo chưa nhận với mô tả có và không có minh chứng. Thử form hoàn sản phẩm với lý do và tệp minh chứng. Đối chiếu đúng tệp, đúng đơn và quyền xem. Kiểm tra thao tác mở form, gửi, theo dõi trạng thái và kết quả sau khi Admin xử lý từng loại hồ sơ.
-- [ ] Hai phiên khách/Admin độc lập thấy cùng DB sau hủy và nhận hàng. Đã nhận ẩn hai nút. Chưa nhận tạo đúng một hồ sơ, không đổi kho/tiền. Trả quá hạn, quá lượng, gửi lặp, từ chối, duyệt, nhận thực, kiểm định và đối soát. Không hoàn tiền/nhập kho khi chỉ gửi.
+- [ ] Kiểm tra trang khách sau khi cửa hàng phản hồi. Không tự hoàn thành khi khách chưa xác nhận. Theo đề xuất COD, thử cả hai thứ tự ghi nhận nhận hàng và thu tiền, kể cả khi còn hồ sơ chưa nhận.
+- [ ] Trả toàn đơn, một phần, nhiều SKU và số lượng cụ thể. Thử trả quá số đã mua, lặp yêu cầu, đổi ý chịu phí, trả một phần không đổi trạng thái cả đơn. Kiểm tra khách nhìn thấy riêng số đã trả, đang xử lý và còn được trả theo phương án được duyệt. Không tự hoàn tiền hoặc nhập kho khi gửi yêu cầu.
 - [ ] Kiểm tra giao diện mobile/desktop, focus modal, thông báo lỗi, nhãn “Đăng xuất” thay cho “Thoát phiên” và hành vi đăng xuất như trước. Rà lại các bài Playwright demo cần chuyển sang API thử.
 
 ## 9. Các quyết định đã chốt và câu hỏi cần thống nhất với nhóm
 
-**Cập nhật ngày 29/12/2026 theo DEV [`eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995).** Câu 1–4 đã chốt. Câu 5–9 còn mở. Câu 10 đã chốt một phần. Các phương án nêu trong câu hỏi vẫn đang chờ nhóm lựa chọn. Sau khi họp, ghi lại quyết định và người duyệt theo từng mã câu hỏi.
+**Cập nhật theo bản trao đổi ngày 29/12/2026.** Câu 1–4 đã chốt, phạm vi Admin cập nhật theo phân công mới. Câu 5 còn mở. Câu 6–9 đã có trả lời, gồm quyết định và đề xuất cần duyệt. Câu 10 đã chốt một phần.
 
-**Ưu tiên câu 6a và 7b trước khi nối COD.** Hiện tại, nếu khách xác nhận nhận hàng trước khi Admin ghi nhận đã thu tiền hoặc Admin sửa tổng đơn sau khi tạo thanh toán, bước xác nhận thu tiền có thể bị từ chối. [Kiểm tra trong service COD](../backend/app/services/cod.py)
+**Ưu tiên trước khi nối COD.** Chốt điều kiện hoàn thành và cách ghi nhận riêng việc khách nhận hàng với việc cửa hàng thu COD. [Service COD hiện tại](../backend/app/services/cod.py)
 
 ### Câu 1–4. Quyết định đã thống nhất
 
@@ -330,7 +340,7 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 2. **Đã chốt — Đăng nhập, xác nhận nhận hàng và phạm vi Admin** (29/12/2026).
    - Khách phải đăng nhập trước khi đặt hàng hoặc dùng Mua ngay. Không hỗ trợ đặt hàng với tư cách khách vãng lai.
    - Chủ đơn chọn “Đã nhận hàng” hoặc “Chưa nhận hàng” tại trang chi tiết đơn hàng trong tài khoản của mình. Không hỗ trợ xác nhận qua liên kết khi chưa đăng nhập.
-   - Admin tạo đơn thay khách là chức năng bổ sung. Chỉ triển khai sau khi hoàn thiện các chức năng chính, nếu nhóm thống nhất và còn đủ thời gian trước ngày báo cáo 08/01/2027.
+   - Admin và quản lý có quyền tạo, xem chi tiết và cập nhật trạng thái hợp lệ. Phần quản trị do bên Admin phụ trách. Không ai được sửa nội dung đơn đã tạo.
 3. **Đã chốt — Giỏ hàng, Mua lại và Mua ngay** (29/12/2026).
    - Khách tích chọn các dòng muốn thanh toán. Giữ nguyên các sản phẩm chưa chọn trong giỏ.
    - Mua lại kiểm tra giá, tồn kho và trạng thái kinh doanh hiện tại của từng biến thể. Đưa các sản phẩm hợp lệ vào giỏ để khách kiểm tra và điều chỉnh trước khi thanh toán. Thông báo rõ sản phẩm hết hàng, thiếu tồn hoặc ngừng bán.
@@ -349,57 +359,64 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 
 - **5a.** Bản demo tính phí 30.000 đ và miễn phí từ 2.000.000 đ. Nhóm giữ quy tắc này hay tính phí theo địa bàn? Nếu có ngưỡng miễn phí, xét tiền các dòng đã chọn trước hay sau giảm giá?
 - **5b.** Khi cùng một SKU được hưởng ưu đãi theo biến thể, sản phẩm và toàn cửa hàng, áp dụng ưu đãi nào trước? Có cộng dồn không và làm tròn tiền giảm thế nào?
-- **5c.** Hạn mức khuyến mãi được giữ hoặc trừ ở bước nào với COD và Stripe? Nếu chỉ còn đủ ưu đãi cho một phần số lượng, phần còn lại tính giá thường hay yêu cầu khách chọn lại? Khi sửa, hủy hoặc hết hạn đơn, trả lại hạn mức thế nào?
+- **5c.** Hạn mức khuyến mãi được giữ hoặc trừ ở bước nào với COD và Stripe? Nếu chỉ còn đủ ưu đãi cho một phần số lượng, phần còn lại tính giá thường hay yêu cầu khách chọn lại? Khi hủy hoặc hết hạn đơn, trả lại hạn mức thế nào?
 
-### Câu 6. Thu tiền COD, giữ tồn và thanh toán Stripe
+### Câu 6. COD, Stripe và tồn kho
 
-**Nhóm trưởng và Nam**
+**Đã chốt.** COD chờ xác nhận lâu chỉ cảnh báo người phụ trách, không tự hủy. Với Stripe, sau khi lỗi hoặc thoát trang, khách được thử lại trên cùng đơn trong 30 phút tính từ lúc tạo. Mỗi lần thử lại vẫn dùng hạn ban đầu.
 
-- **6a.** Đơn COD đang `DA_GIAO`, thanh toán còn `DANG_CHO`. Nếu khách bấm “Đã nhận hàng” trước khi Admin xác nhận thu tiền, cho đơn sang `HOAN_THANH` và cho Admin ghi nhận thu tiền sau, hay lưu việc khách đã nhận rồi chờ xác nhận thu tiền mới hoàn thành đơn? Ai xử lý nếu hai bên ghi nhận khác nhau?
-- **6b.** Nam và Nôm có thống nhất gọi `create_cod()` khi đơn vừa ở `CHO_XAC_NHAN`, trong cùng giao dịch tạo đơn, giữ tồn và trừ số lượng đã mua khỏi giỏ không? Nếu tạo thanh toán COD lỗi, có hoàn tác cả giao dịch không?
-- **6c.** Khi Stripe xác nhận thành công, đơn đi qua `DA_THANH_TOAN` rồi tới `CHO_XAC_NHAN`, hay chỉ cập nhật thanh toán và đưa đơn thẳng đến `CHO_XAC_NHAN`? Nếu thanh toán lỗi hoặc khách thoát, được thử lại trên cùng đơn đến khi nào?
+**Đề xuất 6a–6b, cần thống nhất với Nam và nhóm trưởng.** Hai sự kiện nhận hàng và thu COD độc lập, có thể đến theo bất kỳ thứ tự nào. Nếu đang có báo chưa nhận thì tạm dừng hoàn thành để xác minh.
 
-**Ngọc, Nam và Nôm**
+| Khách xác nhận nhận hàng | Cửa hàng xác nhận thu COD | Trạng thái và nhãn đề xuất khi không có báo cáo mở |
+|---|---|---|
+| Chưa | Chưa | DA_GIAO · Chờ khách xác nhận và chờ thu tiền |
+| Có | Chưa | DA_GIAO · Chờ xác nhận thu tiền |
+| Chưa | Có | DA_GIAO · Chờ khách xác nhận |
+| Có | Có | HOAN_THANH · Hoàn thành |
 
-- **6d.** Với từng phương thức COD và Stripe, bắt đầu giữ tồn khi nào, giữ bao lâu và ở bước nào chuyển từ `DANG_GIU` sang `DA_TRU`? Nếu hủy trước hoặc sau mốc trừ, ai chịu trách nhiệm nhả hoặc bù tồn đúng một lần?
-- **6e.** Catalog đang trừ mọi dòng `DANG_GIU`, kể cả khi đã quá hạn. Ai chạy tác vụ chuyển sang `DA_NHA`, dùng múi giờ nào và quét bao lâu một lần? Nếu Stripe báo thành công sau khi đã nhả tồn, ai kiểm tra lại hàng và quyết định tiếp tục giao hàng hay hoàn tiền? [Truy vấn tồn đang giữ](../backend/app/repositories/catalog.py)
+Khi tạo COD, đề xuất kiểm tra tồn, lưu đơn `CHO_XAC_NHAN` và chi tiết giá theo SKU, giữ tồn, gọi `create_cod()` với đúng tổng tiền để tạo thanh toán `DANG_CHO`, rồi trừ phần giỏ đã mua nếu nguồn là CART. Commit một lần, lỗi ở bất kỳ bước nào thì rollback toàn bộ.
 
-### Câu 7. Quyền sửa, hủy và chuyển trạng thái đơn
+**Đề xuất 6c–6e, cần thống nhất với Nam và Ngọc.**
 
-**Nhóm trưởng, Nam, Ngọc và Anh Quân**
+- Stripe bắt đầu ở `CHO_THANH_TOAN`. Nam xác minh webhook và số tiền trước khi ghi `THANH_CONG` rồi chuyển thẳng sang `CHO_XAC_NHAN`. Không dựa vào URL quay lại. Xử lý sự kiện lặp đúng một lần. Đến hạn, đối soát và đóng phiên mở trước khi chuyển đơn chưa thu sang `HET_HAN` và nhả tồn.
+- Cả hai phương thức giữ tồn ngay khi tạo. Khi cửa hàng xác nhận, chuyển `DANG_GIU` thành `DA_TRU` và trừ tồn thực tế. Hủy trước khi trừ thì nhả giữ, sau khi trừ và trước bàn giao thì bù đúng lượng đã trừ. Sau bàn giao, chỉ nhập lại hàng đã nhận và kiểm tra đủ điều kiện bán.
+- Chỉ tự nhả Stripe quá hạn chưa thanh toán. COD và Stripe đã thu tiếp tục giữ đến khi xác nhận hoặc hủy. Ngọc dự kiến quét mỗi phút, dùng cùng cách tính giữ hợp lệ với catalog. Nam đối soát, Nôm phối hợp cập nhật trạng thái khách thấy. Lưu UTC, hiển thị giờ Việt Nam.
+- Nếu Stripe báo đã thu sau khi nhả tồn, khóa và kiểm tra lại đơn cùng tất cả SKU. Nếu chưa hủy và còn đủ hàng, giữ lại toàn bộ rồi tiếp tục. Nếu thiếu hàng hoặc đã hủy, chuyển Admin chính xét hoàn tiền. Không tự mở lại đơn đã hủy.
 
-- **7a.** Nhóm duyệt những chuyển đổi nào trong bảng ở mục 6? Ở từng bước Chờ xác nhận, Đã xác nhận và Đang chuẩn bị, khách được tự hủy kèm lý do hay phải gửi yêu cầu? Admin được sửa mặt hàng, số lượng và địa chỉ đến bước nào?
-- **7b.** Khi Admin sửa đơn COD chưa thu làm thay đổi tổng tiền, cho phép cập nhật cả đơn và khoản COD `DANG_CHO` trong cùng giao dịch hay khóa thao tác làm đổi tiền? Khi hủy đơn, khoản COD đang chờ chuyển sang trạng thái nào? Hiện service kiểm tra số tiền phải khớp với đơn và bảng thanh toán chưa có trạng thái hủy riêng. [Service COD](../backend/app/services/cod.py) · [Model thanh toán](../backend/app/models/shop.py)
-- **7c.** Với đơn có phiên Stripe đang mở, ai đóng phiên cũ trước khi sửa hoặc hủy? Nếu đã thu tiền, trường hợp nào được phép sửa và Nam sẽ xử lý khoản chênh lệch hoặc hoàn tiền thế nào?
-- **7d.** Khi hàng đã bàn giao, ai tiếp nhận yêu cầu hủy và xác minh với bên vận chuyển? Nếu giao thất bại, khi nào giao lại, khi nào ghi nhận hàng quay về và ai xác nhận nhập kho?
-- **7e.** Trong ba vai trò `ADMIN`, `QUAN_LY` và `ADMIN_TAM_THOI`, vai trò nào được xem đơn, sửa, hủy, đổi trạng thái, xác nhận thu COD và xử lý từng loại yêu cầu sau giao hàng?
+### Câu 7. Quyền hủy và trạng thái đơn
+
+**Đã chốt.** Không sửa sản phẩm, SKU, số lượng, giá, ưu đãi, người nhận, địa chỉ hay phương thức thanh toán sau khi tạo. Khách tự hủy ở mọi bước trước bàn giao, kể cả đã thanh toán, đã xác nhận hoặc đang đóng gói. Từ khi giao cho vận chuyển, khách không tự hủy được nữa. Xem bảng tại mục 6. Admin và quản lý được tạo, xem chi tiết và cập nhật trạng thái hợp lệ. Phần này do bên Admin thực hiện.
+
+**Phối hợp 7a–7d.** Ghi nhận lý do, người hủy và thời điểm theo phương án đề xuất. Với COD chưa thu, không hoàn tiền và cần duyệt cách kết thúc giao dịch đang chờ. Với Stripe chưa thu, Nam đóng phiên, kiểm tra có phát sinh thu tiền khi hủy hay không. Nếu đã thu, chuyển yêu cầu hoàn tiền sang Admin chính. Khách thấy riêng trạng thái hủy và kết quả hoàn tiền. Khi giao thất bại, đề xuất cửa hàng liên hệ để giao lại hoặc kiểm tra hàng quay về trước khi xác nhận hoàn hàng.
+
+**Còn mở ở 7e.** Nhóm trưởng duyệt ma trận quyền xử lý trạng thái, thu COD, xác minh, nhận trả và nhập kho, nhất là quyền của Admin tạm thời trong thời hạn bổ nhiệm. Quyền phê duyệt hoàn tiền chỉ thuộc Admin chính.
 
 ### Câu 8. Xác nhận nhận hàng và báo chưa nhận
 
-**Nhóm trưởng và người phụ trách vận hành đơn hàng**
+**Đã chốt.** Tại `DA_GIAO`, chủ đơn đã đăng nhập chọn **Đã nhận hàng** hoặc **Báo chưa nhận hàng** trên trang chi tiết trong tài khoản. Nếu khách chưa xác nhận, cửa hàng chủ động liên hệ. Hệ thống có thể nhắc việc và không tự hoàn thành theo thời gian.
 
-- **8a.** Từ lúc chuyển sang `DA_GIAO`, khách có bao lâu để xác nhận? Hết hạn thì tự hoàn thành hay để Admin kiểm tra? Nếu tự hoàn thành, áp dụng thế nào khi COD chưa xác nhận thu tiền hoặc có báo cáo chưa nhận đang mở?
-- **8b.** Ai tiếp nhận báo cáo, thời hạn phản hồi là bao lâu và khách theo dõi những trạng thái nào? Trong lúc kiểm tra, nếu khách đã tìm thấy hàng thì được bấm “Đã nhận hàng” để đóng báo cáo hay cần Admin xử lý trước?
-- **8c.** Minh chứng cho báo chưa nhận là tùy chọn. Nhóm hỗ trợ loại tệp nào, bao nhiêu tệp và dung lượng tối đa bao nhiêu? Khi xác minh xong, ai được ghi kết luận và chuyển đơn sang bước tiếp theo?
+**Đề xuất 8a–8c.** Chỉ hoàn thành khi khách đã nhận, thanh toán thành công và không còn báo chưa nhận đang mở. Khách theo dõi **Chờ tiếp nhận → Đang xác minh → Đã giải quyết / Từ chối** và kết luận. Đề xuất phản hồi trong 24 giờ. Nếu khách tìm thấy hàng, cho xác nhận để đóng báo cáo và kiểm tra lại điều kiện hoàn thành. Minh chứng tùy chọn, tối đa 4 ảnh JPG, JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB. Chờ duyệt cách lưu trên Cloudinary và giới hạn quyền truy cập.
 
 ### Câu 9. Trả sản phẩm, hoàn tiền và nhập kho
 
-**Nhóm trưởng, Nam và Ngọc**
+**Đã chốt.** Khách có thể trả toàn đơn hoặc một phần theo sản phẩm, SKU và số lượng. Khách đổi ý được trả hàng và chịu phí vận chuyển trả hàng. Chỉ Admin chính phê duyệt hoàn tiền. Với COD, Admin chính trao đổi riêng thông tin ngân hàng, chuyển khoản thủ công, lưu minh chứng và xác nhận đã hoàn. Không hiển thị thông tin ngân hàng trong ghi chú chung.
 
-- **9a.** Trong phiên bản báo cáo ngày 08/01/2027, nhóm hỗ trợ trả toàn đơn hay từng sản phẩm và số lượng? Thời hạn tính từ `DA_GIAO` hay `HOAN_THANH`? Lý do nào được chấp nhận, khi nào bắt buộc có minh chứng và ai chịu phí vận chuyển?
-- **9b.** Ai duyệt yêu cầu, nhận hàng, kiểm tra tình trạng và quyết định số lượng nhập lại kho? Khi nào đơn chuyển sang `HOAN_HANG`? Nếu chỉ trả một phần, trạng thái đơn gốc và từng dòng hiển thị thế nào?
-- **9c.** Nam hoàn tiền COD và Stripe vào thời điểm nào và qua kênh nào? Nếu chỉ hoàn một phần hoặc trừ phí, tính số tiền sau ưu đãi ra sao? Ràng buộc `ck_thanh_toan_flow` hiện yêu cầu số tiền hoàn bằng toàn bộ số đã thu. Nếu cần hoàn một phần, nhóm có duyệt sửa ràng buộc này và lưu từng lần hoàn không? [Ràng buộc thanh toán](../backend/app/models/shop.py)
-- **9d.** Nhóm có duyệt lưu hồ sơ báo chưa nhận, yêu cầu hoàn, minh chứng, lịch sử xử lý và các dòng trả như đề xuất ở mục 4 không? Ai phụ trách phần lưu tệp và phối hợp với Nôm khi thiết kế migration?
+**Đề xuất 9a–9c, chờ duyệt.**
+
+- Thời hạn 7 ngày từ `DA_GIAO`, kể cả chưa hoàn thành. Cần chốt điều kiện nguyên vẹn và cách xử lý khi đang báo chưa nhận. Đề xuất yêu cầu minh chứng khi giao sai, lỗi hoặc hư hỏng, cửa hàng chịu phí nếu xác minh đúng. Giao thiếu phải đối chiếu riêng, không nhập kho phần chưa giao.
+- Khách chọn dòng, số lượng, lý do và minh chứng nếu cần. Từng dòng hiển thị số đã trả, đang xử lý và còn được trả. Tổng đã trả và đang yêu cầu không vượt lượng mua. Bên Admin cung cấp kết quả duyệt hoặc lý do từ chối, số thực nhận và lượng có thể bán lại sau kiểm tra. Chỉ xét `HOAN_HANG` cho cả đơn khi nhận lại toàn bộ. Trả một phần giữ trạng thái đơn gốc.
+- Nam đề xuất hoàn Stripe về phương thức ban đầu, đối soát theo mã tham chiếu từng lần. Tiền hoàn dự kiến bằng tổng (đơn giá lúc mua − ưu đãi mỗi sản phẩm) × lượng duyệt của từng dòng, trừ phí khách chịu chưa trả riêng. Không trừ phí hai lần. Tổng tiền hoàn không vượt số đã thu.
+
+**Ràng buộc 9d.** Nghiệp vụ trả và hoàn một phần đã chốt. Cấu trúc hiện tại chưa hỗ trợ đầy đủ. Các điểm cần trình duyệt ở mục 4 gồm cả lưu trữ minh chứng và từng lần hoàn. Nôm phối hợp với người phụ trách lưu tệp và các bên liên quan để trình phương án. Chưa được thay đổi schema hoặc chạy migration trên Aiven.
 
 ### Câu 10. Racket Studio và phối hợp giao diện
 
 - **Đã chốt.** Tạm vô hiệu hóa nút “Thêm thiết kế vào giỏ” của Racket Studio. Giữ nguyên giao diện và các chức năng còn lại. Chỉ tích hợp API sau khi nhóm hoàn thiện và thống nhất database Studio.
-- **Đã chốt.** Nôm chỉ tích hợp dữ liệu, API và nghiệp vụ thuộc phạm vi của mình tại checkout và trang kết quả đặt hàng. Người phụ trách UI đảm nhận thay đổi giao diện nếu cần hỗ trợ nguồn Mua ngay hoặc dữ liệu đơn hàng. Nôm trao đổi và phân công cùng người phụ trách UI theo 14 hạng mục ở mục 3 để tránh sửa trùng.
+- **Đã chốt.** Nôm chỉ tích hợp dữ liệu, API và nghiệp vụ thuộc phạm vi của mình tại checkout và trang kết quả đặt hàng. Người phụ trách UI đảm nhận thay đổi giao diện nếu cần hỗ trợ nguồn Mua ngay hoặc dữ liệu đơn hàng. Nôm trao đổi và phân công cùng người phụ trách UI theo các hạng mục phía khách ở mục 3 để tránh sửa trùng.
 
 **Nhóm trưởng và người phụ trách UI**
 
-- **10a.** Bản DEV mới đã bỏ cột “Sản phẩm” khỏi danh sách đơn Admin và bổ sung ảnh theo SKU ở chi tiết. Nhóm muốn giữ cách hiển thị này hay cần tóm tắt sản phẩm ngay trong danh sách? Tìm kiếm cần khớp mọi sản phẩm và SKU trong đơn hay chỉ sản phẩm đại diện như hiện tại? [AdminCommerce.tsx](../frontend/src/pages/AdminCommerce.tsx)
-- **10b.** Với 14 hạng mục ở mục 3, phần nào đã có người làm, phần nào cần Nôm nối dữ liệu và ai phụ trách từng thay đổi giao diện còn thiếu? Ai nhận dữ liệu CART, BUY_NOW và trạng thái thanh toán từ Nôm cho checkout và trang kết quả?
+- **10b.** Với các màn hình khách hàng ở mục 3, phần nào đã có người làm, phần nào cần Nôm nối dữ liệu và ai phụ trách từng thay đổi giao diện còn thiếu? Ai nhận dữ liệu CART, BUY_NOW và trạng thái thanh toán từ Nôm cho checkout và trang kết quả?
 - **10c.** Ảnh trên chi tiết đơn đang lấy từ catalog. Khi đổi ảnh hoặc ngừng bán SKU, nhóm muốn giữ ảnh lúc đặt hàng hay dùng ảnh hiện tại với ảnh thay thế nếu thiếu?
 
 **Nhóm trưởng và người phụ trách Racket Studio khi được phân công**
@@ -412,7 +429,7 @@ Tiếp tục mở rộng Playwright `frontend/tests/access.spec.ts` và `fronten
 
 Các câu dưới đây phục vụ việc tích hợp các quyết định đã chốt ở câu 2–4.
 
-- **Anh Quân.** API giỏ đã dùng `current()`. Các API địa chỉ và đơn sẽ dùng `current()` và `require()` thế nào? Frontend sẽ dùng chung cơ chế gửi cookie và làm mới phiên nào khi API trả 401? [Xác thực Backend](../backend/app/api/v1/endpoints/auth.py) · [Xác thực Frontend](../frontend/src/services/auth.ts)
+- **Anh Quân.** API giỏ và sổ địa chỉ đã dùng `current()`. Các API đơn hàng sẽ dùng `current()` và `require()` thế nào? Frontend sẽ dùng chung cơ chế gửi cookie và làm mới phiên nào khi API trả 401? [Xác thực Backend](../backend/app/api/v1/endpoints/auth.py) · [Xác thực Frontend](../frontend/src/services/auth.ts)
 - **Anh Quân và Nam.** Hai API COD hiện trả 503 do `require_actor()` chưa nối xác thực. Ai sẽ thay `require_actor()` bằng cơ chế xác thực chung và kiểm tra quyền xác nhận thu tiền theo câu 7e? [Endpoint COD](../backend/app/api/v1/endpoints/cod.py)
-- **Anh Quân và người phụ trách UI Admin.** Form sửa đơn đã tìm khách qua API nhưng vẫn tạo ID dạng `email:…`. Ai chuyển sang ID tài khoản thật và nối nguồn địa chỉ theo đúng quyền khi tích hợp đơn hàng? [OrderEditor.tsx](../frontend/src/pages/OrderEditor.tsx)
+- **Người phụ trách Admin.** Hai phía dùng chung những trường dữ liệu nào để cập nhật lịch sử, kết quả xác minh báo chưa nhận, số lượng trả từng SKU và tiến độ hoàn tiền cho chủ đơn?
 - **Nam.** Những thay đổi trạng thái nào cần gửi email? Nôm bàn giao dữ liệu cho `send_order_notification()` sau khi giao dịch thành công qua cơ chế nào để tránh gửi trùng khi xử lý lại? [Dịch vụ email](../backend/app/services/email.py)

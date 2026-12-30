@@ -1,4 +1,5 @@
 from app.api.v1.endpoints.account import email_router as account_router
+from app.api.v1.endpoints.addresses import router as address_router
 from app.api.v1.endpoints import admin_catalog
 from app.api.v1.endpoints.admin_products import router as admin_products_router
 from app.api.v1.endpoints.auth import guard
@@ -26,6 +27,7 @@ router.include_router(catalog_router, prefix="/products", tags=["products"])
 router.include_router(brands_router, prefix="/brands", tags=["brands"])
 router.include_router(home_router, prefix="/home", tags=["home"])
 router.include_router(cart_router, prefix="/cart", tags=["cart"])
+router.include_router(address_router, prefix="/addresses", tags=["addresses"])
 
 router.include_router(cod_router, prefix="/payments", tags=["payments"])
 
