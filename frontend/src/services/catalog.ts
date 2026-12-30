@@ -14,6 +14,11 @@ export async function fetchBrands(signal: AbortSignal) {
   return data
 }
 
+export async function fetchCategoryNames(signal: AbortSignal) {
+  const { data } = await api.get<{ name: string }[]>('/categories', { signal })
+  return data.map((item) => item.name)
+}
+
 export type CatalogVariant = {
   id: number
   color?: string | null
@@ -55,8 +60,11 @@ export async function fetchProduct(slug: string, signal: AbortSignal) {
   return data
 }
 
-export async function fetchCatalog(signal: AbortSignal) {
-  const { data } = await api.get<CatalogProduct[]>('/products', { signal })
+export async function fetchCatalog(signal: AbortSignal, category?: string) {
+  const { data } = await api.get<CatalogProduct[]>('/products', {
+    signal,
+    params: category ? { category } : undefined,
+  })
   return data
 }
 

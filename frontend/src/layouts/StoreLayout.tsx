@@ -9,7 +9,7 @@ import { LookImage } from '../components/LookImage'
 import { useAdminData } from '../pages/adminData'
 import { conversationSeeds } from '../mocks/admin'
 import type { Chat } from '../pages/AdminInbox'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { usePromotion } from '../utils/promotions'
 import { OfferPrice, CartPrices } from '../components/OfferPrice'
 import { useState, type FormEvent } from 'react'
@@ -31,12 +31,13 @@ import {
   SlidersHorizontal,
   MessageCircle,
 } from 'lucide-react'
-import { categories, products } from '../mocks/catalog'
+import { categories as demoCategories, products } from '../mocks/catalog'
+import { fetchCatalog, fetchCategoryNames } from '../services/catalog'
 import { cartSummary, useShop } from '../stores/shop'
 import { Button, Drawer, EmptyState, Input, Modal } from '../components/ui'
 import { ProductArt } from '../components/ProductArt'
 import { money } from '../utils/format'
-import { productPath } from '../utils/catalogCards'
+import { productPath, toCatalogCard } from '../utils/catalogCards'
 
 export function Logo() {
   return (
@@ -56,6 +57,29 @@ function Header() {
     [search, setSearch] = useState(false),
     [query, setQuery] = useState('')
   const navigate = useNavigate()
+  const live = Boolean(import.meta.env.VITE_API_BASE_URL)
+  const [categories, setCategories] = useState<string[]>(live ? [] : demoCategories)
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof toCatalogCard>[]>([])
+  useEffect(() => {
+    if (!live || !(menu || mobile)) return
+    const controller = new AbortController()
+    fetchCategoryNames(controller.signal)
+      .then(setCategories)
+      .catch(() => {
+        if (!controller.signal.aborted) setCategories([])
+      })
+    return () => controller.abort()
+  }, [live, menu, mobile])
+  useEffect(() => {
+    if (!live || !search) return
+    const controller = new AbortController()
+    fetchCatalog(controller.signal)
+      .then((items) => setSuggestions(items.map(toCatalogCard)))
+      .catch(() => {
+        if (!controller.signal.aborted) setSuggestions([])
+      })
+    return () => controller.abort()
+  }, [live, search])
   const { favorites, demoSignedIn, role, profile, setCartOpen } = useShop()
   const { totalQuantity } = useCart()
   const close = () => {
@@ -230,7 +254,7 @@ function Header() {
         </form>
         <p className="muted">Gợi ý dành cho bạn</p>
         <div className="search-suggestions">
-          {visibleProducts(products)
+          {(live ? suggestions : visibleProducts(products))
             .filter((product) =>
               `${product.name} ${product.brand}`
                 .toLocaleLowerCase('vi')
@@ -409,14 +433,19 @@ function CartDrawer() {
             </div>
             {summary.items.length > 0 && (
               <small>
-                Phí giao hàng dự kiến {money(summary.shipping)} · Tổng dự kiến {money(summary.total)}
+                Phí giao hàng dự kiến {money(summary.shipping)} · Tổng dự kiến{' '}
+                {money(summary.total)}
               </small>
             )}
             <Link className="btn btn-primary" to="/gio-hang" onClick={() => setCartOpen(false)}>
               Xem giỏ hàng
             </Link>
             {summary.items.length && status === 'ready' ? (
-              <Link className="btn btn-secondary" to="/thanh-toan" onClick={() => setCartOpen(false)}>
+              <Link
+                className="btn btn-secondary"
+                to="/thanh-toan"
+                onClick={() => setCartOpen(false)}
+              >
                 Tiến hành thanh toán
               </Link>
             ) : (
@@ -537,9 +566,7 @@ export function StoreLayout() {
         location.pathname,
       ) && <ChatWidget key={userId ?? 'guest'} />}
       <Modal open={authRequired} onClose={dismissAuth} title="Đăng nhập để tiếp tục">
-        <p>
-          Giỏ hàng và hội thoại được gắn với tài khoản của bạn. Vui lòng đăng nhập để tiếp tục.
-        </p>
+        <p>Giỏ hàng và hội thoại được gắn với tài khoản của bạn. Vui lòng đăng nhập để tiếp tục.</p>
         <div className="button-row">
           <Link className="btn btn-primary" to={loginUrl} onClick={dismissAuth}>
             Đăng nhập

@@ -4,6 +4,7 @@ import { brands } from '../mocks/catalog'
 export type Brand = Omit<CatalogBrand, 'id'> & { id: string; original: string }
 export const brandKey = 'badmilux-brand-settings-v1'
 export function settings(): Brand[] {
+  if (import.meta.env.VITE_API_BASE_URL) return []
   try {
     return JSON.parse(localStorage.getItem(brandKey) || '[]')
   } catch {

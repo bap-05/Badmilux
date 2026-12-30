@@ -2,7 +2,7 @@
 import { Images, Check, ChevronLeft, ChevronRight, CloudUpload, X } from 'lucide-react'
 import './AdminGallery.css'
 import type { AdminRow } from '../mocks/admin'
-import { imageFile, variants, galleryOf, productCover } from './adminData'
+import { imageFile, imageGroups, galleryOf, productCover } from './adminData'
 import { database, prefix, LookImage as AdminImage } from '../components/LookImage'
 export { AdminImage }
 const cloudKey = 'badmilux-admin-cloudinary'
@@ -52,6 +52,7 @@ export function ImageEditor({
   wait,
 
   single = false,
+  remote = false,
 }: {
   items: string[]
   change: (next: string[]) => void
@@ -59,6 +60,7 @@ export function ImageEditor({
   wait: (v: boolean) => void
 
   single?: boolean
+  remote?: boolean
 }) {
   const [url, input] = useState(''),
     [error, say] = useState(''),
@@ -70,6 +72,8 @@ export function ImageEditor({
   const current = items.includes(preview) ? preview : items[0]
   async function add(files?: File[], main = false) {
     say('')
+    if (remote && files && !main && !ready)
+      return say('Cấu hình Cloudinary hoặc thêm ảnh bằng liên kết HTTPS.')
     if (busy) return
     if (!main && items.length + (files?.length || 1) > 4)
       return say('Tối đa 4 ảnh. Hãy xóa bớt trước khi thêm.')
@@ -78,9 +82,11 @@ export function ImageEditor({
       let added: string[]
       if (files)
         added =
-          !main && ready
-            ? await Promise.all(files.map((f) => upload(f, config)))
-            : await storeFiles(files)
+          main && remote
+            ? [await imageFile(files[0])]
+            : !main && ready
+              ? await Promise.all(files.map((f) => upload(f, config)))
+              : await storeFiles(files)
       else {
         const link = url.trim()
         if (!/^https:\/\/\S+$/i.test(link) || items.includes(link))
@@ -117,9 +123,25 @@ export function ImageEditor({
     return (
       <div className="brand-picker">
         <strong>Ảnh thương hiệu</strong>
+        {remote && (
+          <label>
+            Liên kết logo HTTPS
+            <input
+              type="url"
+              pattern="https://.*"
+              maxLength={500}
+              disabled={busy}
+              value={items[0]?.startsWith('data:') ? '' : items[0] || ''}
+              onChange={(e) => change(e.target.value ? [e.target.value] : [])}
+              placeholder="https://…"
+            />
+          </label>
+        )}
         {items[0] && (
           <>
-            <AdminImage src={items[0]} alt="Logo thương hiệu" />
+            {(!remote || /^(https:\/\/|data:image\/webp;base64,)/.test(items[0])) && (
+              <AdminImage src={items[0]} alt="Logo thương hiệu" />
+            )}
             <button type="button" disabled={busy} onClick={() => change([])}>
               Gỡ ảnh
             </button>
@@ -228,7 +250,12 @@ export function ImageEditor({
             }}
           />
           <small>
-            Kéo thả hoặc chọn ảnh · {ready ? 'Tự tải lên Cloudinary' : 'Lưu thử trên trình duyệt'}
+            Kéo thả hoặc chọn ảnh ·{' '}
+            {ready
+              ? 'Tự tải lên Cloudinary'
+              : remote
+                ? 'Cần cấu hình Cloudinary hoặc dùng liên kết HTTPS'
+                : 'Lưu thử trên trình duyệt'}
           </small>
         </label>
       </div>
@@ -296,7 +323,7 @@ export function CoverPicker({
   change: (cover: Cover) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const groups = variants(row).filter((v) => galleryOf(v).length)
+  const groups = imageGroups(row).filter((v) => galleryOf(v).length)
   const cover = productCover({ ...row, ...value })
   const [pending, select] = useState(cover)
   const selected = groups.find((v) => v.id === pending.coverVariant)

@@ -16,8 +16,8 @@ def get_product(session: Session, slug: str) -> ProductResponse | None:
     return product_response(product, reserved)
 
 
-def list_products(session: Session) -> list[ProductResponse]:
-    products = catalog.list_products(session)
+def list_products(session: Session, category: str | None = None) -> list[ProductResponse]:
+    products = catalog.list_products(session, category)
     reserved = catalog.reserved_quantities(session, [variant.id for product in products for variant in product.variants])
     return [product_response(product, reserved) for product in products]
 

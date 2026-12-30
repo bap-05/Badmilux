@@ -3,14 +3,8 @@ import './StockHistory.css'
 import { AdminImage, ImageEditor } from './AdminImages'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  attributes,
-  productCover,
-  galleryOf,
-  variants,
-  useCatalog,
-  type Variant,
-} from './adminData'
+import { attributes, galleryOf, variants, type Variant } from './adminData'
+import { productError, useAdminProducts } from '../services/adminProducts'
 import { money } from '../utils/format'
 import { History, Package, Pencil, Plus, X } from 'lucide-react'
 import type { AdminRow as Row } from '../mocks/admin'
@@ -23,7 +17,14 @@ export function AdminVariants({
   product?: Row
   warehouse?: boolean
 }) {
-  const [catalog, save] = useCatalog(),
+  const {
+      rows: catalog,
+      saveVariant,
+      adjustStock,
+      loading,
+      error: loadError,
+      reload,
+    } = useAdminProducts(),
     [params] = useSearchParams()
   const [q, search] = useState(params.get('q') || ''),
     [filter, setFilter] = useState(''),
@@ -54,7 +55,7 @@ export function AdminVariants({
     error('')
     choose(null)
   }
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!v || !r || busy) return
     const data = new FormData(e.currentTarget),
@@ -68,12 +69,6 @@ export function AdminVariants({
       if (!delta) return error('Số lượng chưa thay đổi.')
       if (!Number.isSafeInteger(delta + v.stock) || delta + v.stock < 0)
         return error('Không thể xuất vượt số lượng trong kho.')
-      updated.stock += delta
-      updated.history.unshift({
-        date: new Date().toLocaleString('vi-VN'),
-        delta,
-        note: [operation, v.stock + ' → ' + updated.stock, val('note')].filter(Boolean).join(' · '),
-      })
     } else {
       updated.sku = val('sku')
       updated.attrs = data.getAll('attrs').map((x) => String(x).trim())
@@ -84,7 +79,7 @@ export function AdminVariants({
       updated.active = val('active') === '1'
       updated.specs = val('specs')
       updated.name = val('variantName') || val('sku')
-      if (!updated.sku || updated.attrs.some((x) => !x))
+      if (!updated.sku || (!v.id && updated.attrs.some((x) => !x)))
         return error('Điền đầy đủ thuộc tính và SKU.')
       if (
         catalog.some((x) =>
@@ -97,47 +92,31 @@ export function AdminVariants({
       if (
         options.some(
           (x) =>
-            x.id !== v.id && x.attrs.join().toLowerCase() === updated.attrs.join().toLowerCase(),
+            x.id !== v.id &&
+            updated.attrs.every(Boolean) &&
+            x.attrs.join().toLowerCase() === updated.attrs.join().toLowerCase(),
         )
       )
         return error('Đã có biến thể này.')
     }
-    const next = v.id
-      ? options.map((x) => (x.id === v.id ? updated : x))
-      : [...options, { ...updated, id: crypto.randomUUID() }]
-    if (!warehouse && galleryOf(updated).length > 4) return error('Tối đa 4 ảnh mỗi biến thể.')
-    const cover = productCover(r)
-    const removed = cover.coverVariant === v.id && !galleryOf(updated).includes(cover.coverUrl)
-    if (removed && r.status === 'Đang bán' && !next.some((item) => galleryOf(item).length))
-      return error('Hãy thêm ảnh thay thế trước khi xóa ảnh cuối cùng.')
-    const active = next.filter((x) => x.active !== false)
-    const available = active.reduce((sum, item) => sum + item.stock, 0)
-    const status =
-      r.status === 'Đang bán' && available === 0
-        ? 'Hết hàng'
-        : r.status === 'Hết hàng' && available > 0
-          ? 'Tạm ẩn'
-          : r.status
-    if (
-      save(
-        catalog.map((x) =>
-          x.id === r.id
-            ? {
-                ...x,
-                ...(removed || !cover.coverUrl
-                  ? productCover({ ...r, options: JSON.stringify(next) })
-                  : cover),
-                status,
-                price: String(active.length ? Math.min(...active.map((x) => x.price)) : 0),
-                stock: String(next.reduce((a, b) => a + b.stock, 0)),
-                options: JSON.stringify(next),
-              }
-            : x,
-        ),
-      )
-    )
+    wait(true)
+    try {
+      if (warehouse) await adjustStock(r, v, operation, Number(val('qty')), val('note'))
+      else await saveVariant(r, updated)
       closeForm()
+    } catch (err) {
+      error(productError(err))
+    } finally {
+      wait(false)
+    }
   }
+  if (loading) return <p>Đang tải biến thể…</p>
+  if (loadError)
+    return (
+      <p role="alert">
+        {productError(loadError)} <button onClick={() => void reload()}>Thử lại</button>
+      </p>
+    )
   return (
     <section className={'inventory ' + (product ? '' : 'admin-panel')}>
       {warehouse && (
@@ -289,7 +268,7 @@ export function AdminVariants({
             {warehouse ? (
               <>
                 <p>
-                  {v.attrs.join(' · ')} · Tồn kho: <strong>{v.stock}</strong>
+                  {v.attrs.join(' · ')} · Tồn kho: <strong>{v.stock}</strong> · Đang giữ: {v.held}
                 </p>
                 <label>
                   Loại giao dịch
@@ -340,6 +319,7 @@ export function AdminVariants({
             ) : (
               <div className="variant-body">
                 <ImageEditor
+                  remote
                   items={galleryOf(v)}
                   busy={busy}
                   wait={wait}
@@ -383,7 +363,12 @@ export function AdminVariants({
                   {(attributes[r.category] || ['Màu sắc', 'Kích thước']).map((a, i) => (
                     <label key={a}>
                       {a}
-                      <input name="attrs" required defaultValue={v.attrs[i]} />
+                      <input
+                        name="attrs"
+                        maxLength={a === 'Trọng lượng' ? 20 : 80}
+                        required={!v.id || !!v.attrs[i]}
+                        defaultValue={v.attrs[i]}
+                      />
                     </label>
                   ))}
                   <label>

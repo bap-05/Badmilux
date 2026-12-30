@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from sqlalchemy.orm import Session
 
 from app.dependencies.database import get_db
@@ -14,9 +14,12 @@ Database = Annotated[Session, Depends(get_db)]
 
 
 @router.get("", response_model=list[ProductResponse])
-def product_list(db: Database, response: Response) -> list[ProductResponse]:
+def product_list(
+    db: Database, response: Response,
+    category: Annotated[str | None, Query(min_length=1, max_length=150)] = None,
+) -> list[ProductResponse]:
     response.headers["Cache-Control"] = "no-store"
-    return catalog.list_products(db)
+    return catalog.list_products(db, category)
 
 
 @router.get("/{slug}", response_model=ProductResponse)
