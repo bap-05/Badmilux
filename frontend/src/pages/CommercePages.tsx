@@ -6,8 +6,7 @@ import { useAddressBook } from '../stores/addresses'
 import { ask, notify } from '../components/feedback'
 import { registerCheckout, useCustomerOrders, writeOrder, stages } from './orderFlow'
 import type { DemoOrder } from '../types/shop'
-import { useAdminData } from './adminData'
-import { cardSetting } from './AdminPaymentMethods'
+import { usePaymentMethods } from '../services/paymentMethods'
 import { usePromotion } from '../utils/promotions'
 import { CartPrices } from '../components/OfferPrice'
 import { CartVariant } from '../components/CartVariant'
@@ -135,7 +134,8 @@ function CustomerCheckout() {
   const { profile, placeDemoOrder } = useShop()
   const { addresses, loading, error, reload } = useAddressBook()
   const { cart, status } = useCart()
-  const [cardPublished] = useAdminData(cardSetting, true)
+  const methods = usePaymentMethods()
+  const cardPublished = methods.data?.stripe && !methods.isError
   const [requestedPayment, setPayment] = useState('cod'),
     [selection, setAddressId] = useState<string>()
   const addressId = selection ?? addresses.find((item) => item.isDefault)?.id ?? 'new'
@@ -148,11 +148,12 @@ function CustomerCheckout() {
   const [key] = useState(() => crypto.randomUUID())
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const form = event.currentTarget
     setPaymentError('')
     if (studio) {
       if (busy) return
       sending(true)
-      const data = new FormData(event.currentTarget)
+      const data = new FormData(form)
       try {
         const response = await api.post(
           '/studio/checkout',
@@ -178,7 +179,8 @@ function CustomerCheckout() {
       setPaymentError('Dịch vụ đặt hàng chưa sẵn sàng. Vui lòng thử lại sau.')
       return
     }
-    if (payment === 'card' && localStorage.getItem(cardSetting) === 'false') {
+    const freshMethods = requestedPayment === 'card' ? await methods.refetch() : null
+    if (freshMethods && (freshMethods.isError || !freshMethods.data?.stripe)) {
       setPayment('cod')
       setPaymentError('Thẻ đang tạm dừng. Vui lòng xác nhận thanh toán COD.')
       return
@@ -191,7 +193,7 @@ function CustomerCheckout() {
       )
       return
     }
-    const data = new FormData(event.currentTarget),
+    const data = new FormData(form),
       placedAt = new Date(),
       id = `BL-${placedAt.getTime().toString(36).toUpperCase()}`
     const order: DemoOrder = {

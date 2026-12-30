@@ -1,5 +1,6 @@
+import { deletePromotion, promotionError, savePromotion, useAdminPromotions } from '../services/adminPromotions'
 import { CategoryTree } from './AdminCategories'
-import { lines } from './orderFlow'
+import { orderStatusLabels, useAdminOverview } from '../services/adminOverview'
 import { ChatComposer } from '../components/ChatComposer'
 import { useRef, useLayoutEffect } from 'react'
 import { PaymentMethods } from './AdminPaymentMethods'
@@ -16,7 +17,7 @@ import { AdminBanner } from './AdminBanner'
 import { AdminBrands } from './AdminBrands'
 import { catalogMediaUrl } from '../utils/catalogMedia'
 import { Alerts, Emails, useReadNotes, chatNote, useMailbox, type Chat } from './AdminInbox'
-import { useCatalog, useAdminData, variants, images } from './adminData'
+import { useCatalog, useAdminData, images } from './adminData'
 import { useSearchParams } from 'react-router-dom'
 import { AdminCommerce } from './AdminCommerce'
 import { productError, useAdminProducts } from '../services/adminProducts'
@@ -51,49 +52,26 @@ import { useShop } from '../stores/shop'
 import { useLocalData } from '../hooks/useLocalData'
 
 export function DashboardPage() {
-  const [orders] = useLocalData('badmilux-admin-don-hang', adminResources['don-hang'].rows)
-  const [stock] = useCatalog()
-  const [payments] = useLocalData('badmilux-admin-thanh-toan', adminResources['thanh-toan'].rows)
-  const [resolved] = useLocalData<string[]>('badmilux-admin-resolved', [])
-  const tasks = [
-    [
-      'don-hang',
-      'Chờ xác nhận',
-      orders.filter((r) => r.status === 'Chờ xác nhận').length,
-      ShoppingBag,
-    ],
-    [
-      'kho',
-      'Sắp hết hàng',
-      stock.filter((r) => variants(r).some((v) => v.stock < 15)).length,
-      Package,
-    ],
-    [
-      'thanh-toan',
-      'Chờ thanh toán',
-      payments.filter((r) => r.status === 'Chờ xử lý').length,
-      Banknote,
-    ],
-    [
-      'hoi-thoai',
-      'Hội thoại mở',
-      conversationSeeds.filter((r) => !resolved.includes(r.id)).length,
-      UsersRound,
-    ],
-  ] as const
-  function download() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(
-      new Blob(
-        ['\ufeffMốc,Doanh thu (VND)\n' + buckets.map((b) => b.key + ',' + b.value).join('\n')],
-        { type: 'text/csv;charset=utf-8' },
-      ),
-    )
-    a.download = 'Badmilux-' + start + '_' + end + '.csv'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  const [exporting, setExporting] = useState(false)
+  async function download() {
+    if (!overview || exporting) return
+    setExporting(true)
+    try {
+      const { downloadRevenue } = await import('../utils/revenueExcel')
+      await downloadRevenue(start, end, overview.buckets)
+    } catch {
+      useShop.getState().notify('Không thể xuất tệp Excel. Vui lòng thử lại.')
+    } finally {
+      setExporting(false)
+    }
   }
-  const today = new Date()
+  const localDay = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  const today = new Date(localDay + 'T12:00:00')
   const dateKey = (date: Date) =>
     [
       date.getFullYear(),
@@ -114,54 +92,21 @@ export function DashboardPage() {
   const start = custom ? from : starts[period],
     end = custom ? until : endToday
   const valid = Boolean(start && end && start <= end && end <= endToday)
-  const selected = orders
-    .filter((o) => valid && o.date >= start && o.date <= end)
-    .sort((a, b) => b.date.localeCompare(a.date))
-  const sales = selected.filter(
-    (o) =>
-      o.status === 'Hoàn thành' &&
-      o.paymentStatus !== 'Đã hoàn tiền' &&
-      !payments.some((p) => p.order === o.id && p.status === 'Đã hoàn tiền'),
-  )
-  const [liveProducts, loadProducts] = useState<CatalogProduct[]>([])
-  useEffect(() => {
-    if (!import.meta.env.VITE_API_BASE_URL) return
-    const controller = new AbortController()
-    fetchCatalog(controller.signal)
-      .then(loadProducts)
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
-  const total = sales.reduce((sum, o) => sum + Number(o.total), 0)
-  const first = Date.parse(start),
-    day = 86400000
-  const days = valid ? Math.round((Date.parse(end) - first) / day) + 1 : 0
-  const width = Math.max(1, Math.ceil(days / 7))
-  const buckets = Array.from({ length: Math.ceil(days / width) }, (_, index) => {
-    const key = new Date(first + index * width * day).toISOString().slice(0, 10)
-    return { key, value: 0 }
-  })
-  sales.forEach((o) => {
-    const bucket = buckets[Math.floor((Date.parse(o.date) - first) / day / width)]
-    if (bucket) bucket.value += Number(o.total)
-  })
+  const userId = useShop((state) => state.userId)
+  const query = useAdminOverview(start, end, valid, userId)
+  const overview = query.data
+  const buckets = overview?.buckets ?? []
+  const tasks = [
+    ['don-hang', 'Chờ xác nhận', overview?.tasks.orders, ShoppingBag],
+    ['kho', 'Sắp hết hàng', overview?.tasks.stock, Package],
+    ['thanh-toan', 'Chờ thanh toán', overview?.tasks.payments, Banknote],
+    ['hoi-thoai', 'Hội thoại mở', overview?.tasks.chats, UsersRound],
+  ] as const
   const data = {
     labels: buckets.map((b) => b.key.slice(5).split('-').reverse().join('/')),
     values: buckets.map((b) => b.value / 1000000),
   }
   const max = Math.max(1, ...data.values) * 1.15
-  const favorites = useShop((state) => state.favorites)
-  const ranking = stock.map((p) => {
-    return {
-      p,
-      likes: favorites.filter((k) => k.split('#')[0] === p.id).length,
-      sold: sales
-        .flatMap(lines)
-        .filter((item) => item.productId === p.id)
-        .reduce((n, i) => n + i.quantity, 0),
-      views: liveProducts.find((x) => x.id === (p.slug || p.id))?.views ?? 0,
-    }
-  })
   const points = data.values
     .map(
       (value, index) =>
@@ -205,193 +150,191 @@ export function DashboardPage() {
             />
           </label>
           {!valid && <span role="alert">Chọn khoảng ngày hợp lệ đến hôm nay.</span>}
-          <Button disabled={!valid} onClick={download}>
+          <Button disabled={!valid || !overview || query.isError || exporting} onClick={download}>
             <Download size={16} />
-            Xuất báo cáo
+            {exporting ? 'Đang tạo Excel…' : 'Xuất báo cáo Excel'}
           </Button>
         </div>
       </div>
-      <div className="metric-grid">
-        {[
-          {
-            label: 'Doanh thu',
-            value: money(total),
-            change: 'Tổng trong kỳ',
-            icon: Banknote,
-          },
-          {
-            label: 'Đơn hàng',
-            value: selected.length,
-            change: 'Trong kỳ',
-            icon: ShoppingBag,
-          },
-          {
-            label: 'Khách hàng',
-            value: new Set(sales.map((o) => o.email || o.name)).size,
-            change: 'Đã mua hàng',
-            icon: UsersRound,
-          },
-          {
-            label: 'Giá trị đơn TB',
-            value: money(
-              Math.round(
-                (data.values.reduce((a, b) => a + b, 0) * 1000000) / Math.max(1, sales.length),
-              ),
-            ),
-            change: 'Trên mỗi đơn',
-            icon: Package,
-          },
-        ].map((item, i) => (
-          <div className="metric-card" key={item.label}>
-            <div>
-              <span>{item.label}</span>
-              <item.icon size={21} />
-            </div>
-            <strong>{item.value}</strong>
-            <small>{item.change}</small>
-            <svg aria-hidden="true" viewBox="0 0 200 32" preserveAspectRatio="none">
-              <path
-                d={
-                  [
-                    'M0 27 Q25 7 42 18 T80 16 T126 12 T165 10 T200 3',
-                    'M0 26 L32 15 L60 20 L92 8 L120 16 L160 5 L180 9 L200 2',
-                    'M0 28 Q15 10 35 21 T80 14 T130 15 Q155 25 170 12 T200 12',
-                    'M0 22 L20 26 L54 11 L83 19 L100 9 L134 15 L180 3 L200 7',
-                  ][i]
-                }
-                stroke="currentColor"
-                fill="none"
-                strokeWidth="2"
-              />
-            </svg>
+      {valid && query.isError && (
+        <div className="admin-panel" role="alert">
+          Không thể tải số liệu tổng quan. <Button onClick={() => query.refetch()}>Thử lại</Button>
+        </div>
+      )}
+      {valid && query.isLoading && <p role="status">Đang tải số liệu tổng quan…</p>}
+      {valid && overview && !query.isError && (
+        <>
+          <div className="metric-grid">
+            {[
+              {
+                label: 'Doanh thu',
+                value: money(overview.revenue),
+                change: 'Theo ngày thu tiền · loại giao dịch đã hoàn',
+                icon: Banknote,
+              },
+              {
+                label: 'Đơn hàng',
+                value: overview.orders,
+                change: 'Trong kỳ',
+                icon: ShoppingBag,
+              },
+              {
+                label: 'Khách hàng',
+                value: overview.customers,
+                change: 'Đã mua hàng',
+                icon: UsersRound,
+              },
+              {
+                label: 'Giá trị đơn TB',
+                value: money(overview.average),
+                change: 'Trên mỗi đơn đã thu tiền',
+                icon: Package,
+              },
+            ].map((item) => (
+              <div className="metric-card" key={item.label}>
+                <div>
+                  <span>{item.label}</span>
+                  <item.icon size={21} />
+                </div>
+                <strong>{item.value}</strong>
+                <small>{item.change}</small>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="dashboard-middle">
-        <section className="admin-panel revenue-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Biểu đồ doanh thu</h2>
-              <p>Doanh thu · Triệu đồng</p>
-            </div>
-            <Badge>Doanh thu</Badge>
-          </div>
-          <svg
-            viewBox="0 0 740 270"
-            className="revenue-chart"
-            role="img"
-            aria-label={`Biểu đồ doanh thu ${period}`}
-          >
-            <defs>
-              <linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="#c8f45d" stopOpacity=".4" />
-                <stop offset="1" stopColor="#c8f45d" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {[0, 1, 2, 3].map((i) => (
-              <g key={i}>
-                <line
-                  x1="45"
-                  y1={40 + i * 60}
-                  x2="700"
-                  y2={40 + i * 60}
-                  stroke="var(--border)"
-                  strokeDasharray="4 5"
+          <div className="dashboard-middle">
+            <section className="admin-panel revenue-panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Biểu đồ doanh thu</h2>
+                  <p>Doanh thu · Triệu đồng</p>
+                </div>
+                <Badge>Doanh thu</Badge>
+              </div>
+              <svg
+                viewBox="0 0 740 270"
+                className="revenue-chart"
+                role="img"
+                aria-label={`Biểu đồ doanh thu ${period}`}
+              >
+                <defs>
+                  <linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop stopColor="#c8f45d" stopOpacity=".4" />
+                    <stop offset="1" stopColor="#c8f45d" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[0, 1, 2, 3].map((i) => (
+                  <g key={i}>
+                    <line
+                      x1="45"
+                      y1={40 + i * 60}
+                      x2="700"
+                      y2={40 + i * 60}
+                      stroke="var(--border)"
+                      strokeDasharray="4 5"
+                    />
+                    <text x="7" y={44 + i * 60} fontSize="12" fill="var(--muted)">
+                      {((max * (3 - i)) / 3).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}
+                    </text>
+                  </g>
+                ))}
+                <polygon points={`45,220 ${points} 675,220`} fill="url(#revenue-fill)" />
+                <polyline
+                  points={points}
+                  stroke="var(--line)"
+                  strokeWidth="3"
+                  fill="none"
+                  strokeLinejoin="round"
                 />
-                <text x="7" y={44 + i * 60} fontSize="12" fill="var(--muted)">
-                  {Math.round((max * (3 - i)) / 3)}
-                </text>
-              </g>
-            ))}
-            <polygon points={`45,220 ${points} 675,220`} fill="url(#revenue-fill)" />
-            <polyline
-              points={points}
-              stroke="var(--line)"
-              strokeWidth="3"
-              fill="none"
-              strokeLinejoin="round"
-            />
-            {data.values.map((value, index) => (
-              <g key={index}>
-                <circle
-                  cx={45 + (index * 630) / Math.max(1, data.values.length - 1)}
-                  cy={220 - (value / max) * 180}
-                  r="5"
-                  fill="var(--line)"
-                  stroke="#fff"
-                  strokeWidth="2"
-                >
-                  <title>{money(value * 1000000)}</title>
-                </circle>
-                <text
-                  x={45 + (index * 630) / Math.max(1, data.values.length - 1)}
-                  y="252"
-                  textAnchor="middle"
-                  fontSize="12"
-                  fill="var(--muted)"
-                >
-                  {data.labels[index]}
-                </text>
-              </g>
-            ))}
-          </svg>
-          <details className="chart-data">
-            <summary>Xem dữ liệu biểu đồ</summary>
-            <DataTable headers={['Mốc thời gian', 'Triệu đồng']}>
-              {data.values.map((value, index) => (
-                <tr key={index}>
-                  <td>{data.labels[index]}</td>
-                  <td>{value}</td>
-                </tr>
+                {data.values.map((value, index) => (
+                  <g key={index}>
+                    <circle
+                      cx={45 + (index * 630) / Math.max(1, data.values.length - 1)}
+                      cy={220 - (value / max) * 180}
+                      r="5"
+                      fill="var(--line)"
+                      stroke="#fff"
+                      strokeWidth="2"
+                    >
+                      <title>{money(value * 1000000)}</title>
+                    </circle>
+                    <text
+                      x={45 + (index * 630) / Math.max(1, data.values.length - 1)}
+                      y="252"
+                      textAnchor="middle"
+                      fontSize="12"
+                      fill="var(--muted)"
+                    >
+                      {data.labels[index]}
+                    </text>
+                  </g>
+                ))}
+              </svg>
+              <details className="chart-data">
+                <summary>Xem dữ liệu biểu đồ</summary>
+                <DataTable headers={['Mốc thời gian', 'Triệu đồng']}>
+                  {data.values.map((value, index) => (
+                    <tr key={index}>
+                      <td>{data.labels[index]}</td>
+                      <td>{value}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </details>
+            </section>
+            <section className="admin-panel queue">
+              <h2>Cần xử lý</h2>
+              {tasks.map(([key, label, count, Icon]) => (
+                <Link key={key} to={'/admin/' + key}>
+                  <Icon size={19} />
+                  {label}
+                  <strong>{count}</strong>
+                  <ChevronRight size={16} />
+                </Link>
               ))}
-            </DataTable>
-          </details>
-        </section>
-        <section className="admin-panel queue">
-          <h2>Cần xử lý</h2>
-          {tasks.map(([key, label, count, Icon]) => (
-            <Link key={key} to={'/admin/' + key}>
-              <Icon size={19} />
-              {label}
-              <strong>{count}</strong>
-              <ChevronRight size={16} />
-            </Link>
-          ))}
-        </section>
-      </div>
-      <div className="dashboard-bottom" style={{ gridTemplateColumns: '1fr' }}>
-        <section className="admin-panel">
-          <div className="panel-heading">
-            <h2>Đơn hàng gần đây</h2>
-            <Link className="text-link" to="/admin/don-hang">
-              Xem tất cả
-            </Link>
+            </section>
           </div>
-          <DataTable headers={['Mã đơn', 'Khách hàng', 'Giá trị', 'Trạng thái']}>
-            {selected.slice(0, 4).map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <Link to={'/admin/don-hang?id=' + row.id}>{row.id}</Link>
-                </td>
-                <td>{row.name}</td>
-                <td>{money(Number(row.total))}</td>
-                <td>
-                  <Badge>{row.status}</Badge>
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        </section>
-      </div>
-      <div className="rank-panels">
-        {(['sold', 'views', 'likes'] as const).map((metric) => {
-          const rows = ranking
-            .filter((r) => r[metric] > 0)
-            .sort((a, b) => b[metric] - a[metric])
-            .map((r, i) => ({ product: r.p, count: r[metric], rank: i + 1 }))
-          return <RankingPanel key={metric} metric={metric} rows={rows} />
-        })}
-      </div>
+          <div className="dashboard-bottom" style={{ gridTemplateColumns: '1fr' }}>
+            <section className="admin-panel">
+              <div className="panel-heading">
+                <h2>Đơn hàng gần đây</h2>
+                <Link className="text-link" to="/admin/don-hang">
+                  Xem tất cả
+                </Link>
+              </div>
+              <DataTable headers={['Mã đơn', 'Khách hàng', 'Giá trị', 'Trạng thái']}>
+                {overview.recent.length === 0 && (
+                  <tr>
+                    <td colSpan={4}>Chưa có đơn hàng trong kỳ.</td>
+                  </tr>
+                )}
+                {overview.recent.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.code}</td>
+                    <td>{row.name}</td>
+                    <td>{money(Number(row.total))}</td>
+                    <td>
+                      <Badge>{orderStatusLabels[row.status] ?? row.status}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </section>
+          </div>
+          <div className="rank-panels">
+            {(['sold', 'views', 'likes'] as const).map((metric) => {
+              const rows = overview.ranking
+                .filter((r) => r[metric] > 0)
+                .sort((a, b) => b[metric] - a[metric])
+                .map((r, i) => ({
+                  product: { id: String(r.id), name: r.name, brand: r.brand, photo: r.photo || '' },
+                  count: r[metric],
+                  rank: i + 1,
+                }))
+              return <RankingPanel key={metric} metric={metric} rows={rows} />
+            })}
+          </div>
+        </>
+      )}
     </>
   )
 }
@@ -399,7 +342,7 @@ export function DashboardPage() {
 const rankLabels = {
   sold: ['Sản phẩm bán chạy', 'Đã bán', 'Trong kỳ đã chọn'],
   views: ['Sản phẩm được xem nhiều', 'Lượt xem', 'Tổng lượt xem · Danh mục trực tuyến'],
-  likes: ['Sản phẩm được yêu thích nhất', 'Lượt thích', 'Biến thể yêu thích trên trình duyệt'],
+  likes: ['Sản phẩm được yêu thích nhất', 'Lượt thích', 'Tổng lượt lưu biến thể của khách hàng'],
 }
 function RankingPanel({
   metric,
@@ -426,7 +369,7 @@ function RankingPanel({
         </thead>
         <tbody>
           {items.map(({ product: p, count, rank }) => {
-            const photo = images(p)[0]
+            const photo = catalogMediaUrl(p.photo)
             return (
               <tr key={p.id}>
                 <td>{rank}</td>
@@ -455,7 +398,11 @@ function RankingPanel({
     <section className="admin-panel">
       <h2>{title}</h2>
       <small>{note}</small>
-      {rows.length ? list(rows.slice(0, 5)) : <p>Chưa có dữ liệu trong kỳ.</p>}
+      {rows.length ? list(rows.slice(0, 5)) : <p>{metric === 'sold'
+        ? 'Chưa có sản phẩm nào được thanh toán trong kỳ này. Hãy thử chọn khoảng ngày khác.'
+        : metric === 'likes'
+          ? 'Chưa có khách hàng nào lưu sản phẩm vào danh sách yêu thích.'
+          : 'Chưa có lượt xem sản phẩm.'}</p>}
       {rows.length > 0 && (
         <button
           className="rank-open"
@@ -576,7 +523,10 @@ function ResourceTable({
   warehouse?: boolean
 }) {
   const resource = adminResources[resourceKey],
-    [rows, setRows] = useAdminData<AdminRow[]>(`badmilux-admin-${resourceKey}`, resource.rows)
+    [localRows, setRows] = useAdminData<AdminRow[]>(`badmilux-admin-${resourceKey}`, resource.rows)
+  const promo = resourceKey === 'khuyen-mai'
+  const livePromotions = useAdminPromotions(promo, useShop(state => state.userId))
+  const rows = promo ? livePromotions.data ?? [] : localRows
   const { confirmOrder } = useMailbox()
   const currentRole = useOutletContext<string>()
   const readonly = resourceKey === 'thanh-toan'
@@ -594,7 +544,6 @@ function ResourceTable({
     total = Math.ceil(filtered.length / 8),
     currentPage = Math.min(page, total || 1)
   usePromotion()
-  const promo = resourceKey === 'khuyen-mai'
   const brandLogo = (r: AdminRow) =>
     catalogMediaUrl(
       r.logo ??
@@ -603,7 +552,7 @@ function ResourceTable({
           ? '/admin/' + r.name + '.svg'
           : ''),
     )
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget),
       row: AdminRow = {
@@ -616,6 +565,7 @@ function ResourceTable({
     if (promo) {
       if (data.get('problem')) return notify(String(data.get('problem')))
       row.limits = String(data.get('limits') || '{}')
+      row.kind = String(data.get('kind'))
       row.scope = String(data.get('scope'))
       row.selected = String(data.get('selected'))
       row.value = String(data.get('value') ?? '')
@@ -623,10 +573,18 @@ function ResourceTable({
       row.overrides = String(data.get('overrides') || '{}')
       if (!(Date.parse(row.start) < Date.parse(row.end)))
         return notify('Thời điểm kết thúc phải sau thời điểm bắt đầu.')
-      const conflict = rows.find(
-        (r) => r.id !== row.id && r.start && r.start < row.end && row.start < r.end,
-      )
-      if (conflict) return notify('Trùng lịch với chương trình ' + conflict.name)
+      wait(true)
+      try {
+        await savePromotion(row, Boolean(editing))
+        await livePromotions.refetch()
+        setOpen(false)
+        notify('Đã lưu khuyến mãi.')
+      } catch (err) {
+        notify(promotionError(err))
+      } finally {
+        wait(false)
+      }
+      return
     }
     if (resourceKey === 'don-hang')
       for (const k of ['email', 'phone', 'address', 'productId']) row[k] = String(data.get(k) || '')
@@ -701,7 +659,7 @@ function ResourceTable({
                         <code className="promo-code">{row.code}</code>
                       ) : promo && field.key === 'value' ? (
                         <strong className="promo-rate">
-                          {row.value ? row.value + '%' : 'Theo sản phẩm'}
+                          {row.kind === 'SO_TIEN' ? money(Number(row.value)) : row.value ? row.value + '%' : 'Theo sản phẩm'}
                         </strong>
                       ) : promo && field.key === 'end' ? (
                         new Date(row.end).toLocaleString('vi-VN')
@@ -761,7 +719,9 @@ function ResourceTable({
                 </tr>
               ))}
             </DataTable>
-            {!filtered.length && <p className="table-empty">Không tìm thấy bản ghi phù hợp.</p>}
+            {promo && livePromotions.isLoading && <p role="status">Đang tải khuyến mãi…</p>}
+            {promo && livePromotions.isError && <p role="alert">Không thể tải khuyến mãi. <button onClick={() => livePromotions.refetch()}>Thử lại</button></p>}
+            {(!promo || livePromotions.isSuccess) && !filtered.length && <p className="table-empty">Không tìm thấy bản ghi phù hợp.</p>}
             <Pagination page={currentPage} total={total} onChange={setPage} />
           </section>
         </>
@@ -832,8 +792,20 @@ function ResourceTable({
             Giữ lại
           </Button>
           <Button
-            onClick={() => {
-              setRows(rows.filter((item) => item.id !== deleting?.id))
+            disabled={busy}
+            onClick={async () => {
+              if (promo && deleting) {
+                wait(true)
+                try {
+                  await deletePromotion(deleting.id)
+                  await livePromotions.refetch()
+                } catch (err) {
+                  notify(promotionError(err))
+                  return
+                } finally {
+                  wait(false)
+                }
+              } else setRows(rows.filter((item) => item.id !== deleting?.id))
               setDeleting(null)
               notify('Đã xóa bản ghi')
             }}
@@ -1088,6 +1060,7 @@ export function ConversationsPage() {
 function PromotionFields({ row }: { row: AdminRow | null }) {
   const [values, setValues] = useState<Record<string, string>>(row ?? {})
   const [scope, setScope] = useState(row?.scope || 'all')
+  const unit = values.kind === 'SO_TIEN' ? '₫' : '%'
   const listOnly = scope === 'list'
   const [search, find] = useState('')
   const [rules, setRules] = useState<Record<string, number>>(() =>
@@ -1226,11 +1199,16 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
           </small>
         </div>
         <div>
-          <b>{common ? common + '%' : 'Theo sản phẩm'}</b>
+          <b>{common ? common + unit : 'Theo sản phẩm'}</b>
           <code>{values.code || 'MÃ ƯU ĐÃI'}</code>
         </div>
       </div>
-      <div className="promo-scope" role="group" aria-label="Phạm vi áp dụng">
+      <Select label="Loại ưu đãi" name="kind" value={values.kind || 'PHAN_TRAM'}
+        onChange={e => setValues({ ...values, kind: e.target.value })}>
+        <option value="PHAN_TRAM">Giảm theo phần trăm</option>
+        <option value="SO_TIEN">Giảm số tiền cố định (VND)</option>
+      </Select>
+      <div className="promo-scope"  role="group" aria-label="Phạm vi áp dụng">
         <button type="button" aria-pressed={!listOnly} onClick={() => setScope('all')}>
           Toàn cửa hàng
         </button>
@@ -1242,6 +1220,7 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
         label="Bắt đầu"
         name="start"
         type="datetime-local"
+        step="1"
         required
         defaultValue={row?.start}
       />
@@ -1251,8 +1230,8 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
           label:
             f.key === 'value'
               ? listOnly
-                ? 'Giảm chung cho danh sách (%) · Tùy chọn'
-                : 'Giảm toàn cửa hàng (%)'
+                ? 'Giảm chung cho danh sách (' + unit + ') · Tùy chọn'
+                : 'Giảm toàn cửa hàng (' + unit + ')'
               : f.label,
           required: f.key !== 'value' || !listOnly,
           value:
@@ -1264,7 +1243,7 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
         }
         return f.options ? (
           <Select key={f.key} {...props}>
-            {f.options.map((x) => (
+            {f.options.filter(x => x !== 'Kết thúc').map((x) => (
               <option key={x}>{x}</option>
             ))}
           </Select>
@@ -1272,6 +1251,7 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
           <Input
             key={f.key}
             {...props}
+            step={f.key === 'end' ? 1 : undefined}
             type={f.key === 'end' ? 'datetime-local' : f.type || 'text'}
             placeholder={
               (
@@ -1282,7 +1262,7 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
               )[f.key]
             }
             min={f.key === 'value' ? 1 : undefined}
-            max={f.key === 'value' ? 100 : undefined}
+            max={f.key === 'value' && unit === '%' ? 100 : undefined}
           />
         )
       })}
@@ -1351,7 +1331,7 @@ function PromotionFields({ row }: { row: AdminRow | null }) {
                         aria-label={name + ' · ' + label}
                         type="number"
                         min="0"
-                        max="100"
+                        max={unit === '%' ? 100 : undefined}
                         placeholder={inherited}
                         value={rules[k] ?? ''}
                         onChange={(event) => changeRate(k, event.target.value)}

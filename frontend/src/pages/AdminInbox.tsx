@@ -1,9 +1,12 @@
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
+import { api } from '../services/api'
+import { useShop } from '../stores/shop'
 ﻿import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import './AlertSearch.css'
 import { Bell, Search } from 'lucide-react'
-import { useAdminData, useCatalog, variants } from './adminData'
-import { adminResources, conversationSeeds, type AdminRow } from '../mocks/admin'
+import { useAdminData } from './adminData'
+import { adminResources, type AdminRow } from '../mocks/admin'
 import { money } from '../utils/format'
 import { useTeam } from './AdminTeam'
 
@@ -164,71 +167,41 @@ const levels = {
   access: 'Phân quyền',
 }
 type Level = keyof typeof levels
-function levelOf(text: string): Level {
-  switch (text.split(' · ')[0]) {
-    case 'Email lỗi':
-    case 'Thất bại':
-    case 'Hết hàng':
-      return 'danger'
-    case 'Chờ xác nhận':
-    case 'Đã hủy':
-    case 'Sắp hết':
-      return 'warning'
-    case 'Đã thanh toán':
-      return 'success'
-    case 'Phân quyền':
-      return 'access'
-    default:
-      return 'info'
-  }
-}
+type Notification = { id: string; text: string; body: string; level: Level; to: string; read: boolean }
+
 function searchText(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd')
 }
 export function Alerts({ page = false }: { page?: boolean }) {
-  const [open, toggle] = useState(false),
-    { orders, payments, mails } = useMailbox(),
-    [catalog] = useCatalog(),
-    { team } = useTeam()
-  const [chats] = useAdminData<Chat[]>('badmilux-admin-conversations', conversationSeeds)
-  const [read, mark] = useReadNotes()
+  const [open, toggle] = useState(false)
   const [filter, setFilter] = useState<Level | 'all'>('all')
-  const notes = [
-    ...orders
-      .filter((o) => ['Chờ xác nhận', 'Đã hủy'].includes(o.status))
-      .map((o) => [o.status + ' · ' + o.id, 'don-hang?id=' + o.id]),
-    ...chats
-      .filter((c) => !c.messages.at(-1)?.own)
-      .map((c) => ['Tin nhắn · ' + c.name, 'hoi-thoai?id=' + c.id, c.messages.length]),
-    ...payments
-      .filter((p) => ['Đã thanh toán', 'Thất bại'].includes(p.status))
-      .map((p) => [p.status + ' · ' + p.order, 'thanh-toan?q=' + p.id]),
-    ...mails.filter((m) => m.error).map((m) => ['Email lỗi · ' + m.to, 'email?id=' + m.id]),
-    ...team.logs.slice(0, 10).map((l) => ['Phân quyền · ' + l, 'nguoi-dung']),
-    ...catalog
-      .filter((r) => variants(r).some((v) => v.stock < 15))
-      .map((r) => [
-        (variants(r).every((v) => v.stock <= 0) ? 'Hết hàng · ' : 'Sắp hết · ') + r.name,
-        'kho?q=' + r.id,
-      ]),
-  ]
-    .map((a) => ({
-      id: a.join('|'),
-      level: levelOf(String(a[0])),
-      text: String(a[0]),
-      to: '/admin/' + a[1],
-    }))
-    .sort((a, b) => Number(read.includes(a.id)) - Number(read.includes(b.id)))
+  const userId = useShop((s) => s.userId)
+  const notify = useShop((s) => s.notify)
+  const cache = useQueryClient()
+  const key = ['admin-notifications', userId]
+  const path = '/admin/notifications'
+  const inbox = useQuery({
+    queryKey: key,
+    enabled: Boolean(userId),
+    refetchInterval: 30000,
+    queryFn: async ({ signal }) => (await api.get<Notification[]>(path, { signal, withCredentials: true })).data,
+  })
+  const mark = useMutation({
+    mutationFn: (suffix: string) => api.patch(path + suffix, {}, { withCredentials: true }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
+    onError: () => notify('Không thể đánh dấu đã đọc. Vui lòng thử lại.'),
+  })
+  const notes = inbox.data ?? []
   const [query, setQuery] = useState('')
   const words = searchText(query.trim()).split(/\s+/)
   const matches = query.trim()
     ? notes.filter((n) => {
-        const text = searchText(levels[n.level] + ' ' + n.text)
+        const text = searchText(levels[n.level] + ' ' + n.text + ' ' + n.body)
         return words.every((word) => text.includes(word))
       })
     : notes
   const visible = matches.filter((n) => filter === 'all' || n.level === filter)
-  const unseen = notes.filter((n) => !read.includes(n.id)).length
+  const unseen = notes.filter((n) => !n.read).length
   return (
     <div
       className="alerts"
@@ -251,7 +224,7 @@ export function Alerts({ page = false }: { page?: boolean }) {
             <h2>
               Thông báo <small>· {unseen} chưa đọc</small>
             </h2>
-            <button onClick={() => mark(notes.map((n) => n.id))}>Đọc tất cả</button>
+            <button disabled={!unseen || mark.isPending} onClick={() => mark.mutate('/read-all')}>Đọc tất cả</button>
           </div>
           <div className="alert-search">
             <Search size={17} aria-hidden="true" />
@@ -281,7 +254,9 @@ export function Alerts({ page = false }: { page?: boolean }) {
               </button>
             ))}
           </div>
-          {!visible.length && (
+           {inbox.isLoading && <p role="status">Đang tải thông báo…</p>}
+          {inbox.isError && <p role="alert">Không thể tải thông báo. <button onClick={() => inbox.refetch()}>Thử lại</button></p>}
+          {inbox.isSuccess && !visible.length && (
             <p className="note-empty">
               {query.trim()
                 ? 'Không tìm thấy thông báo phù hợp.'
@@ -292,16 +267,16 @@ export function Alerts({ page = false }: { page?: boolean }) {
             <Link
               key={n.id}
               data-level={n.level}
-              data-new={!read.includes(n.id)}
+              data-new={!n.read}
               to={n.to}
               onClick={() => {
-                mark([...read, n.id])
+                if (!n.read) mark.mutate('/' + n.id + '/read')
                 toggle(false)
               }}
             >
               <span className="note-tag">{levels[n.level]}</span>
-              <span>{n.text}</span>
-              {!read.includes(n.id) && <i aria-label="Chưa đọc" />}
+              <span>{n.text}{page && n.body && n.body !== n.text && <small style={{ display: 'block' }}>{n.body}</small>}</span>
+              {!n.read && <i aria-label="Chưa đọc" />}
             </Link>
           ))}
           {!page && (

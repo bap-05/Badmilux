@@ -1,19 +1,19 @@
 import { ask } from '../components/feedback'
 import './AdminBanner.css'
-import { useCatalog, images } from './adminData'
+import { api } from '../services/api'
+import { fetchCatalog } from '../services/catalog'
+import type { HomeBanner } from '../services/home'
+import { isAxiosError } from 'axios'
 import { LookImage } from '../components/LookImage'
 import { money } from '../utils/format'
 import type { Slide } from '../components/bannerConfig'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   athletes,
   initialBanner,
-  published,
-  bannerKey,
   validUrl,
   type Banner,
 } from '../components/bannerConfig'
-import { imageFile, persist } from './adminData'
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,15 +24,49 @@ import {
   Check,
   X,
 } from 'lucide-react'
-const draft = 'badmilux-admin-banner-draft'
+type Item = NonNullable<Slide['items']>[number]
+function message(error: unknown, fallback: string) {
+  const detail = isAxiosError(error) && error.response?.data?.detail
+  return typeof detail === 'string' ? detail : fallback
+}
 export function AdminBanner() {
-  const liveHome = Boolean(import.meta.env.VITE_API_BASE_URL)
-  const [b, set] = useState<Banner>(
-      () => JSON.parse(localStorage.getItem(draft) || 'null') || published(),
-    ),
-    [msg, say] = useState(''),
-    [busy, wait] = useState(false)
-  const [catalog] = useCatalog()
+  const [b, set] = useState<Banner>(initialBanner)
+  const [msg, say] = useState('')
+  const [busy, wait] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [attempt, retry] = useState(0)
+  const [catalog, setCatalog] = useState<Item[]>([])
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [catalogAttempt, retryCatalog] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    setCatalogState('loading')
+    fetchCatalog(controller.signal).then(products => {
+      if (controller.signal.aborted) return
+      setCatalog(products.map(p => ({ id: p.id, name: p.name, brand: p.brand,
+        price: Math.min(...p.variants.map(v => v.price)), image: p.images?.[0] || '' })))
+      setCatalogState('ready')
+    }).catch(() => { if (!controller.signal.aborted) setCatalogState('error') })
+    return () => controller.abort()
+  }, [catalogAttempt])
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    say('')
+    api.get<HomeBanner | null>('/admin/banner', { signal, withCredentials: true, timeout: 25000 })
+      .then(({ data }) => {
+        if (signal.aborted) return
+        if (data) set({ ...data, slides: data.slides.map((slide, position) => {
+          const index = athletes.findIndex(a => a.name === slide.name)
+          return { index: index < 0 ? position : index, custom: slide.imageUrl,
+            items: slide.productSlugs.map(id => ({ id, name: id, brand: '', price: 0, image: '' })) }
+        }) })
+        setReady(true)
+      }).catch(error => {
+        if (!signal.aborted) say(message(error, 'Không tải được banner. Vui lòng thử lại.'))
+      })
+    return () => controller.abort()
+  }, [attempt])
   const [chosen, select] = useState<number | null>(null),
     [adding, setAdding] = useState(false),
     [query, search] = useState(''),
@@ -42,28 +76,19 @@ export function AdminBanner() {
     return s.items?.map((x) => x.id) ?? athletes[s.index].products
   }
   function open(s: Slide) {
+    if (catalogState !== 'ready') return
     setAdding(false)
     select(s.index)
     check(selected(s))
     search('')
   }
   function items(values: string[]) {
-    return values.flatMap((id) =>
-      catalog
-        .filter((p) => p.id === id && p.status === 'Đang bán')
-        .map((p) => ({
-          id,
-          name: p.name,
-          brand: p.brand,
-          price: +p.price,
-          image: images(p)[0] || '',
-        })),
-    )
+    return values.flatMap(id => catalog.filter(p => p.id === id))
   }
-  const selling = catalog.filter((p) => p.status === 'Đang bán')
+  const selling = catalog
   const shown = adding
     ? selling.filter((p) =>
-        [p.brand, p.name, p.sku, p.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+        [p.brand, p.name, p.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
       )
     : ids.flatMap((id) => selling.filter((p) => p.id === id))
   function change(p: Partial<Banner>) {
@@ -79,7 +104,16 @@ export function AdminBanner() {
   async function upload(file: File, s?: Slide) {
     wait(true)
     try {
-      const custom = await imageFile(file)
+      const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+      if (!/\.png$/i.test(file.name) || file.size > 5 * 1024 * 1024 ||
+          signature.join(',') !== '137,80,78,71,13,10,26,10') {
+        say('Chỉ chấp nhận ảnh PNG tối đa 5 MB.')
+        return
+      }
+      const { data } = await api.post<{url:string}>('/admin/banner/image', file, {
+        withCredentials: true, headers: { 'Content-Type': 'image/png' }, timeout: 40000,
+      })
+      const custom = data.url
       if (s) {
         const keep = selected(s).length
           ? await ask(
@@ -96,8 +130,8 @@ export function AdminBanner() {
         const index = athletes.findIndex((_, i) => !b.slides.some((x) => x.index === i))
         if (index >= 0) change({ slides: [...b.slides, { index, custom, items: [] }] })
       }
-    } catch {
-      say('Ảnh không hợp lệ hoặc vượt 5 MB')
+    } catch (error) {
+      say(message(error, 'Không tải được ảnh PNG. Vui lòng thử lại.'))
     } finally {
       wait(false)
     }
@@ -109,7 +143,7 @@ export function AdminBanner() {
         {s ? 'Chọn mẫu ảnh khác' : 'Thêm mẫu ảnh'}
         <input
           type="file"
-          accept="image/png,image/webp,image/jpeg"
+          accept="image/png,.png"
           disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0]
@@ -120,6 +154,22 @@ export function AdminBanner() {
       </label>
     )
   }
+  async function save(mode: 'draft' | 'publish') {
+    if (busy || !ready) return
+    if (!b.title.trim() || b.buttons.some(btn => !btn.label.trim() || !validUrl(btn.url))) {
+      say('Kiểm tra tiêu đề, nhãn và liên kết của các nút.')
+      return
+    }
+    wait(true)
+    try {
+      await api.put('/admin/banner/' + mode, { ...b, slides: b.slides.map(slide => ({
+        name: athletes[slide.index].name, subtitle: athletes[slide.index].subtitle,
+        imageUrl: slide.custom || athletes[slide.index].image, productSlugs: selected(slide),
+      })) }, { withCredentials: true, timeout: 20000 })
+      say(mode === 'draft' ? 'Đã lưu nháp.' : 'Đã xuất bản lên trang chủ.')
+    } catch (error) { say(message(error, 'Không thể lưu banner. Kiểm tra dữ liệu và thử lại.')) }
+    finally { wait(false) }
+  }
   const preview = b.slides.map((_, i) => (i + Math.ceil(b.slides.length / 2)) % b.slides.length)
   return (
     <div className="commerce">
@@ -127,47 +177,11 @@ export function AdminBanner() {
         <h1>Banner trang chủ</h1>
         <span className="grow" />
         <span role="status">{msg}</span>
-        <button
-          disabled={busy}
-          onClick={() => {
-            if (persist(draft, b)) say('Đã lưu nháp')
-          }}
-        >
-          Lưu nháp
-        </button>
-        <button
-          className="solid"
-          disabled={busy || liveHome}
-          onClick={() => {
-            if (
-              !b.title.trim() ||
-              b.buttons.some((x) => !x.label.trim() || !validUrl(x.url)) ||
-              !Number.isInteger(b.seconds) ||
-              b.seconds < 0 ||
-              b.seconds > 60 ||
-              b.seconds === 1
-            )
-              return say('Kiểm tra tiêu đề, nút, liên kết (/ hoặc https://) và thời gian.')
-            if (
-              persist(bannerKey, {
-                ...b,
-                slides: b.slides.map((s) => ({ ...s, items: items(selected(s)) })),
-              })
-            ) {
-              localStorage.removeItem(draft)
-              say('Đã xuất bản trên trình duyệt này')
-            }
-          }}
-        >
-          Xuất bản
-        </button>
+        <button disabled={busy || !ready} onClick={() => save('draft')}>Lưu nháp</button>
+        <button className="solid" disabled={busy || !ready} onClick={() => save('publish')}>Xuất bản</button>
       </div>
-      {liveHome && (
-        <p className="demo-note">
-          Trang chủ dùng banner từ MySQL. Bản nháp lưu trên trình duyệt. Xuất bản cần API quản trị
-          có xác thực.
-        </p>
-      )}
+      {!ready && <p>{msg ? <button onClick={() => retry(attempt + 1)}>Thử lại</button> : 'Đang tải banner…'}</p>}
+      {ready && <fieldset disabled={busy} style={{border: 0, padding: 0, margin: 0, minWidth: 0}}>
       {active && (
         <dialog
           className="look-editor"
@@ -248,7 +262,7 @@ export function AdminBanner() {
                         }
                       />
                     )}
-                    <LookImage src={images(p)[0]} alt="" />
+                    <LookImage src={p.image} alt="" />
                     <span>
                       {p.name}
                       <small>
@@ -346,7 +360,9 @@ export function AdminBanner() {
               <span className="grow" />
               {b.slides.length < 5 && picker()}
             </div>
-            <p>Kéo thả để sắp xếp hoặc dùng mũi tên. Nên chọn PNG nền trong suốt.</p>
+            <p>Kéo thả để sắp xếp hoặc dùng mũi tên. Chỉ nhận ảnh PNG tối đa 5 MB. Nền trong suốt giúp người mẫu nổi bật.</p>
+            {catalogState === 'loading' && <p role="status">Đang tải danh sách sản phẩm…</p>}
+            {catalogState === 'error' && <p role="alert">Chưa tải được danh sách sản phẩm. <button onClick={() => retryCatalog(catalogAttempt + 1)}>Tải lại sản phẩm</button></p>}
             <div className="model-grid">
               {b.slides.map((s, i) => (
                 <article
@@ -393,7 +409,7 @@ export function AdminBanner() {
                       <Trash2 />
                     </button>
                   </div>
-                  <button className="model-photo" onClick={() => open(s)}>
+                  <button className="model-photo" onClick={() => open(s)} aria-disabled={catalogState !== 'ready'}>
                     <img
                       draggable={false}
                       src={s.custom || athletes[s.index].image}
@@ -401,8 +417,8 @@ export function AdminBanner() {
                     />
                   </button>
                   <strong>{athletes[s.index].name}</strong>
-                  <button className="solid" onClick={() => open(s)}>
-                    Sản phẩm đã gắn · {items(selected(s)).length}
+                  <button className="solid" disabled={catalogState !== 'ready'} onClick={() => open(s)}>
+                    Sản phẩm đã gắn · {selected(s).length}
                   </button>
                   {picker(s)}
                 </article>
@@ -414,6 +430,7 @@ export function AdminBanner() {
           </section>
         </div>
       </div>
+      </fieldset>}
     </div>
   )
 }

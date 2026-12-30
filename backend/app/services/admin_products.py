@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
 from app.models.shop import admin_log, inventory_history
 from app.repositories.catalog import reserved_quantities, visible_category_ids
+from app.services.stock_alerts import notify_stock_drop
 from app.schemas.admin_products import ProductInput, StockInput, VariantInput
 
 
@@ -210,7 +211,7 @@ def save_variant(db: Session, product_id: int, body: VariantInput, variant_id: i
 
 def adjust_stock(db: Session, actor: int, product_id: int, variant_id: int, body: StockInput):
     with transaction(db, "Không thể ghi nhận giao dịch kho."):
-        find_product(db, product_id)
+        product = find_product(db, product_id)
         v = find_variant(db, product_id, variant_id)
         if body.expected_stock != v.stock:
             raise HTTPException(409, "Tồn kho đã thay đổi. Hãy tải lại trước khi cập nhật.")
@@ -227,5 +228,6 @@ def adjust_stock(db: Session, actor: int, product_id: int, variant_id: int, body
             so_luong_truoc=v.stock, so_luong_thay_doi=after - v.stock,
             so_luong_sau=after, ly_do=body.note or None,
         ))
+        notify_stock_drop(db, product, v, after)
         v.stock = after
     return read_products(db, product_id)[0]

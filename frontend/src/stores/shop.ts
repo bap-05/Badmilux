@@ -1,3 +1,5 @@
+import { api } from '../services/api'
+import { fetchProduct } from '../services/catalog'
 import { offer } from '../utils/promotions'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -5,6 +7,10 @@ import { initialAddresses, initialOrders, products } from '../mocks/catalog'
 import { visibleProducts } from '../pages/brandSettings'
 import type { CatalogVariant, ProductDetail } from '../services/catalog'
 import type { Address, CartLine, DemoOrder } from '../types/shop'
+
+const onlineFavorites = Boolean(import.meta.env.VITE_API_BASE_URL)
+let favoriteSession: AbortController | undefined
+let favoriteQueue = Promise.resolve()
 
 type QuickView = {
   product: ProductDetail
@@ -91,6 +97,7 @@ type ShopStore = {
     { cart: CartEntry[]; addresses: Address[]; orders: DemoOrder[]; profile: ShopStore['profile'] }
   >
   cart: CartEntry[]
+  guestFavorites?: string[]
   favorites: string[]
   compare: string[]
   addresses: Address[]
@@ -221,12 +228,42 @@ export const useShop = create<ShopStore>()(
       removeFromCart: (key) => {
         if (get().demoSignedIn) set({ cart: get().cart.filter((item) => item.key !== key) })
       },
-      toggleFavorite: (id) =>
-        set({
-          favorites: get().favorites.includes(id)
-            ? get().favorites.filter((item) => item !== id)
-            : [...get().favorites, id],
-        }),
+      toggleFavorite: (id) => {
+        const session = favoriteSession
+        if (!onlineFavorites || !get().userId) {
+          const { favorites } = get()
+          const next = favorites.includes(id)
+            ? favorites.filter((item) => item !== id)
+            : [...favorites, id]
+          set({ favorites: next, guestFavorites: next })
+          return
+        }
+        if (!session) return
+        const { signal } = session
+        favoriteQueue = favoriteQueue.then(async () => {
+          if (signal.aborted) return
+          const [slug, rawId] = id.split('#')
+          let variantId = Number(rawId)
+          if (!variantId) {
+            const product = await fetchProduct(slug, signal)
+            variantId = product.variants.reduce((a, b) => a.price <= b.price ? a : b).id
+          }
+          const key = slug + '#' + variantId
+          const { favorites } = get()
+          const remove = favorites.includes(key)
+          await api.request({
+            url: '/favorites/' + variantId,
+            method: remove ? 'DELETE' : 'PUT',
+            withCredentials: true,
+            signal,
+          })
+          if (!signal.aborted) {
+            set({ favorites: remove ? favorites.filter((item) => item !== key) : [...favorites, key] })
+          }
+        }).catch(() => {
+          if (!signal.aborted) get().notify('Không thể cập nhật yêu thích. Vui lòng thử lại.')
+        })
+      },
       toggleCompare: (id) => {
         if (get().compare.includes(id))
           return set({ compare: get().compare.filter((item) => item !== id) })
@@ -264,6 +301,8 @@ export const useShop = create<ShopStore>()(
       },
       signIn: (demoSignedIn, identity) => {
         const current = get()
+        favoriteSession?.abort()
+        const guestFavorites = current.guestFavorites ?? current.favorites
         const accounts = { ...current.accounts }
         if (current.userId)
           accounts[current.userId] = {
@@ -276,6 +315,8 @@ export const useShop = create<ShopStore>()(
           set({
             accounts,
             demoSignedIn: false,
+            favorites: guestFavorites,
+            guestFavorites,
             userId: null,
             role: null,permission:undefined,label:undefined,
             cart: [],
@@ -309,6 +350,8 @@ export const useShop = create<ShopStore>()(
         set({
           accounts,
           demoSignedIn: true,
+          guestFavorites,
+          favorites: onlineFavorites ? [] : current.favorites,
           userId: user.id,
           role: user.role,permission:identity?.permission,label:identity?.label,
           authRequired: false,
@@ -321,6 +364,17 @@ export const useShop = create<ShopStore>()(
             phone: user.id === 'customer-demo' ? '0900000000' : '',
           },
         })
+        if (onlineFavorites) {
+          favoriteSession = new AbortController()
+          const { signal } = favoriteSession
+          favoriteQueue = api.get<string[]>('/favorites', { withCredentials: true, signal })
+            .then(({ data }) => {
+              if (!signal.aborted) set({ favorites: data })
+            })
+            .catch(() => {
+              if (!signal.aborted) get().notify('Chưa tải được danh sách yêu thích.')
+            })
+        }
       },
       placeDemoOrder: (order) => {
         if (!get().demoSignedIn || !get().userId || !get().cart.length) return get().requestAuth()
@@ -346,7 +400,7 @@ export const useShop = create<ShopStore>()(
         promoUsage: state.promoUsage,
         accounts: state.accounts,
         cart: state.cart,
-        favorites: state.favorites,
+        favorites: state.guestFavorites ?? state.favorites,
         compare: state.compare,
         addresses: state.addresses,
         orders: state.orders,
