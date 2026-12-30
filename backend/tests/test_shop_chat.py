@@ -23,6 +23,10 @@ ADMIN_NOTIFICATIONS = "/api/v1/admin/notifications"
 ORIGIN = "http://localhost:5173"
 
 
+def chat_client():
+    return TestClient(app, headers={"Origin": ORIGIN}, client=(f"chat-{uuid4().hex}.test", 50000))
+
+
 def session(client, role="KHACH"):
     email = f"{uuid4().hex}@example.com"
     password = uuid4().hex
@@ -44,7 +48,7 @@ def message(text="", **extra):
 
 
 def test_handoff_preserves_bot_history_and_reaches_shop_over_websocket():
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer, owner, outsider = session(client), session(client, "ADMIN"), session(client)
         request = message("Thời tiết hôm nay thế nào?")
         posted = client.post(ROOT + "/me/messages", headers=buyer, json=request)
@@ -104,7 +108,7 @@ def test_share_compare_and_protected_media(monkeypatch):
     attachment = {"public_id": "badmilux/chat/test", "format": "png"}
     monkeypatch.setattr(chat_media, "upload", lambda *args: attachment)
     monkeypatch.setattr(chat_media, "download_url", lambda asset: "https://example.test/image" if asset == attachment else "")
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer, outsider, owner = session(client), session(client), session(client, "ADMIN")
         request = message(skus=["HONOR-S6-5U-G5"], image="data:image/png;base64,iVBORw0KGgo=")
         posted = client.post(ROOT + "/me/messages", headers=buyer, json=request)
@@ -133,7 +137,7 @@ def test_share_compare_and_protected_media(monkeypatch):
 
 
 def test_welcome_presence_and_shop_only_removal():
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer, owner, other_owner = session(client), session(client, "ADMIN"), session(client, "ADMIN")
         assert client.get(ROOT + "/presence").json() == {"shop_online": False}
         with client.websocket_connect(ROOT + "/ws", headers=owner) as staff_socket:
@@ -186,7 +190,7 @@ def test_racket_finder_displays_live_matches_and_saves_signed_in_results():
         "level": "beginner", "style": "defense", "wrist": "assisted",
         "game": "doubles", "price": "under_1500",
     }
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         guest = client.post("/api/v1/advice/rackets/find", json=profile)
         assert guest.status_code == 200
         suggestions = guest.json()["products"]
@@ -218,7 +222,7 @@ def test_shop_and_assistant_can_reply_in_the_same_conversation(monkeypatch, stoc
         pytest.fail("Conversations handed to the shop should only use verified catalog data")
 
     monkeypatch.setattr(racket_advice, "generate", unexpected)
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer, owner = session(client), session(client, "ADMIN")
         thread_id = client.post(ROOT + "/me/handoff", headers=buyer, json={}).json()["id"]
         inbox = f"{ROOT}/inbox/{thread_id}"
@@ -265,7 +269,7 @@ def test_shop_and_assistant_can_reply_in_the_same_conversation(monkeypatch, stoc
 
 
 def test_staff_product_cards_and_stickers_round_trip():
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer, owner = session(client), session(client, "ADMIN")
         transfer = client.post(ROOT + "/me/handoff", headers=buyer, json={})
         inbox = f"{ROOT}/inbox/{transfer.json()['id']}"
@@ -289,7 +293,7 @@ def test_staff_product_cards_and_stickers_round_trip():
 
 
 def test_product_details_follow_a_shared_card_and_persist_its_link():
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer = session(client)
         assert client.post(ROOT + "/me/messages", headers=buyer, json=message(skus=["BW-26-STD"])).status_code == 200
         request = message("Bạn cho mình đọc thêm chi tiết về sản phẩm này với nhé")
@@ -302,7 +306,7 @@ def test_product_details_follow_a_shared_card_and_persist_its_link():
 
 @pytest.mark.parametrize("already_with_shop", [False, True])
 def test_yes_to_details_offer_opens_the_offered_product(already_with_shop):
-    with TestClient(app, headers={"Origin": ORIGIN}) as client:
+    with chat_client() as client:
         buyer = session(client)
         if already_with_shop:
             owner = session(client, "ADMIN")
