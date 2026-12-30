@@ -57,7 +57,7 @@ export function WorkSummary({ line }: { line: CartLine }) {
           </>
         )}
       </small>
-      <ServiceFees {...line} />
+      <ServiceFees fee={line.fee} gripFee={line.gripFee} />
     </span>
   )
 }

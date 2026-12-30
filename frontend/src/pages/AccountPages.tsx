@@ -368,7 +368,8 @@ export function OrdersPage() {
   const [edges, setEdges] = useState({ left: false, right: false })
 
   useLayoutEffect(() => {
-    const list = strip.current!
+    const list = strip.current
+    if (!list) return
     const update = () => {
       setEdges({
         left: list.scrollLeft > 1,
@@ -376,7 +377,8 @@ export function OrdersPage() {
       })
     }
     const reveal = () => {
-      const selected = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!
+      const selected = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+      if (!selected) return
       if (selected.offsetLeft < list.scrollLeft)
         list.scrollLeft = selected.offsetLeft
       else if (selected.offsetLeft + selected.offsetWidth > list.scrollLeft + list.clientWidth)
@@ -391,7 +393,7 @@ export function OrdersPage() {
       observer.disconnect()
       list.removeEventListener('scroll', update)
     }
-  }, [active, orders.length])
+  }, [active, loading, orders.length])
 
   if(loading)return <p>Đang tải đơn hàng…</p>
   function filter(status: string) {

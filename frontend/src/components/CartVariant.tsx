@@ -20,7 +20,7 @@ export function CartVariant({ line }: { line: CartLine }) {
         {line.designSummary && (
           <small style={{ display: 'block', overflowWrap: 'anywhere' }}>{line.designSummary}</small>
         )}
-        {line.designSummary && <ServiceFees {...line} />}
+        {line.designSummary && <ServiceFees fee={line.fee} gripFee={line.gripFee} />}
       </>
     )
   return (
