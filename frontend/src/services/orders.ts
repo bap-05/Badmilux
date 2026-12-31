@@ -36,6 +36,7 @@ type Item = {
   quantity: number
   unitPrice: number
   discount: number
+  giftQuantity?: number
   lineTotal: number
 }
 export type ListedOrder = {
@@ -48,6 +49,7 @@ export type ListedOrder = {
   status: string
   total: number
   items: Item[]
+  orderType?: string
   paymentMethod: string | null
   paymentStatus: string | null
 }
@@ -65,6 +67,7 @@ type Detail = ListedOrder & {
 }
 
 export function paymentLabel(order: ListedOrder) {
+  if (order.orderType === 'QUA_TANG' && order.total === 0) return 'Miễn thanh toán'
   const method =
     order.paymentMethod === 'COD'
       ? 'Thanh toán khi nhận hàng'

@@ -1,3 +1,4 @@
+import { AdminOrders } from './AdminOrders'
 import { deletePromotion, promotionError, savePromotion, useAdminPromotions } from '../services/adminPromotions'
 import { CategoryTree } from './AdminCategories'
 import { orderStatusLabels, useAdminOverview } from '../services/adminOverview'
@@ -303,7 +304,7 @@ export function DashboardPage() {
                 )}
                 {overview.recent.map((row) => (
                   <tr key={row.id}>
-                    <td>{row.code}</td>
+                    <td><Link to={'/admin/don-hang?id='+row.id}>{row.code}</Link></td>
                     <td>{row.name}</td>
                     <td>{money(Number(row.total))}</td>
                     <td>
@@ -814,6 +815,7 @@ function ResourceTable({
 export function AdminResourcePage() {
   const { resource } = useParams()
   const location = useLocation()
+  if (resource === 'don-hang') return <AdminOrders />
   if (resource === 'san-pham')
     return <ProductTable key={new URLSearchParams(location.search).get('q')} />
   if (resource === 'danh-muc') return <CategoryTree />

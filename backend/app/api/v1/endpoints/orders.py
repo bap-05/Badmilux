@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.auth import current, database, require, staff
@@ -9,7 +9,9 @@ from app.schemas.orders import (
     HistoryEntry, OrderDetail, OrderFilters, OrderPage, OrderResult, OrderVersion,
     MissingDelivery, Quote, Reorder, ReorderResult,
 )
-from app.services import order_management as management, orders
+from app.schemas.addresses import Address
+from app.services import addresses, order_management as management, orders
+from app.repositories.orders import customer_email
 
 router = APIRouter()
 Database = Annotated[Session, Depends(database)]
@@ -68,14 +70,27 @@ def reorder(order_id: OrderId, body: Reorder, db: Database, customer: Customer) 
     return management.reorder(db, order_id, int(customer["id"]), body)
 
 
+@admin.get("/customers/{customer_id}/addresses")
+def customer_addresses(customer_id: OrderId, db: Database, user: Staff) -> list[Address]:
+    customer_email(db, customer_id, lock=False, customer_only=True)
+    return addresses.list_addresses(db, customer_id)
+
+
+def check_gift_permission(body: AdminCheckout, user: dict):
+    if body.gift_reason and user["permission"] not in {"ADMIN", "ADMIN_TAM_THOI"}:
+        raise HTTPException(403, "Chỉ Admin chính hoặc Admin tạm thời được tạo đơn quà tặng.")
+
+
 @admin.post("/preview")
 def admin_preview(body: AdminCheckout, db: Database, user: Staff) -> Quote:
+    check_gift_permission(body, user)
     result, _ = orders.quote(db, body.customer_id, body)
     return result
 
 
 @admin.post("", status_code=201)
 def admin_create(body: AdminCreateOrder, db: Database, user: Staff) -> OrderResult:
+    check_gift_permission(body, user)
     return orders.create(db, int(user["id"]), body)
 
 

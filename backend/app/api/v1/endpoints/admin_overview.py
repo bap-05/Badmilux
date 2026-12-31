@@ -31,7 +31,7 @@ def overview(start: date, end: date, response: Response, db: Session = Depends(g
     totals = rows("""
         SELECT COALESCE(SUM(p.so_tien), 0) AS revenue, COUNT(*) AS paid,
                COUNT(DISTINCT CASE WHEN o.nguoi_dung_id IS NULL
-                     THEN CONCAT('email:', LOWER(TRIM(o.email_nhan)))
+                     THEN COALESCE(CONCAT('email:', LOWER(TRIM(o.email_nhan))), CONCAT('phone:', o.so_dien_thoai))
                      ELSE CONCAT('id:', o.nguoi_dung_id) END) AS customers
     """ + received)[0]
     order_period = " FROM don_hang WHERE ngay_dat >= :start AND ngay_dat < :end "
@@ -62,7 +62,7 @@ def overview(start: date, end: date, response: Response, db: Session = Depends(g
                COALESCE(sold.n, 0) AS sold, COALESCE(likes.n, 0) AS likes
         FROM san_pham s JOIN thuong_hieu b ON b.id = s.thuong_hieu_id
         LEFT JOIN (
-            SELECT v.san_pham_id, SUM(i.so_luong) AS n FROM chi_tiet_don_hang i
+            SELECT v.san_pham_id, SUM(i.so_luong - CASE WHEN i.giam_gia_moi_sp = i.don_gia THEN i.so_luong_duoc_giam ELSE 0 END) AS n FROM chi_tiet_don_hang i
             JOIN bien_the_san_pham v ON v.id = i.bien_the_id
             JOIN thanh_toan p ON p.don_hang_id = i.don_hang_id
             WHERE p.trang_thai = 'THANH_CONG' AND p.don_vi = 'VND'

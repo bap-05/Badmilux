@@ -95,9 +95,9 @@ for (const source of ['CART', 'BUY_NOW', 'STUDIO_CART', 'STUDIO_DIRECT']) {
     const submit = page.getByRole('button', { name: 'Xác nhận đơn hàng' })
     await expect(page.locator('input[name=areaCode]')).toHaveValue('00004')
     await expect(page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ })).toBeChecked()
-    await page.getByRole('radio', { name: /Stripe/ }).check()
-    await expect(page.getByRole('radio', { name: /Stripe/ })).toBeChecked()
     if (source.startsWith('STUDIO')) {
+      await page.getByRole('radio', { name: /Stripe/ }).check()
+      await expect(page.getByRole('radio', { name: /Stripe/ })).toBeChecked()
       await expect(page.locator('.order-summary .total')).toContainText('200.000')
       await expect(page.getByText('Vận chuyển', { exact: true })).toHaveCount(0)
       await expect(page.getByText(/Stripe chưa hỗ trợ/)).toBeVisible()
@@ -106,6 +106,7 @@ for (const source of ['CART', 'BUY_NOW', 'STUDIO_CART', 'STUDIO_DIRECT']) {
       await expect(submit).toBeEnabled()
       return
     }
+    await expect(page.getByRole('radio', { name: /Stripe/ })).toHaveCount(0)
     await check.check()
     await submit.click()
     await expect(page.locator('.order-summary .total')).toContainText('220.000')

@@ -5,6 +5,7 @@ import { money } from '../utils/format'
 import { OrderStatus } from './OrderStatus'
 import { Button, EmptyState } from '../components/ui'
 import { OrderActions } from './OrderActions'
+import { OrderFilters } from './OrderFilters'
 import './CustomerOrders.css'
 
 const path = '/tai-khoan/don-hang'
@@ -74,19 +75,15 @@ export function CustomerOrders() {
           <Search size={17} />
           Tìm
         </Button>
-        <select
-          aria-label="Trạng thái đơn hàng"
-          value={query.get('status') ?? ''}
-          onChange={(e) => change('status', e.target.value)}
-        >
-          <option value="">Tất cả trạng thái</option>
-          {Object.entries(orderStates).map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </select>
       </form>
+      <OrderFilters
+        active={query.get('status') ?? ''}
+        filter={(value) => change('status', value)}
+        options={[
+          { value: '', label: 'Tất cả' },
+          ...Object.entries(orderStates).map(([value, label]) => ({ value, label })),
+        ]}
+      />
       {error ? (
         <Failure error={error} reload={reload} />
       ) : !data ? (
@@ -113,6 +110,7 @@ export function CustomerOrders() {
               <div className="order-card-top">
                 <div>
                   <strong>{o.orderCode}</strong>
+                  {o.orderType === 'QUA_TANG' && <small>Đơn quà tặng</small>}
                   <small>{orderTime(o.createdAt)}</small>
                 </div>
                 <OrderStatus status={orderStates[o.status] ?? o.status} />
@@ -223,6 +221,7 @@ export function CustomerDetail({ id, back }: { id: string; back?: string }) {
               <span>
                 {money(i.unitPrice)} × {i.quantity}
               </span>
+              {!!i.giftQuantity && <p>Quà tặng · {i.giftQuantity} sản phẩm</p>}
               {i.discount > 0 && <p>Giảm {money(i.discount)}</p>}
             </div>
             <strong>{money(i.lineTotal)}</strong>

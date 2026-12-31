@@ -15,7 +15,7 @@ class CodError(Exception):
 
 def _locked_order(session: Session, order_id: int):
     order = session.execute(
-        select(orders.c.id, orders.c.nguoi_dung_id, orders.c.tong_tien, orders.c.trang_thai)
+        select(orders.c.id, orders.c.nguoi_dung_id, orders.c.tong_tien, orders.c.trang_thai, orders.c.loai_don)
         .where(orders.c.id == order_id).with_for_update()
     ).mappings().first()
     if order is None:
@@ -33,11 +33,13 @@ def _payments(session: Session, order_id: int):
     ).mappings().all()
 
 
-def create_cod(session: Session, order_id: int, *, actor_id: int):
+def create_cod(session: Session, order_id: int, *, actor_id: int | None):
     order = _locked_order(session, order_id)
     # Returning 404 avoids exposing the existence of another customer's order.
     if order["nguoi_dung_id"] != actor_id:
         raise CodError("Order not found", 404)
+    if order["loai_don"] == "QUA_TANG" and not order["tong_tien"]:
+        raise CodError("Đơn quà tặng miễn thanh toán.")
     existing = _payments(session, order_id)
     active = [p for p in existing if p["trang_thai"] in ("DANG_CHO", "THANH_CONG")]
     if len(active) == 1 and active[0]["phuong_thuc"] == "COD":

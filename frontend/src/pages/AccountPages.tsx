@@ -6,13 +6,11 @@ import { AddressFields } from '../components/AddressFields'
 import { useAddressBook } from '../stores/addresses'
 import { addressApiEnabled, addressError, addAddress, editAddress, deleteAddress, setDefaultAddress } from '../services/addresses'
 import { useCustomerOrders, labelStatus, states } from './orderFlow'
-import './OrderFilters.css'
-import { useLayoutEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
+import { OrderFilters } from './OrderFilters'
+import { useRef, useState, type FormEvent, type ChangeEvent } from 'react'
 import { Link, NavLink, Outlet, useSearchParams } from 'react-router-dom'
 import {
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Heart,
   LayoutDashboard,
   LogOut,
@@ -372,37 +370,6 @@ function DemoOrdersPage() {
   const [params, setParams] = useSearchParams()
   const active = states.find((status) => status === params.get('status')) || ''
   const visible = active ? orders.filter((order) => order.status === active) : orders
-  const strip = useRef<HTMLDivElement>(null)
-  const [edges, setEdges] = useState({ left: false, right: false })
-
-  useLayoutEffect(() => {
-    const list = strip.current
-    if (!list) return
-    const update = () => {
-      setEdges({
-        left: list.scrollLeft > 1,
-        right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1,
-      })
-    }
-    const reveal = () => {
-      const selected = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-      if (!selected) return
-      if (selected.offsetLeft < list.scrollLeft)
-        list.scrollLeft = selected.offsetLeft
-      else if (selected.offsetLeft + selected.offsetWidth > list.scrollLeft + list.clientWidth)
-        list.scrollLeft = selected.offsetLeft + selected.offsetWidth - list.clientWidth
-      update()
-    }
-    const observer = new ResizeObserver(reveal)
-    observer.observe(list)
-    list.addEventListener('scroll', update)
-    reveal()
-    return () => {
-      observer.disconnect()
-      list.removeEventListener('scroll', update)
-    }
-  }, [active, loading, orders.length])
-
   if(loading)return <p>Đang tải đơn hàng…</p>
   function filter(status: string) {
     const next = new URLSearchParams(params)
@@ -417,28 +384,10 @@ function DemoOrdersPage() {
         <h1>Những lựa chọn đã qua.</h1>
         <p>Theo dõi các đơn hàng của bạn.</p>
       </div>
-      <div className="order-filters" role="group" aria-label="Lọc theo trạng thái đơn hàng">
-        <button type="button" className="order-scroll" disabled={!edges.left}
-          aria-label="Xem trạng thái trước" onClick={() => strip.current?.scrollBy({ left: -260 })}>
-          <ChevronLeft size={18} />
-        </button>
-        <div className="order-filter-strip" ref={strip}>
-          {['', ...states].map((status) => {
-            const count = status ? orders.filter((order) => order.status === status).length : orders.length
-            return (
-              <button type="button" key={status} data-order-status={status || undefined} aria-pressed={active === status}
-                onClick={() => filter(status)}>
-                {status || 'Tất cả'}
-                {count > 0 && <span>{count}</span>}
-              </button>
-            )
-          })}
-        </div>
-        <button type="button" className="order-scroll" disabled={!edges.right}
-          aria-label="Xem trạng thái tiếp theo" onClick={() => strip.current?.scrollBy({ left: 260 })}>
-          <ChevronRight size={18} />
-        </button>
-      </div>
+      <OrderFilters active={active} filter={filter} options={['', ...states].map(status => ({
+        value: status, label: status || 'Tất cả',
+        count: status ? orders.filter(order => order.status === status).length : orders.length,
+      }))} />
       {failed&&<p role="alert">Không tải được đơn Racket Studio.</p>}
       {visible.length ? (
         visible.map((order) => (
