@@ -16,10 +16,12 @@ class ReturnPricingTest(TestCase):
         self.assertEqual([amount(item(), n) for n in range(4)], [0, 90000, 180000, 270000])
 
     def test_gift_quantities_do_not_increase_refund(self):
-        mixed = item(giam_gia_moi_sp=100000)
+        mixed = item(giam_gia_moi_sp=100000, mo_ta_bien_the={"giftQuantity": 1})
         self.assertEqual([amount(mixed, n) for n in range(4)], [0, 66667, 133333, 200000])
-        free = item(so_luong_duoc_giam=3, giam_gia_moi_sp=100000)
+        free = item(so_luong_duoc_giam=3, giam_gia_moi_sp=100000, mo_ta_bien_the={"giftQuantity": 3})
         self.assertEqual(amount(free, 3), 0)
+        with self.assertRaises(PriceMismatch):
+            amount(item(mo_ta_bien_the={"giftQuantity": 1}), 1)
 
     def test_round_once(self):
         self.assertEqual(amount(item(giam_gia_moi_sp=1), 2), 199999)
@@ -31,6 +33,10 @@ class ReturnPricingTest(TestCase):
                       gia_day=160000, gia_quan_can=50000, phi_cang_day=80000, phi_quan_can=10000,
                       trang_thai_cang_day="HOAN_THANH")
         self.assertEqual(amount(studio, 2), 2 * 4590000)
+        studio.bien_the_quan_can_id = None
+        with self.assertRaises(PriceMismatch):
+            amount(studio, 1)
+        studio.bien_the_quan_can_id = 6
         studio.gia_day = None
         with self.assertRaises(PriceMismatch):
             amount(studio, 1)

@@ -68,12 +68,34 @@
 .customer-actions [role='alert'] {
   color: #a33124;
 }
+.receipt-quantity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.receipt-quantity input {
+  width: 100%;
+  padding: 10px;
+  background: var(--surface, white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.receipt-results {
+  margin-top: 16px;
+  padding: 14px 16px 4px;
+  background: #f5f8f5;
+  border-radius: 12px;
+}
 .cancel-order {
+  scroll-margin-bottom: 96px;
   padding: 16px;
   border-radius: 12px;
   background: #f5f8f5;
 }
 .cancel-order textarea {
+  scroll-margin-bottom: 100px;
   width: 100%;
   resize: vertical;
   margin-bottom: 12px;

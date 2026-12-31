@@ -32,6 +32,7 @@ const ConversationsPage = lazy(() =>
   import('../pages/AdminPages').then((module) => ({ default: module.ConversationsPage })),
 )
 const Returns = lazy(() => import('../pages/Returns'))
+const DeliveryReports = lazy(() => import('../pages/DeliveryReports'))
 
 export function AppRoutes() {
   const location = useLocation()
@@ -89,6 +90,7 @@ export function AppRoutes() {
             <Route index element={<DashboardPage />} />
             <Route path="hoi-thoai" element={<ConversationsPage />} />
             <Route path="tra-hang" element={<Returns admin />} />
+            <Route path="xac-minh-giao-hang" element={<DeliveryReports />} />
             <Route path="tra-hang/:id" element={<Returns admin />} />
             <Route path=":resource" element={<AdminResourcePage />} />
           </Route>

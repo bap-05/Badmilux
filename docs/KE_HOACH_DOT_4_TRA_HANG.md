@@ -1,6 +1,6 @@
 # Đợt 4 · Trả hàng phía khách hàng và Admin
 
-**Nôm · 31/12/2026 · `feature/nom-order` tích hợp `origin/DEV` tại `a9fefef`**
+**Nôm · 31/12/2026 · `feature/nom-order` tích hợp `origin/DEV` tại `bcb2951` (PR #21)**
 
 Mục tiêu là hoàn tất bản thử trên MySQL riêng ngày 07/01, trước báo cáo 08/01/2027. Đây là checklist triển khai. [Mục 10 của kế hoạch tổng](KE_HOACH_NOM_GIO_HANG_DON_HANG.md#dot-4) chứa đối chiếu mã nguồn, thiết kế bảng, sơ đồ trạng thái, hợp đồng API, danh sách giao diện và ca kiểm thử.
 
@@ -21,9 +21,10 @@ Nôm phụ trách cả hai giao diện và API trả hàng. Với đơn thông t
 - [x] **Giá hoàn** · Nếu xác định được món hưởng ưu đãi, dùng đúng giá thực trả của món đó. Nếu không, lấy giá trị thực trả của dòng × lượng thực tế được chấp nhận / lượng mua. Ví dụ 3 món giá 100.000 đồng, 1 món giảm 30.000 đồng thì hoàn 90.000 đồng cho 1 món theo bình quân. Tổng hoàn không vượt thực trả.
 - [x] **Kiểm nhận** · Bắt buộc ghi lý do cho phần không được chấp nhận, kể cả hàng gửi về thiếu. Chỉ tính tiền cho phần được chấp nhận, tách số nhập kho bán lại được.
 - [x] **Trạng thái** · Chỉ khi kiểm nhận và chấp nhận toàn bộ sản phẩm trên đơn gốc mới chuyển `HOAN_THANH → HOAN_HANG`. Trả một phần, từ chối hoặc rút giữ `HOAN_THANH`. Theo dõi tiền riêng dù giao dịch chờ hoặc thất bại.
-- [ ] **Bên giao hàng** · Thống nhất nguồn số lượng khách thực nhận theo dòng. Mua 3 nhận 2 chỉ chọn tối đa 2 nếu đủ điều kiện. Kết quả xác minh không tự mở lại hạn.
+- [x] **Đợt 5** · Cửa hàng xác minh từng dòng khách báo thiếu. Khách đối chiếu kết quả và xác nhận trước khi hoàn thành. Mua 3 nhận 2 chỉ chọn tối đa 2 nếu đủ điều kiện. Kết quả xác minh không tự mở lại hạn.
 - [ ] **Chờ nhóm xác nhận** · `QUAN_LY` và `ADMIN_TAM_THOI` có được xem ảnh, xét duyệt, từ chối và kiểm nhận trả hàng không? Chưa cấp quyền khi chưa xác nhận. Chỉ `ADMIN` chính được phê duyệt hoàn tiền.
-- [ ] **Studio, Ngọc và Nam** · Chốt giá bộ vợt, vật tư đã dùng, cách nhập từng SKU và thời điểm bàn giao tiền. Không cộng khoản giao đi vào giá sản phẩm.
+- [x] **Studio** · Chỉ nhập lại vợt đủ điều kiện bán. Loại trừ phí dịch vụ và vật tư đã dùng. Dữ liệu chi phí không khớp cấu hình phải được đối chiếu lại.
+- [ ] **Nam** · Chốt thời điểm bàn giao tiền và đối soát các khoản hoàn.
 
 ## 3. Thứ tự thực hiện
 
@@ -83,11 +84,30 @@ Khi bộ Docker riêng đang chạy, dùng lệnh sau trong CMD để tạo cặ
 docker exec badmilux-cart-local-api-1 python -m scripts.returns_local_fixture
 ```
 
-Đăng nhập bằng `buyer` ở cửa sổ thường và `admin` ở cửa sổ riêng tư tại cùng địa chỉ 127.0.0.1:5180. Chọn **Đơn hàng của tôi → Trả hàng**. Sau khi gửi, vào **Admin → Trả hàng**, tìm mã đơn, mở hồ sơ và ảnh, nhập số duyệt từng dòng (0 để từ chối), rồi kiểm nhận. Tải lại trang khách để xem kết quả. Dữ liệu thử nằm trong bộ nhớ và sẽ mất khi dừng MySQL thử.
+Đăng nhập bằng `buyer` ở cửa sổ thường và `admin` ở cửa sổ riêng tư tại cùng địa chỉ 127.0.0.1:5180. Chọn **Đơn hàng của tôi → Trả hàng**. Sau khi gửi, vào **Admin → Trả hàng**, tìm mã đơn, mở hồ sơ và ảnh, chọn **1. Đồng ý** hoặc **2. Từ chối** cho từng dòng và ghi lý do cho phần từ chối, rồi kiểm nhận. Tải lại trang khách để xem kết quả. Dữ liệu thử nằm trong bộ nhớ và sẽ mất khi dừng MySQL thử.
 
 ### Hợp đồng tích hợp còn mở
 
 - [API](../backend/app/api/v1/endpoints/returns.py) nhận JSON với `requestKey`, `version`, `received: true`, `items` và `images` dạng Base64 thuần. [Bộ xử lý ảnh](../backend/app/services/return_images.py) nhận ảnh tĩnh tối đa 24 megapixel, đọc tối đa 5 MB/tệp, thu nhỏ cạnh dài về tối đa 2048 pixel và mã hóa WebP trước khi lưu vào DB. Chỉ trả ảnh sau kiểm tra quyền. Cần cân nhắc dung lượng Aiven trước triển khai.
-- [Nghiệp vụ trả hàng](../backend/app/services/returns.py) dựa vào lần xác nhận nhận của chủ đơn, khai báo của khách và số lượng mua. Hiện báo chưa nhận chỉ có thông báo cấp đơn. Nếu có báo cáo, chặn cả đơn đến khi có dữ liệu xác minh. Chưa đối chiếu tự động số thực nhận riêng từng dòng khi khách báo thiếu.
-- [Giá hoàn](../backend/app/services/return_pricing.py) làm tròn một lần đến đồng, từ nửa đồng làm tròn lên. Studio dùng cấu hình đã hoàn tất làm căn cứ loại dây, quấn cán và công ghi trên dòng. Chờ xác nhận cách nhận diện vật tư thực sự đã dùng. Kho chỉ cộng biến thể chính theo số bán lại được.
+- Bản 0019 trước đây chỉ có thông báo cấp đơn. Với báo cáo cũ, không tự tạo số lượng đã nhận từ văn bản. Bản 0020 dùng kết quả xác minh riêng theo từng dòng cho báo cáo mới, xem mục 5.
+- [Giá hoàn](../backend/app/services/return_pricing.py) làm tròn một lần đến đồng, từ nửa đồng làm tròn lên. Studio dùng cấu hình đã hoàn tất làm căn cứ loại dây, quấn cán và công ghi trên dòng. Kho chỉ cộng biến thể chính theo số bán lại được.
 - Nam đọc mã đơn, mã thanh toán, mã yêu cầu và số tiền đề nghị từ hồ sơ đã kiểm nhận. Sau khi đối soát, dịch vụ thanh toán có thể gọi nội bộ `sync_refund_result` trong giao dịch của mình với `case_id, order_id, payment_id, reference, value, status`. Dùng mã tham chiếu ổn định. Không có API công khai để tự ghi đã hoàn. Nam cần kiểm tra tổng các giao dịch ngoài module, xử lý tiền thật và kết nối kết quả. Hiện mới kiểm thử đồng bộ với dữ liệu thử.
+
+## 5. Đợt 5 · Xác minh giao hàng theo sản phẩm
+
+[Migration 0020](../backend/alembic/versions/0020_delivery_receipts.py) nối tiếp 0019. Đã áp dụng trên Aiven `badmilux_shop` ngày 31/12/2026 và kiểm tra đủ 5 khóa ngoại, ràng buộc số lượng và khóa duy nhất theo dòng đơn. Sau khi lấy mã nguồn đợt 5, chạy `docker compose up -d --build` để cập nhật ứng dụng trên máy. Không cần chạy lại migration hoặc seed. Bảng `xac_minh_giao_hang` lưu số lượng khách báo và cửa hàng xác minh theo ID dòng, ID lần giao, người xử lý, thời gian và kết luận. Giữ nguyên các bảng trả hàng. Không tự chuyển sang giao thất bại, hoàn tiền hay nhập kho khi tiếp nhận báo cáo.
+
+1. Khách vào `/tai-khoan/don-hang` khi đơn đang ở `DA_GIAO`. Bấm **Báo giao thiếu** rồi nhập số đã nhận của từng sản phẩm. Nếu chưa nhận bất cứ món nào, bấm **Chưa nhận hàng**.
+2. Tại `/admin/xac-minh-giao-hang`, Admin đối chiếu số lượng theo từng dòng. Nếu chưa giao được món nào thì giữ báo cáo mở. Khi đã có kết quả, ghi kết luận và gửi cho khách. Tạm giới hạn vai trò ở `ADMIN`. Không sửa màn hình quản lý đơn hàng thông thường.
+3. Khách tải lại trang, kiểm tra kết luận và xác nhận khi số lượng khớp. Đơn còn phải đủ điều kiện thanh toán. Nếu kết quả sai, khách liên hệ cửa hàng. Bản thử chưa hỗ trợ mở lại kết quả đã chốt.
+4. Khi đơn hoàn thành trong hạn, số lượng trả của từng sản phẩm tối đa bằng số đã xác minh. Dòng nhận 0 bị khóa. Hạn 168 giờ tính từ lần giao thành công gần nhất. Số cửa hàng nhận lại khi kiểm hàng được ghi riêng.
+
+| API dưới `/api/v1` | Nội dung |
+|---|---|
+| `POST /orders/{id}/report-missing` | Gửi `version`, `description` và `items` gồm `orderItemId`, `received` của tất cả các dòng. Bỏ `items` khi chưa nhận cả đơn. |
+| `GET /admin/delivery-reports` | Danh sách chờ xác minh, tìm theo `q` và phân trang bằng `page`. |
+| `POST /admin/orders/{id}/verify-delivery` | Gửi `version`, `items` đã đối chiếu và `conclusion`. |
+| `POST /orders/{id}/confirm-receipt` | Với báo cáo đã xác minh, gửi `version` và đúng các `items` đã được xác minh. |
+| `GET /orders/{id}/return-eligibility` | `returnableQuantity` cho từng dòng. Backend kiểm tra lại giới hạn khi gửi yêu cầu. |
+
+Đã thử nâng, hạ khi bảng trống và nâng lại migration 0020. 215 kiểm thử backend đạt trên MySQL tạm. Các ca mới kiểm tra mua 3 nhận 2, một dòng không nhận, báo trùng, sai quyền, hết hạn, hàng tặng và kiểm nhận vợt Studio. 12 kiểm thử giao diện và 2 [kiểm thử tích hợp](../frontend/cart-integration/returns.spec.ts) đạt. Các thao tác ghi dữ liệu thử đều thực hiện trên MySQL riêng. Sau triển khai, đã kiểm tra API, kết nối và đọc danh sách xác minh, trả hàng trên Aiven.

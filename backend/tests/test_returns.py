@@ -13,10 +13,10 @@ from sqlalchemy import func, insert, select, update
 from app.api.v1.endpoints import auth
 from app.db.session import SessionLocal
 from app.models.catalog import ProductVariant
-from app.models.shop import orders, order_history, payments, roles, users
+from app.models.shop import orders, order_history, order_items, payments, roles, users
 from app.services import returns
-from test_cart import buyer, variants, customer, pytestmark
-from test_orders import buy, advance, manager, ORDERS
+from test_cart import add, buyer, variants, customer, pytestmark
+from test_orders import buy, advance, manager, confirmed, ORDERS, ADMIN
 
 
 def image():
@@ -125,6 +125,31 @@ def test_inspection(completed, approved, accepted, restock):
         assert db.get(ProductVariant, variant_id).stock == 3 + restock
 
 
+def test_studio_inspection_restocks_racket_only(completed, variants):
+    client, admin, url, body, item, variant_id = completed
+    material = variants[1]
+    with SessionLocal.begin() as db:
+        db.execute(update(order_items).where(order_items.c.id == item).values(
+            bien_the_day_id=material.id, muc_cang_kg=10, mau_day="Đen", gia_day=15,
+            gia_quan_can=0, phi_cang_day=5, phi_quan_can=0, trang_thai_cang_day="HOAN_THANH",
+            mo_ta_bien_the={"designSummary": "Dây đen · 10 kg"}))
+        db.get(ProductVariant, variant_id).price = 250
+    case_id = client.post(url + "/returns", json=body).json()["id"]
+    path = "/api/v1/admin/returns/" + str(case_id)
+    assert admin.post(path + "/decision", json=action(1, items=[
+        dict(orderItemId=item, approved=2)])).is_success
+    values = dict(orderItemId=item, received=1, accepted=1, restock=1)
+    assert admin.post(path + "/inspection", json=action(2, items=[values])).status_code == 422
+    values["reason"] = "Thiếu một bộ vợt"
+    assert admin.post(path + "/inspection", json=action(2, items=[dict(values, restock=2)])).status_code == 422
+    assert admin.post(path + "/inspection", json=action(2, items=[values])).is_success
+    assert admin.get(path).json()["amount"] == 80
+    assert client.get(url).json()["status"] == "HOAN_THANH"
+    with SessionLocal() as db:
+        assert db.get(ProductVariant, variant_id).stock == 4
+        assert db.get(ProductVariant, material.id).stock == 5
+
+
 def test_deadline(completed, monkeypatch):
     client, _, url, body, *_ = completed
     with SessionLocal() as db:
@@ -134,6 +159,82 @@ def test_deadline(completed, monkeypatch):
         monkeypatch.setattr(returns, "now", lambda: stamp + timedelta(hours=168, seconds=seconds))
         assert bool(client.get(url + "/return-eligibility").json()["blocked"]) == (seconds >= 0)
     assert client.post(url + "/returns", json=body).status_code == 409
+
+
+def test_verified_partial_delivery(buyer, variants, manager, monkeypatch):
+    client, _ = buyer
+    admin, actor = manager
+    add(client, variants[0], 3)
+    cart = add(client, variants[1], 1).json()
+    payload = confirmed(client, {"source": "CART", "items": [
+        {"lineId": i["lineId"], "quantity": i["quantity"]} for i in cart["items"]]})
+    path = "/" + str(client.post(ORDERS, json=payload).json()["id"])
+    url = ORDERS + path
+    for stage in ["DA_XAC_NHAN", "DANG_DONG_GOI", "DANG_GIAO", "DA_GIAO"]:
+        assert advance(admin, path, stage).is_success
+    assert admin.post("/api/v1/payments/orders" + path + "/cod/confirm").is_success
+    order = client.get(url).json()
+    item = next(i["id"] for i in order["items"] if i["quantity"] == 3)
+    missing = next(i["id"] for i in order["items"] if i["quantity"] == 1)
+    version = order["version"]
+    deadline = client.get(url + "/return-eligibility").json()["expiresAt"]
+    report = dict(version=version, description="Thiếu hai sản phẩm")
+    line = dict(orderItemId=item, received=2)
+    absent = dict(orderItemId=missing, received=0)
+    for bad in [[line], [line, line], [dict(line, received=4), absent],
+                [dict(line, received=3), dict(absent, received=1)],
+                [dict(line, orderItemId=item + 100), absent], [dict(line, received=-1), absent]]:
+        assert client.post(url + "/report-missing", json=dict(report, items=bad)).status_code == 422
+    for _ in range(2):
+        assert client.post(url + "/report-missing", json=dict(report, items=[line, absent])).status_code == 204
+    pending = client.get(url).json()
+    assert sorted(i["reportedReceived"] for i in pending["items"]) == [0, 2]
+    assert "HOAN_THANH" not in pending["allowedActions"]
+    consent = dict(version=version, items=[absent, line])
+    assert client.post(url + "/confirm-receipt", json=consent).status_code == 409
+    verify = ADMIN + path + "/verify-delivery"
+    decision = dict(consent, conclusion="Đã đối chiếu với bên giao hàng")
+    assert client.post(verify, json=decision).status_code == 403
+    assert admin.post(verify, json=decision).status_code == 403
+    queue = "/api/v1/admin/delivery-reports"
+    assert client.get(queue).status_code == 403
+    assert admin.get(queue).status_code == 403
+    with SessionLocal.begin() as db:
+        role = db.scalar(select(roles.c.id).where(roles.c.ten_vai_tro == "ADMIN"))
+        if not role:
+            role = db.execute(insert(roles).values(ten_vai_tro="ADMIN")).lastrowid
+        db.execute(update(users).where(users.c.id == actor).values(vai_tro_id=role))
+    match = dict(q=order["orderCode"])
+    waiting = admin.get(queue, params=match).json()["items"]
+    assert len(waiting) == 1 and sorted(i["reported"] for i in waiting[0]["items"]) == [0, 2]
+    assert admin.post(verify, json=dict(decision, version=version-1)).status_code == 409
+    assert admin.post(verify, json=dict(decision, items=[dict(line, received=0), absent])).status_code == 422
+    assert admin.post(verify, json=decision).status_code == 204
+    assert admin.post(verify, json=decision).status_code == 204
+    assert admin.post(verify, json=dict(decision, items=[dict(line, received=3), absent])).status_code == 409
+    assert not admin.get(queue, params=match).json()["items"]
+    assert client.get(url).json()["deliveryConclusion"] == decision["conclusion"]
+    assert sorted(i["verifiedReceived"] for i in client.get(ORDERS).json()["items"][0]["items"]) == [0, 2]
+    assert client.post(url + "/confirm-receipt", json=dict(version=version)).status_code == 409
+    assert client.post(url + "/confirm-receipt", json=dict(consent, items=[dict(line, received=3), absent])).status_code == 409
+    assert client.post(url + "/confirm-receipt", json=consent).is_success
+    assert "REQUEST_RETURN" in client.get(url).json()["allowedActions"]
+    eligible = client.get(url + "/return-eligibility").json()
+    assert eligible["expiresAt"] == deadline
+    assert {i["orderItemId"]: i["returnableQuantity"] for i in eligible["items"]} == {item: 2, missing: 0}
+    assert not eligible["requests"]
+    claim = action(eligible["version"], received=True, images=[image()])
+    assert client.post(url + "/returns", json=dict(claim, items=[
+        dict(orderItemId=missing, quantity=1, reason="HANG_LOI")])).status_code == 422
+    for n, expected in [(3, 422), (2, 201)]:
+        result = client.post(url + "/returns", json=dict(claim, items=[
+            dict(orderItemId=item, quantity=n, reason="HANG_LOI")]))
+        assert result.status_code == expected, result.text
+    assert client.post("/api/v1/returns/" + str(result.json()["id"]) + "/withdraw", json=action(1)).is_success
+    stamp = returns.now() + timedelta(days=8)
+    monkeypatch.setattr(returns, "now", lambda: stamp)
+    assert client.post(url + "/returns", json=dict(claim, requestKey=str(uuid4()), items=[
+        dict(orderItemId=item, quantity=1, reason="HANG_LOI")])).status_code == 409
 
 
 def test_concurrent_requests(completed):

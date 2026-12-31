@@ -26,6 +26,8 @@ export type Product = {
   name: string
   design: string | null
   quantity: number
+  giftQuantity?: number
+  returnableQuantity?: number
 }
 export type Summary = { id: number; status: string; createdAt: string }
 export type Eligibility = {

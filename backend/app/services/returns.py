@@ -10,6 +10,7 @@ from app.models.shop import inventory_history, order_history, orders
 from app.repositories import orders as repo, returns as records
 from app.schemas.returns import Action, Decision, Inspection, Submit
 from app.services.order_management import order_link, reported_links, return_window
+from app.services import delivery_receipts as delivery
 from app.services.order_stock import lock_skus
 from app.services.return_images import sanitize
 from app.services.return_pricing import PriceMismatch, amount, check_cap, net
@@ -30,6 +31,7 @@ def require(condition, message, code=409):
 
 def product(row):
     return dict(orderItemId=row.id, sku=row.ma_sku, name=row.ten_san_pham,
+                giftQuantity=row.mo_ta_bien_the.get("giftQuantity", 0),
                 design=row.mo_ta_bien_the.get("designSummary"), quantity=row.so_luong)
 
 
@@ -45,13 +47,21 @@ def context(db, order, previous, lock=False):
     last = changes[-1] if changes else None
     items = repo.items(db, order.id, lock=lock)
     payment = repo.payment_records(db, [order.id], lock=lock).get(order.id)
-    reported = order_link(order) in reported_links(db, [order], lock=lock)
-    deadline, blocked = return_window(order, payment, changes, reported, now())
+    receipts = delivery.by_order(db, [order.id], lock=lock)[order.id]
+    reported = bool(receipts) or order_link(order) in reported_links(db, [order], lock=lock)
+    unresolved = reported and (not delivery.verified(receipts) or set(receipts) != {i.id for i in items})
+    deadline, blocked = return_window(order, payment, changes, unresolved, now())
     if previous and previous[0].trang_thai != "DA_RUT":
         blocked = "Đơn đã có yêu cầu trả hàng. Vui lòng xem kết quả bên dưới."
+    products = []
+    for item in items:
+        limit = 0 if blocked else item.so_luong
+        if limit and receipts:
+            limit = min(limit, receipts[item.id].da_xac_minh)
+        products.append(dict(**product(item), returnableQuantity=limit))
     return dict(orderCode=order.ma_don_hang, version=last.id if last else 0,
-                expiresAt=iso(deadline), blocked=blocked, items=[product(r) for r in items],
-                requests=[summary(r) for r in previous]), items, payment, deadline
+                expiresAt=iso(deadline), blocked=blocked, items=products,
+                requests=[summary(r) for r in previous]), payment, deadline
 
 
 def eligibility(db, order_id, owner):
@@ -78,11 +88,11 @@ def submit(db, order_id, owner, body: Submit):
         if row.khoa_gui == key:
             require(row.noi_dung_bam == fingerprint, "Khóa gửi đã dùng cho nội dung khác.")
             return dict(id=row.id)
-    data, items, payment, deadline = context(db, order, previous, lock=True)
+    data, payment, deadline = context(db, order, previous, lock=True)
     if data["blocked"]:
         raise HTTPException(409, data["blocked"])
     require(data["version"] == body.version, "Đơn hàng đã thay đổi.")
-    bought = {r.id: r.so_luong for r in items}
+    bought = {r["orderItemId"]: r["returnableQuantity"] for r in data["items"]}
     require(all(line.quantity <= bought.get(i, 0) for i, line in requested.items()),
             "Sản phẩm hoặc số lượng không hợp lệ.", 422)
     stamp = now()

@@ -6,6 +6,10 @@ class PriceMismatch(ValueError):
 
 
 def net(row):
+    # Admin orders record free units both in the snapshot and as a 100% item discount.
+    gifted = (getattr(row, "mo_ta_bien_the", None) or {}).get("giftQuantity", 0)
+    if gifted and (gifted != row.so_luong_duoc_giam or row.giam_gia_moi_sp != row.don_gia):
+        raise PriceMismatch("Cần đối chiếu số lượng và giá trị quà tặng.")
     return row.don_gia * row.so_luong - row.giam_gia_moi_sp * row.so_luong_duoc_giam
 
 
@@ -19,6 +23,9 @@ def amount(row, quantity):
     if row.bien_the_day_id or row.bien_the_quan_can_id:
         if row.trang_thai_cang_day != "HOAN_THANH" or any(c is None or c < 0 for c in costs):
             raise PriceMismatch("Cần đối chiếu phí và vật tư Studio.")
+        if ((not row.bien_the_day_id and (row.gia_day or row.phi_cang_day))
+                or (not row.bien_the_quan_can_id and (row.gia_quan_can or row.phi_quan_can))):
+            raise PriceMismatch("Phí Studio không khớp vật tư trên đơn.")
     elif any(costs):
         raise PriceMismatch("Dữ liệu phụ phí không khớp cấu hình.")
     refundable = net(row) - sum(c or 0 for c in costs) * row.so_luong

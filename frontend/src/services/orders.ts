@@ -37,12 +37,15 @@ type Item = {
   unitPrice: number
   discount: number
   giftQuantity?: number
+  reportedReceived?: number | null
+  verifiedReceived?: number | null
   lineTotal: number
 }
 export type ListedOrder = {
   version: number
   allowedActions: string[]
   deliveryReported?: boolean
+  deliveryConclusion?: string | null
   id: number
   orderCode: string
   createdAt: string
@@ -151,16 +154,29 @@ export function cancelOrder(order: ListedOrder, reason: string) {
   return api.post('/orders/' + order.id + '/cancel', { version: order.version, reason }, config)
 }
 
-export function reportMissing(order: ListedOrder, description: string) {
+export function reportMissing(
+  order: ListedOrder,
+  description: string,
+  received?: Record<number, number>,
+) {
+  const items =
+    received && order.items.map((i) => ({ orderItemId: i.id, received: received[i.id] }))
   return api.post(
     '/orders/' + order.id + '/report-missing',
-    { version: order.version, description },
+    { version: order.version, description, items },
     config,
   )
 }
 
 export function confirmReceipt(order: ListedOrder) {
-  return api.post('/orders/' + order.id + '/confirm-receipt', { version: order.version }, config)
+  const items = order.items.some((i) => i.verifiedReceived != null)
+    ? order.items.map((i) => ({ orderItemId: i.id, received: i.verifiedReceived }))
+    : undefined
+  return api.post(
+    '/orders/' + order.id + '/confirm-receipt',
+    { version: order.version, items },
+    config,
+  )
 }
 
 export type ReorderResult = {
