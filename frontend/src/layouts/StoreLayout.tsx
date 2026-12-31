@@ -416,14 +416,8 @@ function CartDrawer() {
           <div className="drawer-summary">
             <div aria-live="polite">
               <span>Tạm tính</span>
-              <strong>{money(summary.subtotal)}</strong>
+              <strong>{money(summary.total)}</strong>
             </div>
-            {summary.shipping > 0 && (
-              <small>
-                Phí giao hàng dự kiến {money(summary.shipping)} · Tổng dự kiến{' '}
-                {money(summary.total)}
-              </small>
-            )}
             <Link className="btn btn-primary" to="/gio-hang" onClick={() => setCartOpen(false)}>
               Xem giỏ hàng
             </Link>

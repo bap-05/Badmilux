@@ -66,10 +66,8 @@ export function cartSummary(cart: CartEntry[]) {
   const rows = cartRows(cart)
   // Allocate limited promotions to the checkout selection only, in cart order.
   const selected = rows.filter((row) => row.checked).map((row) => row.line)
-  const { items, total: subtotal } = priceCart(selected)
+  const { items, total } = priceCart(selected)
   const priced = new Map(items.map((item) => [item.key, item]))
-  const studio = items.some((item) => item.designSummary)
-  const shipping = studio && subtotal < 2_000_000 ? 30_000 : 0
   return {
     rows: rows.map((row) => ({
       ...row,
@@ -78,9 +76,7 @@ export function cartSummary(cart: CartEntry[]) {
     items,
     eligibleCount: rows.filter((row) => row.eligible).length,
     selectedQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
-    subtotal,
-    shipping,
-    total: subtotal + shipping,
+    total,
   }
 }
 

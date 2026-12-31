@@ -98,6 +98,8 @@ for (const source of ['CART', 'BUY_NOW', 'STUDIO_CART', 'STUDIO_DIRECT']) {
     await page.getByRole('radio', { name: /Stripe/ }).check()
     await expect(page.getByRole('radio', { name: /Stripe/ })).toBeChecked()
     if (source.startsWith('STUDIO')) {
+      await expect(page.locator('.order-summary .total')).toContainText('200.000')
+      await expect(page.getByText('Vận chuyển', { exact: true })).toHaveCount(0)
       await expect(page.getByText(/Stripe chưa hỗ trợ/)).toBeVisible()
       await expect(submit).toBeDisabled()
       await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).check()

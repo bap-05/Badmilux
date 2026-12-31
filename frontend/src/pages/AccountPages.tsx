@@ -498,7 +498,7 @@ export function ContactPage() {
               {
                 id: 'giao-hang',
                 title: 'Giao hàng & đổi trả',
-                body: "Phí vận chuyển được hiển thị khi thanh toán. Liên hệ Badmilux để được hướng dẫn về giao hàng và đổi trả.",
+                body: "Badmilux miễn phí giao hàng cho mọi đơn đặt trên website. Liên hệ Badmilux để được hướng dẫn về giao hàng và đổi trả.",
               },
               {
                 id: 'bao-hanh',
