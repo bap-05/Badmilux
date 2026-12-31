@@ -24,6 +24,7 @@ class StripeTestSettings(BaseSettings):
         env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
     )
     stripe_test_enabled: bool = False
+    stripe_shop_enabled: bool = False
     stripe_order_test_enabled: bool = False
     stripe_secret_key: SecretStr = SecretStr("")
     stripe_webhook_secret: SecretStr = SecretStr("")

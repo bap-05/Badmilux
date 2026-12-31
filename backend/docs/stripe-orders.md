@@ -1,6 +1,18 @@
-# Stripe test với đơn hàng trong database riêng
+# Stripe Checkout cho đơn hàng Badmilux
 
-Backend sử dụng đơn hàng và số tiền trong SQL, nhưng ở giai đoạn này **chỉ hỗ trợ Stripe test với database thử cục bộ**. API mặc định bị tắt và từ chối database Aiven, để giao dịch test không đánh dấu đơn bán hàng thật là đã thanh toán.
+Khi khách chọn thẻ, checkout giỏ hàng, mua ngay và Racket Studio đều tạo đơn trong database của ứng dụng. Số tiền lấy từ đơn hàng, tính bằng VND. Stripe Sandbox xử lý giao dịch thử. Một webhook thành công sẽ ghi trạng thái đã thanh toán vào database này và đơn có thể xuất hiện trong báo cáo doanh thu.
+
+## Chạy cùng frontend và MySQL của dự án
+
+Trong `backend/.env`, cấu hình `STRIPE_TEST_ENABLED=true`, `STRIPE_SHOP_ENABLED=true`, khóa `STRIPE_SECRET_KEY` của sandbox, `STRIPE_WEBHOOK_SECRET` và `FRONTEND_URL` (mặc định `http://localhost:5173`). Trong quản trị, mở **Thanh toán** và công bố Stripe. Frontend cần chạy ở chế độ API.
+
+Khi chạy FastAPI tại cổng 8000, mở PowerShell trong thư mục `backend` và duy trì tiến trình sau trong lúc thử thanh toán.
+
+```powershell
+.\.stripe-test\tools\stripe.exe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated,refund.failed --forward-to http://127.0.0.1:8000/api/v1/payments/stripe/webhook
+```
+
+Dùng signing secret do listener cung cấp trong cấu hình webhook của backend. Sau khi quay về trang chi tiết đơn, khách thấy trạng thái từ database và có thể tiếp tục thanh toán đơn đang chờ.
 
 ## API cho frontend
 
@@ -36,7 +48,3 @@ Trong terminal khác, dùng Stripe CLI chuyển tiếp tới webhook của serve
 CLI phải dùng cùng sandbox và signing secret như `STRIPE_WEBHOOK_SECRET` trong `backend/.env`. Không chia sẻ secret. Nếu dùng đồng thời backend chính và backend test, nên mở trình duyệt ở hồ sơ riêng: cookie được chia sẻ giữa các cổng trên cùng host.
 
 Mở `http://127.0.0.1:8010/docs`, dùng API `/auth/login` để đăng nhập với tài khoản test, sau đó gọi API checkout bằng ID đơn test. Mở `checkout_url`, dùng thẻ thử của Stripe và kiểm tra GET status. Không dùng URL chuyển hướng như bằng chứng thanh toán.
-
-## Giới hạn
-
-Chưa có kết nối frontend hay quy trình tạo đơn hoàn chỉnh; chưa hỗ trợ khách vãng lai. Chưa có xử lý giữ/trừ/hoàn kho, hoàn tiền, gửi email đơn hàng hoặc giao dịch live. Trước khi triển khai thật cần thiết kế tách môi trường Stripe và dữ liệu, xác thực, đối soát, xử lý tồn kho và kiểm thử đồng thời trên MySQL. Kiểm thử SQLite không chứng minh được hành vi khóa của MySQL. Database Aiven có phiên bản `0014_studio_fees` chưa có trong nhánh DEV khi kiểm tra trước đó; không chạy migration thử trên Aiven.

@@ -68,6 +68,7 @@ export const test = base.extend<{ serviceFixtures: void }>({
         if (path === '/auth/team/people')
           return json({ people: [identity], total: 1, page: 1, pages: 1 })
         if (path === '/admin/products/options') return json({ categories: [], brands: [] })
+        if (path === '/admin/email') return json([{ id: '1', subject: 'Th? ki?m th?', to: 'buyer@example.test', date: '2026-12-30T12:00:00Z' }])
         if (path === '/admin/overview')
           return json({
             revenue: 4000000,

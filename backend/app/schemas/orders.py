@@ -60,7 +60,7 @@ class Confirmation(OrderModel):
 
 
 class CreateOrder(Checkout, Confirmation):
-    pass
+    payment_method: Literal["COD", "STRIPE"] = "COD"
 
 
 class AdminSelection(Selection):
@@ -226,6 +226,7 @@ class OrderSummary(OrderResult):
     name: str
     customer_id: int | None
     payment_method: str | None
+    refund_status: str | None = None
     payment_status: str | None
     allowed_actions: list[str]
     order_type: str = "BAN_HANG"

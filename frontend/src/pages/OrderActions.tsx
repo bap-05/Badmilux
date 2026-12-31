@@ -93,6 +93,7 @@ export function OrderActions({
       if (cancel) await cancelOrder(order, reason!.trim())
       else if (report) await reportMissing(order, description!.trim(), received)
       else await confirmReceipt(order)
+      if (cancel) setReason(null)
       notify(
         report
           ? 'Đã gửi báo cáo cho cửa hàng.'
@@ -319,7 +320,7 @@ export function OrderActions({
             />
           </label>
           {order.paymentStatus === 'THANH_CONG' && (
-            <p>Khoản đã thanh toán sẽ cần được xử lý hoàn tiền riêng.</p>
+            <p>{order.paymentMethod === 'STRIPE' ? 'Sau khi hủy, quản trị sẽ nhận yêu cầu duyệt hoàn tiền về thẻ của bạn.' : 'Khoản đã thanh toán sẽ cần được xử lý hoàn tiền riêng.'}</p>
           )}
           <div className="customer-buttons">
             <Button

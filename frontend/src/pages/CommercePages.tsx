@@ -20,10 +20,10 @@ import { refreshCart, useCart } from '../stores/cart'
 import { cartApiEnabled } from '../services/cart'
 import { useState, type FormEvent } from 'react'
 import { useOrder } from '../services/orders'
-import { Link, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import type { Design } from '../services/cart'
 import { isAxiosError } from 'axios'
-import { usePreview, createOrder, checkoutError, type Selection } from '../services/checkout'
+import { usePreview, createOrder, openStripeCheckout, checkoutError, type Selection } from '../services/checkout'
 import { Check, CheckCircle2, MapPin, ShoppingBag, Trash2 } from 'lucide-react'
 import { products } from '../mocks/catalog'
 import { ProductArt } from '../components/ProductArt'
@@ -137,6 +137,7 @@ type StudioBuy = {
 }
 
 function CustomerCheckout({ build }: { build?: StudioBuy }) {
+  const navigate = useNavigate()
   const [paymentResult, setPaymentResult] = useState('success')
   const [paymentError, setPaymentError] = useState('')
   const [completedOrderId, setCompletedOrderId] = useState('')
@@ -144,7 +145,7 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
   const { addresses, loading, error, reload } = useAddressBook()
   const { cart, status } = useCart()
   const methods = usePaymentMethods()
-  const cardPublished = methods.data?.stripe && !methods.isError
+  const cardPublished = methods.data?.stripeAvailable && !methods.isError
   const [requestedPayment, setPayment] = useState('cod'),
     [selection, setAddressId] = useState<string>()
   const addressId = selection ?? addresses.find((item) => item.isDefault)?.id ?? 'new'
@@ -157,9 +158,15 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
   const direct = !!build || (cartApiEnabled && params.has('variantId'))
   const studio = !!build || (cartApiEnabled && !direct && items.some((i) => i.designSummary))
   const regular = cartApiEnabled && !studio
-  const payment = cardPublished && !regular ? requestedPayment : 'cod'
-  // Studio checkout currently creates a COD record unconditionally.
-  const studioCard = studio && payment === 'card'
+  const payment = requestedPayment
+  const method = payment === 'card' ? 'STRIPE' : 'COD'
+  async function continueToStripe(orderId: number) {
+    try {
+      await openStripeCheckout(orderId)
+    } catch {
+      navigate(`/tai-khoan/don-hang/${orderId}?stripe=retry`, { replace: true })
+    }
+  }
   const selectionBody: Selection | null = !regular
     ? null
     : direct
@@ -191,7 +198,12 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
       }
       sending(true)
       try {
-        const receipt = await createOrder(selectionBody, preview.quote, key, data)
+        const receipt = await createOrder(selectionBody, preview.quote, key, data, method)
+        if (method === 'STRIPE') {
+          if (!direct) void refreshCart()
+          await continueToStripe(receipt.id)
+          return
+        }
         setCompletedOrderId(String(receipt.id))
         if (!direct) void refreshCart()
       } catch (error) {
@@ -202,7 +214,7 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
       return
     }
     if (studio) {
-      if (busy || studioCard) return
+      if (busy) return
       sending(true)
       const data = new FormData(form)
       try {
@@ -210,6 +222,7 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
           '/studio/checkout',
           {
             key,
+            paymentMethod: method,
             ...(build
               ? { direct: build.direct }
               : {
@@ -226,6 +239,11 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
           },
           { withCredentials: true, timeout: 20000 },
         )
+        if (method === 'STRIPE') {
+          if (!build) void refreshCart()
+          await continueToStripe(response.data.orderId)
+          return
+        }
         setCompletedOrderId(response.data.id)
         if (!build) void refreshCart()
       } catch (e) {
@@ -384,16 +402,11 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
           </section>
           <section className="form-panel">
             <h2>Phương thức thanh toán</h2>
-            {regular && (
-              <p className="muted">
-                Bạn thanh toán khi nhận hàng.
-              </p>
-            )}
             {[
               ['cod', 'Thanh toán khi nhận hàng', 'thanh toán bằng tiền mặt'],
               ['card', 'Thẻ ngân hàng · Stripe', 'Không nhập thông tin thẻ tại đây'],
             ]
-              .filter(([value]) => value === 'cod' || (!regular && cardPublished))
+              .filter(([value]) => value === 'cod' || cardPublished)
               .map(([value, title, description]) => (
                 <label
                   className={`payment-option ${payment === value ? 'selected' : ''}`}
@@ -507,18 +520,12 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
             />
             <span>Tôi đã kiểm tra sản phẩm và thông tin nhận hàng.</span>
           </label>
-          {studioCard && (
-            <p role="status">
-              Stripe chưa hỗ trợ đơn có thiết kế Racket Studio. Vui lòng chọn thanh toán khi nhận
-              hàng để tiếp tục.
-            </p>
-          )}
           <Button
             className="full-width"
             type="submit"
             disabled={
               busy ||
-              studioCard ||
+              (payment === 'card' && !cardPublished) ||
               (regular && (!preview.quote || loading)) ||
               (!direct && status !== 'ready')
             }

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 
-type PaymentMethods = { cod: boolean; stripe: boolean }
+type PaymentMethods = { cod: boolean; stripe: boolean; stripeAvailable?: boolean }
 const key = ['payment-methods']
 export function usePaymentMethods() {
   return useQuery({

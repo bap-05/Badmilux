@@ -130,6 +130,8 @@ test('Hủy đơn cần lý do, gửi phiên bản và tải lại trạng thái
   await page.getByLabel('Lý do hủy đơn').fill('  Sai địa chỉ ')
   await confirm.click()
   await expect(page.locator('.order-status')).toHaveText('Đã hủy')
+  await expect(page.getByLabel('Lý do hủy đơn')).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
   expect(payload).toEqual({ version: 2, reason: 'Sai địa chỉ' })
   await expect(page.getByRole('button', { name: 'Hủy đơn hàng' })).toHaveCount(0)
 })

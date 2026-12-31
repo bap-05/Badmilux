@@ -1,3 +1,4 @@
+from app.api.v1.endpoints.admin_email import router as email_admin_router
 from app.api.v1.endpoints.admin_banner import router as banner_router
 from app.api.v1.endpoints.payment_methods import router as payment_methods_router
 from app.api.v1.endpoints.admin_promotions import router as promotions_router
@@ -28,6 +29,7 @@ from app.api.v1.endpoints.team_security import router as security_router
 from fastapi import APIRouter, Depends
 
 router = APIRouter()
+router.include_router(email_admin_router, prefix="/admin/email", tags=["admin email"])
 router.include_router(banner_router, prefix="/admin/banner", tags=["admin banner"])
 router.include_router(payment_methods_router, tags=["payment methods"])
 router.include_router(promotions_router, prefix="/admin/promotions", tags=["admin promotions"])

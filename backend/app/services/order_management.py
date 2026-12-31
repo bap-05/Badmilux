@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from fastapi import HTTPException
+from app.services.cancel_refunds import request_review
 from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
@@ -140,6 +141,7 @@ def summary(order, payment, events, admin: bool, reports, returns, receipts):
         order_type=order.loai_don, id=order.id, customer_id=order.nguoi_dung_id, name=order.ten_nguoi_nhan,
         order_code=order.ma_don_hang, status=order.trang_thai, total=order.tong_tien,
         created_at=order.ngay_dat.replace(tzinfo=UTC),
+        refund_status=(payment.refund_review or "REFUND_REVIEW") if payment and order.trang_thai == "DA_HUY" and payment.phuong_thuc == "STRIPE" and payment.trang_thai == "THANH_CONG" else None,
         payment_status=payment.trang_thai if payment else None,
         payment_method=payment.phuong_thuc if payment else None,
         version=events[-1].id if events else 0, allowed_actions=allowed, delivery_reported=reported,
@@ -219,6 +221,8 @@ def change_status(
     if target in {"DA_HUY", "GIAO_THAT_BAI"} and not reason:
         raise HTTPException(422, "Cần ghi lý do hủy đơn hoặc giao thất bại.")
     now = datetime.now(UTC).replace(tzinfo=None)
+    if target == "DA_HUY":
+        request_review(db, order_id, order.ma_don_hang)
     if target in {"DA_HUY", "DA_XAC_NHAN", "DANG_GIAO", "HOAN_HANG"}:
         lines = repo.items(db, order_id, lock=True)
         if target == "DANG_GIAO":

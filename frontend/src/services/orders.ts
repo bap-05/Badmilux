@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useShop } from '../stores/shop'
 import { api } from './api'
@@ -53,6 +53,7 @@ export type ListedOrder = {
   total: number
   items: Item[]
   orderType?: string
+  refundStatus?: string | null
   paymentMethod: string | null
   paymentStatus: string | null
 }
@@ -77,6 +78,13 @@ export function paymentLabel(order: ListedOrder) {
       : order.paymentMethod === 'STRIPE'
         ? 'Thẻ ngân hàng · Stripe'
         : order.paymentMethod
+  const refundLabels: Record<string, string> = {
+    REFUND_REVIEW: 'Chờ quản trị duyệt hoàn tiền',
+    REFUND_DENIED: 'Đã từ chối hoàn tiền',
+    REFUND_PENDING: 'Đã duyệt · Đang chờ Stripe xác nhận',
+    REFUND_FAILED: 'Hoàn tiền thất bại',
+  }
+  if (order.refundStatus) return [method, refundLabels[order.refundStatus]].join(' · ')
   const status = order.paymentStatus && (paymentStates[order.paymentStatus] ?? order.paymentStatus)
   return [method, status].filter(Boolean).join(' · ') || 'Chưa có thông tin thanh toán'
 }
@@ -131,14 +139,12 @@ function useRead<T>(key: string, load: (key: string, signal: AbortSignal) => Pro
       })
     return () => c.abort()
   }, [owner, key, retry, load])
+  const reload = useCallback(() => setRetry((n) => n + 1), [])
   const current = result?.owner === owner && result?.key === key ? result : undefined
   return {
     data: current?.data,
     error: current?.error,
-    reload: () => {
-      setResult(undefined)
-      setRetry((n) => n + 1)
-    },
+    reload,
   }
 }
 export function useOrders(params: URLSearchParams) {

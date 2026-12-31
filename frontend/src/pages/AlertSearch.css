@@ -26,3 +26,6 @@
   white-space: nowrap;
   color: var(--line);
 }
+.email-refresh {
+  margin: 12px 0 16px;
+}
