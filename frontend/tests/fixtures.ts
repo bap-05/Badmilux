@@ -55,7 +55,7 @@ export const test = base.extend<{ serviceFixtures: void }>({
         if (path === '/admin/payment-methods/stripe')
           stripe = route.request().postDataJSON().enabled
         if (['/admin/payment-methods/stripe', '/payments/methods'].includes(path))
-          return json({ cod: true, stripe })
+          return json({ cod: true, stripe, stripeAvailable: stripe })
         if (path === '/auth/team' && identity?.role === 'admin')
           return json({
             people: [identity],

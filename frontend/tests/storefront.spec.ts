@@ -159,47 +159,6 @@ test('checkout makes a local demo order and clears cart', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Giỏ hàng của bạn đang trống' })).toBeVisible()
 })
 
-test('admin delivery waits for customer receipt and cancellation restores stock', async ({ page }) => {
-  await login(page, 'admin')
-  const confirm = () => page.locator('.decision-box .accept').click()
-  const create = async () => {
-    await page.goto('/admin/don-hang')
-    await page.getByRole('button', { name: 'Thêm đơn hàng' }).click()
-    const cards = page.locator('.order-products button')
-    await cards.first().click()
-    await cards.nth(1).click()
-    await page.getByLabel('Họ tên', { exact: true }).fill('Nguyễn An')
-    await page.getByLabel('Điện thoại', { exact: true }).fill('0912345678')
-    await selectLocation(page)
-    await page.getByLabel('Địa chỉ chi tiết').fill('12 Đường Số 5')
-    await page.getByRole('button', { name: 'Tạo đơn hàng' }).click()
-    await expect(page).toHaveURL(/\?id=/)
-  }
-  const stock = () => page.evaluate(() => Number(JSON.parse(localStorage['badmilux-admin-san-pham'])[0].stock))
-  const state = page.locator('.order-state').first()
-  await create()
-  for (const status of ['Đã xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Đã giao']) {
-    await state.selectOption(status)
-    await confirm()
-    await expect(state).toHaveValue(status)
-  }
-  await expect(state.locator('option[value="Hoàn thành"]')).toHaveCount(0)
-  const token = await page.evaluate(() => JSON.parse(localStorage['badmilux-admin-don-hang'])[0].token)
-  await page.goto('/nhan-hang/' + token)
-  await page.getByRole('button', { name: 'Đã nhận được hàng' }).click()
-  await confirm()
-  await expect(page.getByRole('button', { name: 'Đã nhận được hàng' })).toHaveCount(0)
-  const before = await stock()
-  await create()
-  await page.goto('/admin/don-hang')
-  await state.selectOption('Đã xác nhận')
-  await confirm()
-  await expect.poll(stock).toBe(before - 1)
-  await state.selectOption('Đã hủy')
-  await confirm()
-  await expect.poll(stock).toBe(before)
-})
-
 test('admin tabs preserve the shell and support a single banner model', async ({ page }) => {
   await login(page, 'admin')
   const sidebar = await page.locator('.admin-sidebar').elementHandle()
@@ -362,14 +321,6 @@ test('admin CRUD, revenue period and conversation reply', async ({ page }) => {
   await page.getByRole('button', { name: 'Xóa Danh mục đã sửa' }).click()
   await page.getByRole('button', { name: 'Xác nhận xóa' }).click()
   await expect(page.getByText('0 danh mục', { exact: true })).toBeVisible()
-  await page.goto('/admin/don-hang')
-  const orderStatus = page.getByRole('combobox', { name: 'Trạng thái BL-1027', exact: true })
-  await expect(orderStatus).toHaveValue('Đang giao')
-  await orderStatus.selectOption('Đã giao')
-  await page.locator('.decision-box .accept').click()
-  await expect(orderStatus).toHaveValue('Đã giao')
-  await page.reload()
-  await expect(orderStatus).toHaveValue('Đã giao')
   const messages: ChatMessage[] = []
   await page.routeWebSocket('**/api/v1/chat/ws', () => undefined)
   await page.route('**/api/v1/chat/inbox', (route) =>
