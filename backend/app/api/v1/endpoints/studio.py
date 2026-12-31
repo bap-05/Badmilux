@@ -252,7 +252,6 @@ def checkout(body: Checkout, db: DB, user: Customer):
             )
         )
     code = "BL-RS-" + uuid4().hex[:12].upper()
-    shipping = 0 if subtotal >= 2000000 else 30000
     oid = db.execute(
         insert(orders).values(
             nguoi_dung_id=uid,
@@ -263,8 +262,8 @@ def checkout(body: Checkout, db: DB, user: Customer):
             dia_chi_giao_hang=body.address,
             email_nhan=user["email"],
             tien_hang=subtotal,
-            phi_van_chuyen=shipping,
-            tong_tien=subtotal + shipping,
+            phi_van_chuyen=0,
+            tong_tien=subtotal,
             ghi_chu=body.note,
             trang_thai="CHO_XAC_NHAN",
             ngay_dat=now(),

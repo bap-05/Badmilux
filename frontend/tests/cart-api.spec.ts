@@ -110,6 +110,9 @@ test('API: ghép dây vào đúng vợt và kiểm tra mức căng', async ({ pa
   await dialog.getByText('Xác nhận ghép 1 bộ').click()
   await expect(page.locator('.cart-line')).toHaveCount(1)
   await expect(page.locator('.cart-line')).toContainText('Dây thử 10.5 kg')
+  await page.getByRole('checkbox', { name: /Chọn Vợt/ }).check()
+  await expect(page.locator('.order-summary .total')).toContainText('280.000')
+  await expect(page.getByText('Giao hàng dự kiến', { exact: true })).toHaveCount(0)
   expect(payload).toEqual({ stringLineId: 23, tension: 10.5, note: 'Ghi chú thử' })
 })
 

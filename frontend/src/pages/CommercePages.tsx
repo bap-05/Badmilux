@@ -95,18 +95,6 @@ export function CartPage() {
           </div>
           <aside className="order-summary">
             <h2>Sản phẩm đã chọn</h2>
-            {summary.shipping > 0 && (
-              <>
-                <div className="summary-row">
-                  <span>Tạm tính</span>
-                  <strong>{money(summary.subtotal)}</strong>
-                </div>
-                <div className="summary-row">
-                  <span>Giao hàng dự kiến</span>
-                  <span>{money(summary.shipping)}</span>
-                </div>
-              </>
-            )}
             <div className="summary-row total" aria-live="polite">
               <span>Tổng dự kiến</span>
               <strong>{money(summary.total)}</strong>
@@ -164,9 +152,7 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
   usePromotion()
   const summary = cartSummary(cart)
   const items = summary.items
-  const subtotal = build ? build.direct.price : summary.subtotal
-  const shipping = build ? (subtotal < 2000000 ? 30000 : 0) : summary.shipping
-  const total = subtotal + shipping
+  const total = build ? build.direct.price : summary.total
   const [params] = useSearchParams()
   const direct = !!build || (cartApiEnabled && params.has('variantId'))
   const studio = !!build || (cartApiEnabled && !direct && items.some((i) => i.designSummary))
@@ -506,19 +492,6 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
               )
             })
           )}
-          {!regular && shipping > 0 && (
-            <>
-              <div className="summary-row">
-                <span>Tạm tính</span>
-                <span>{money(subtotal)}</span>
-              </div>
-              <div className="summary-row">
-                <span>Vận chuyển</span>
-                <span>{money(shipping)}</span>
-              </div>
-            </>
-          )}
-
           <div className="summary-row total">
             <span>Tổng cộng</span>
             <strong>

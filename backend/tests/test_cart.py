@@ -11,7 +11,7 @@ from app.api.v1.endpoints import auth
 from app.db.session import SessionLocal, engine
 from app.main import app
 from app.models.catalog import Brand, Category, Product, ProductImage, ProductVariant
-from app.models.shop import cart_items, carts, order_items, orders, reservations, roles
+from app.models.shop import cart_items, carts, order_items, orders, payments, reservations, roles
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -402,6 +402,15 @@ def studio_parts(variants):
     return first, slug, parts
 
 
+def assert_studio_total(code, expected):
+    with SessionLocal() as db:
+        order = db.execute(select(orders).where(orders.c.ma_don_hang == code)).one()
+        assert order.phi_van_chuyen == 0
+        assert order.tien_hang == order.tong_tien == expected
+        payment = db.execute(select(payments).where(payments.c.don_hang_id == order.id)).one()
+        assert payment.phuong_thuc == "COD" and payment.so_tien == expected
+
+
 def test_studio_direct(buyer, variants):
     client, uid = buyer
     first, slug, parts = studio_parts(variants)
@@ -423,6 +432,7 @@ def test_studio_direct(buyer, variants):
     result = client.post(url, json=body)
     assert result.is_success, result.text
     assert client.post(url, json=body).json() == result.json()
+    assert_studio_total(result.json()["id"], 80300)
     assert client.get(CART).json() == before
 
 
@@ -481,6 +491,7 @@ def test_studio_cod(buyer, variants):
     body["items"][0]["price"] = 80500
     code = client.post(url + "/checkout", json=body).json()["id"]
     assert client.post(url + "/checkout", json=body).json()["id"] == code
+    assert_studio_total(code, 80500)
     assert not client.get(CART).json()["items"]
     item = client.get(url + "/orders").json()[0]["items"][0]
     assert item["work"] == "CHO_CANG" and item["designSummary"] == line["designSummary"]
