@@ -69,7 +69,10 @@ def test_payment_amount_mismatch_rejected(db):
         confirm_cod_collected(db, 1)
 
 
-def test_api_fails_closed_and_admin_is_required(db):
+def test_api_fails_closed_and_admin_is_required(db, monkeypatch):
+    from app.api.v1.endpoints.auth import cfg
+
+    monkeypatch.setattr(cfg, "jwt_secret", "cod-unit-test-secret-at-least-32-characters")
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_db] = lambda: db
