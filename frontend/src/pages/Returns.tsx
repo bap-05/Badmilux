@@ -43,7 +43,11 @@ function ProductLabel({ item }: { item: Product }) {
       <strong>{item.name}</strong>
       <small>
         {item.sku} · Đã mua {item.quantity}
+        {!!item.giftQuantity && ' · Trong đó có ' + item.giftQuantity + ' sản phẩm tặng'}
       </small>
+      {item.giftQuantity === item.quantity && (
+        <small>Dòng quà tặng miễn phí có giá trị hoàn 0 ₫.</small>
+      )}
       {item.design && <small>Trả nguyên bộ · {item.design}</small>}
     </div>
   )
@@ -67,6 +71,7 @@ function Preview({ file, remove }: { file: File; remove: () => void }) {
 function RequestForm({ data, id }: { data: Eligibility; id: string }) {
   const navigate = useNavigate()
   const [selected, select] = useState<number[]>([])
+  const eligible = data.items.filter((item) => (item.returnableQuantity ?? item.quantity) > 0)
   const [images, setImages] = useState<File[]>([])
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
@@ -126,10 +131,8 @@ function RequestForm({ data, id }: { data: Eligibility; id: string }) {
             <label>
               <input
                 type="checkbox"
-                checked={selected.length === data.items.length}
-                onChange={(e) =>
-                  select(e.target.checked ? data.items.map((p) => p.orderItemId) : [])
-                }
+                checked={eligible.length > 0 && selected.length === eligible.length}
+                onChange={(e) => select(e.target.checked ? eligible.map((p) => p.orderItemId) : [])}
               />{' '}
               Chọn tất cả
             </label>
@@ -139,6 +142,7 @@ function RequestForm({ data, id }: { data: Eligibility; id: string }) {
             nại giao hàng.
           </p>
           {data.items.map((item) => {
+            const max = item.returnableQuantity ?? item.quantity
             const i = item.orderItemId,
               active = selected.includes(i)
             return (
@@ -147,12 +151,20 @@ function RequestForm({ data, id }: { data: Eligibility; id: string }) {
                   <input
                     type="checkbox"
                     checked={active}
+                    disabled={max === 0}
                     onChange={() =>
                       select(active ? selected.filter((v) => v !== i) : [...selected, i])
                     }
                   />
                   <ProductLabel item={item} />
                 </label>
+                {max < item.quantity && (
+                  <p>
+                    {max
+                      ? 'Có thể trả tối đa ' + max + ' sản phẩm đã nhận.'
+                      : 'Chưa nhận sản phẩm này, không thể yêu cầu trả.'}
+                  </p>
+                )}
                 {active && (
                   <>
                     <div className="rt-grid">
@@ -162,7 +174,7 @@ function RequestForm({ data, id }: { data: Eligibility; id: string }) {
                           name={'qty' + i}
                           type="number"
                           min={1}
-                          max={item.quantity}
+                          max={max}
                           defaultValue={1}
                           required
                         />
@@ -405,6 +417,86 @@ function ReviewLine({ item }: { item: ReturnLine }) {
   )
 }
 
+function InspectionLine({ item }: { item: ReturnLine }) {
+  const { orderItemId: id, approved } = item
+  const [received, setReceived] = useState('')
+  const [accepted, setAccepted] = useState('')
+  if (!approved) return null
+  const limit = Math.min(approved, Number(received))
+  const needsReason =
+    (received !== '' && Number(received) !== approved) ||
+    (accepted !== '' && Number(accepted) !== approved)
+  return (
+    <>
+      <div className="rt-grid">
+        <label>
+          Thực nhận
+          <input
+            type="number"
+            required
+            min={0}
+            name={'received' + id}
+            value={received}
+            onChange={(e) => setReceived(e.target.value)}
+          />
+        </label>
+        <label>
+          Chấp nhận (tối đa {limit})
+          <input
+            type="number"
+            required
+            min={0}
+            max={limit}
+            name={'accepted' + id}
+            value={accepted}
+            onChange={(e) => setAccepted(e.target.value)}
+          />
+        </label>
+        <label>
+          Nhập kho bán lại
+          <input
+            type="number"
+            required
+            min={0}
+            max={Math.min(limit, Number(accepted))}
+            name={'restock' + id}
+          />
+        </label>
+      </div>
+      {item.design && (
+        <p>Chỉ nhập lại vợt có thể bán. Dây và quấn cán đã dùng không được cộng vào kho.</p>
+      )}
+      {needsReason && (
+        <p role="status">
+          {received !== '' &&
+            Number(received) < approved &&
+            'Nhận thiếu ' + (approved - Number(received)) + '. '}
+          {received !== '' &&
+            Number(received) > approved &&
+            'Nhận thừa ' + (Number(received) - approved) + '. '}
+          {accepted !== '' &&
+            Number(accepted) < limit &&
+            'Không chấp nhận ' + (limit - Number(accepted)) + '. '}
+          Hãy ghi rõ lý do cho từng phần chênh lệch.
+        </p>
+      )}
+      <label>
+        Phản hồi cho khách{needsReason && ' (bắt buộc)'}
+        <textarea
+          name={'reason' + id}
+          maxLength={500}
+          required={needsReason}
+          placeholder={
+            needsReason
+              ? 'Giải thích phần nhận lệch hoặc không được chấp nhận'
+              : 'Nhập kết quả kiểm nhận'
+          }
+        />
+      </label>
+    </>
+  )
+}
+
 function Process({ data, admin, reload }: { data: Case; admin: boolean; reload: () => void }) {
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
@@ -478,44 +570,7 @@ function Process({ data, admin, reload }: { data: Case; admin: boolean; reload: 
                 )}
                 {i.inspectionReason && <p>Kết luận · {i.inspectionReason}</p>}
                 {review && <ReviewLine item={i} />}
-                {inspect && !!i.approved && (
-                  <div className="rt-grid">
-                    <label>
-                      Thực nhận
-                      <input type="number" required min={0} name={'received' + id} />
-                    </label>
-                    <label>
-                      Chấp nhận
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        max={i.approved}
-                        name={'accepted' + id}
-                      />
-                    </label>
-                    <label>
-                      Nhập kho bán lại
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        max={i.approved}
-                        name={'restock' + id}
-                      />
-                    </label>
-                  </div>
-                )}
-                {inspect && !!i.approved && (
-                  <label>
-                    Phản hồi cho khách
-                    <textarea
-                      name={'reason' + id}
-                      maxLength={500}
-                      placeholder="Bắt buộc ghi lý do khi từ chối, nhận thiếu hoặc nhận lệch"
-                    />
-                  </label>
-                )}
+                {inspect && <InspectionLine item={i} />}
               </article>
             )
           })}

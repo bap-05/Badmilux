@@ -23,7 +23,22 @@ for (const role of ['customer', 'admin', 'manager']) {
       if (path === '/cart') return json({ items: [], totalQuantity: 0, subtotal: 0 })
       if (path === '/admin/returns') return json({ items: [{ ...base, status }], total: 1 })
       if (path === '/orders/1/return-eligibility')
-        return json({ ...base, version: 3, blocked: null, items: [product], requests: [] })
+        return json({
+          ...base,
+          version: 3,
+          blocked: null,
+          items: [
+            { ...product, quantity: 3, returnableQuantity: 2 },
+            {
+              ...product,
+              orderItemId: 15,
+              name: 'Quà tặng',
+              giftQuantity: 2,
+              returnableQuantity: 0,
+            },
+          ],
+          requests: [],
+        })
       if (path === '/orders/1/returns') {
         const body = req.postDataJSON()
         expect(body.items).toEqual([{ orderItemId: 11, quantity: 2, reason: 'HANG_LOI', note: '' }])
@@ -96,6 +111,10 @@ for (const role of ['customer', 'admin', 'manager']) {
       await page.setViewportSize({ width: 390, height: 840 })
       await page.goto('/tai-khoan/don-hang/1/tra-hang')
       await page.getByLabel('Chọn tất cả').check()
+      await expect(page.getByLabel('Quà tặng').first()).toBeDisabled()
+      await expect(page.getByLabel('Số lượng trả')).toHaveCount(1)
+      await expect(page.getByLabel('Số lượng trả')).toHaveAttribute('max', '2')
+      await expect(page.getByText('Dòng quà tặng miễn phí có giá trị hoàn 0 ₫.')).toBeVisible()
       await page.getByLabel('Số lượng trả').fill('2')
       await page.getByLabel('Lý do').selectOption('HANG_LOI')
       await page.getByLabel('Tôi xác nhận').check()
@@ -156,8 +175,14 @@ for (const role of ['customer', 'admin', 'manager']) {
         width,
       )
     }
+    await page.getByLabel('Thực nhận').fill('0')
+    await expect(page.getByLabel('Chấp nhận')).toHaveAttribute('max', '0')
+    await expect(page.getByLabel('Phản hồi cho khách')).toHaveJSProperty('required', true)
     await page.getByLabel('Thực nhận').fill('1')
+    await page.getByLabel('Chấp nhận').fill('0')
+    await expect(page.getByLabel('Nhập kho bán lại')).toHaveAttribute('max', '0')
     await page.getByLabel('Chấp nhận').fill('1')
+    await expect(page.getByLabel('Phản hồi cho khách')).toHaveJSProperty('required', false)
     await page.getByLabel('Nhập kho bán lại').fill('0')
     await page.getByRole('button', { name: 'Chốt kiểm nhận' }).click()
     await expect(page.locator('.rt-tag')).toHaveText('Đã kiểm nhận')

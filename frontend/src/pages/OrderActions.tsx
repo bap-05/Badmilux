@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { RotateCcw } from 'lucide-react'
@@ -26,6 +26,19 @@ export function OrderActions({
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState<string | null>(null)
   const [description, setDescription] = useState<string | null>(null)
+  const [received, setReceived] = useState<Record<number, number>>()
+  const reportForm = useRef<HTMLFormElement>(null)
+  const reporting = description !== null
+  useEffect(() => {
+    if (reporting) reportForm.current?.scrollIntoView({ block: 'center' })
+  }, [reporting])
+  const reported = order.items.some((i) => i.reportedReceived != null)
+  const verified = reported && order.items.every((i) => i.verifiedReceived != null)
+  const waiting = reported && !verified
+  const validPartial =
+    !received ||
+    (order.items.some((i) => received[i.id] > 0) &&
+      order.items.some((i) => received[i.id] < i.quantity))
   const [result, setResult] = useState<ReorderResult>()
   const [error, setError] = useState('')
   const [requestKey, setRequestKey] = useState<string | null>(null)
@@ -55,7 +68,7 @@ export function OrderActions({
     if (busy) return
     const cancel = action === 'cancel'
     const report = action === 'report'
-    if (report && !description?.trim()) return
+    if (report && (!description?.trim() || !validPartial)) return
     if (cancel && !reason?.trim()) return
     setBusy(true)
     setError('')
@@ -63,18 +76,22 @@ export function OrderActions({
       if (
         action === 'receive' &&
         !(await ask(
-          (order.deliveryReported
-            ? 'Bạn đã tìm thấy và nhận đủ sản phẩm của đơn '
-            : 'Bạn đã nhận đủ sản phẩm của đơn ') +
-            order.orderCode +
-            '?',
+          verified
+            ? 'Bạn xác nhận đã nhận đúng số lượng cửa hàng xác minh cho đơn ' +
+                order.orderCode +
+                '?'
+            : (order.deliveryReported
+                ? 'Bạn đã tìm thấy và nhận đủ sản phẩm của đơn '
+                : 'Bạn đã nhận đủ sản phẩm của đơn ') +
+                order.orderCode +
+                '?',
           'Xác nhận đã nhận hàng',
         ))
       )
         return
       if (useShop.getState().userId !== owner) return
       if (cancel) await cancelOrder(order, reason!.trim())
-      else if (report) await reportMissing(order, description!.trim())
+      else if (report) await reportMissing(order, description!.trim(), received)
       else await confirmReceipt(order)
       notify(
         report
@@ -128,24 +145,40 @@ export function OrderActions({
           description === null &&
           !order.deliveryReported &&
           allowed.includes('REPORT_MISSING') && (
-            <Button
-              variant="secondary"
-              className="report-missing"
-              disabled={busy}
-              onClick={() => {
-                setDescription('')
-                setError('')
-              }}
-            >
-              Chưa nhận hàng
-            </Button>
+            <>
+              {order.items.reduce((sum, i) => sum + i.quantity, 0) > 1 && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setReceived(Object.fromEntries(order.items.map((i) => [i.id, i.quantity])))
+                    setDescription('')
+                    setError('')
+                  }}
+                >
+                  Báo giao thiếu
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                className="report-missing"
+                disabled={busy}
+                onClick={() => {
+                  setReceived(undefined)
+                  setDescription('')
+                  setError('')
+                }}
+              >
+                Chưa nhận hàng
+              </Button>
+            </>
           )}
         {order.status === 'DA_GIAO' && description === null && (
           <Button
-            disabled={busy || !allowed.includes('HOAN_THANH')}
+            disabled={busy || waiting || !allowed.includes('HOAN_THANH')}
             onClick={() => update('receive')}
           >
-            Đã nhận hàng
+            {verified ? 'Xác nhận số lượng đã nhận' : 'Đã nhận hàng'}
           </Button>
         )}
         {reason === null &&
@@ -168,20 +201,67 @@ export function OrderActions({
           </Link>
         )}
       </div>
-      {order.status === 'DA_GIAO' && order.deliveryReported && (
+      {reported && (
+        <div className="receipt-results" role="status">
+          <strong>
+            {verified ? 'Số lượng cửa hàng đã xác minh' : 'Đã báo cho cửa hàng · Chờ xác minh'}
+          </strong>
+          {order.items.map((i) => (
+            <p key={i.id}>
+              {i.name} · {i.sku} {i.designSummary} · Đã nhận{' '}
+              {i.verifiedReceived ?? i.reportedReceived}/{i.quantity}
+            </p>
+          ))}
+          {order.deliveryConclusion && <p>Kết luận của cửa hàng · {order.deliveryConclusion}</p>}
+          {order.status === 'DA_GIAO' && verified && (
+            <p>
+              Chỉ xác nhận khi số lượng trên đúng với thực tế. Nếu có sai lệch, hãy liên hệ cửa
+              hàng.
+            </p>
+          )}
+        </div>
+      )}
+      {order.status === 'DA_GIAO' && order.deliveryReported && !reported && (
         <p role="status">
           Đã báo cho cửa hàng rằng bạn chưa nhận được hàng. Nếu đã tìm thấy hàng, bạn có thể xác
           nhận khi đủ điều kiện.
         </p>
       )}
-      {description !== null && (
+      {reporting && (
         <form
+          ref={reportForm}
           className="cancel-order"
           onSubmit={(e) => {
             e.preventDefault()
             void update('report')
           }}
         >
+          {received && (
+            <>
+              <strong>Báo giao thiếu</strong>
+              <p>Nhập số lượng đã nhận của từng sản phẩm. Ghi 0 cho món chưa nhận.</p>
+              {order.items.map((i) => (
+                <label key={i.id} className="receipt-quantity">
+                  <span>
+                    {i.name} · {i.sku} {i.designSummary}
+                  </span>
+                  <input
+                    type="number"
+                    required
+                    disabled={busy}
+                    min={0}
+                    max={i.quantity}
+                    value={Number.isNaN(received[i.id]) ? '' : received[i.id]}
+                    onChange={(e) => setReceived({ ...received, [i.id]: e.target.valueAsNumber })}
+                  />
+                  <span>/ {i.quantity}</span>
+                </label>
+              ))}
+              {!validPartial && (
+                <p>Chỉ dùng khi nhận một phần đơn. Nếu chưa nhận món nào, chọn “Chưa nhận hàng”.</p>
+              )}
+            </>
+          )}
           <label className="field">
             Mô tả tình trạng giao hàng
             <textarea
@@ -190,7 +270,11 @@ export function OrderActions({
               maxLength={1000}
               disabled={busy}
               value={description}
-              placeholder="Ví dụ, đơn hiển thị đã giao nhưng tôi chưa nhận được kiện hàng."
+              placeholder={
+                received
+                  ? 'Mô tả sản phẩm còn thiếu khi nhận hàng.'
+                  : 'Ví dụ, đơn hiển thị đã giao nhưng tôi chưa nhận được kiện hàng.'
+              }
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
@@ -206,13 +290,13 @@ export function OrderActions({
             >
               Quay lại
             </Button>
-            <Button type="submit" disabled={busy || !description.trim()}>
+            <Button type="submit" disabled={busy || !description.trim() || !validPartial}>
               Gửi báo cáo
             </Button>
           </div>
         </form>
       )}
-      {order.status === 'DA_GIAO' && !allowed.includes('HOAN_THANH') && (
+      {order.status === 'DA_GIAO' && !waiting && !allowed.includes('HOAN_THANH') && (
         <p>Đang chờ xác nhận thanh toán để hoàn tất đơn hàng.</p>
       )}
       {reason !== null && (

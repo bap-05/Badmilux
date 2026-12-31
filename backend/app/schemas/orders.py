@@ -159,8 +159,23 @@ class OrderVersion(OrderModel):
     version: int = Field(strict=True, ge=0)
 
 
+class DeliveryLine(OrderModel):
+    order_item_id: Id
+    received: int = Field(strict=True, ge=0, le=2**31 - 1)
+
+
 class MissingDelivery(OrderVersion):
     description: str = Field(min_length=1, max_length=1000)
+    items: list[DeliveryLine] | None = Field(default=None, min_length=1, max_length=100)
+
+
+class VerifyDelivery(OrderVersion):
+    items: list[DeliveryLine] = Field(min_length=1, max_length=100)
+    conclusion: str = Field(min_length=1, max_length=500)
+
+
+class ConfirmReceipt(OrderVersion):
+    items: list[DeliveryLine] | None = Field(default=None, min_length=1, max_length=100)
 
 
 class CancelOrder(OrderVersion):
@@ -215,9 +230,12 @@ class OrderSummary(OrderResult):
     allowed_actions: list[str]
     order_type: str = "BAN_HANG"
     delivery_reported: bool = False
+    delivery_conclusion: str | None = None
 
 
 class PurchasedItem(Output):
+    reported_received: int | None = None
+    verified_received: int | None = None
     id: int
     variant_id: int
     name: str

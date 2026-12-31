@@ -6,17 +6,18 @@ from sqlalchemy.orm import Session
 from app.api.v1.endpoints.auth import current, database, require, staff
 from app.schemas.orders import (
     AdminCheckout, AdminCreateOrder, CancelOrder, ChangeStatus, Checkout, CreateOrder,
-    HistoryEntry, OrderDetail, OrderFilters, OrderPage, OrderResult, OrderVersion,
+    HistoryEntry, OrderDetail, OrderFilters, OrderPage, OrderResult, ConfirmReceipt, VerifyDelivery,
     MissingDelivery, Quote, Reorder, ReorderResult,
 )
 from app.schemas.addresses import Address
-from app.services import addresses, order_management as management, orders
+from app.services import addresses, delivery_receipts, order_management as management, orders
 from app.repositories.orders import customer_email
 
 router = APIRouter()
 Database = Annotated[Session, Depends(database)]
 Customer = Annotated[dict, Depends(current)]
 Staff = Annotated[dict, Depends(require(*staff))]
+DeliveryAdmin = Annotated[dict, Depends(require("ADMIN"))]
 OrderId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 Filters = Annotated[OrderFilters, Query()]
 admin = APIRouter(prefix="/admin/orders", tags=["admin-orders"])
@@ -61,8 +62,20 @@ def report_missing(order_id: OrderId, body: MissingDelivery, db: Database, custo
 
 
 @router.post("/orders/{order_id}/confirm-receipt")
-def confirm_receipt(order_id: OrderId, body: OrderVersion, db: Database, customer: Customer) -> OrderResult:
-    return management.change_status(db, order_id, int(customer["id"]), body.version, "HOAN_THANH")
+def confirm_receipt(order_id: OrderId, body: ConfirmReceipt, db: Database, customer: Customer) -> OrderResult:
+    return management.change_status(db, order_id, int(customer["id"]), body.version, "HOAN_THANH",
+                                    confirmed_items=body.items)
+
+
+@router.get("/admin/delivery-reports")
+def delivery_reports(db: Database, user: DeliveryAdmin, q: str = Query("", max_length=80),
+                     page: int = Query(1, ge=1, le=1000000)):
+    return delivery_receipts.pending(db, q.strip(), page)
+
+
+@admin.post("/{order_id}/verify-delivery", status_code=204)
+def verify_delivery(order_id: OrderId, body: VerifyDelivery, db: Database, user: DeliveryAdmin):
+    delivery_receipts.verify(db, order_id, int(user["id"]), body)
 
 
 @router.post("/orders/{order_id}/reorder")

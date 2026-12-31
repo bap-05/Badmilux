@@ -10,7 +10,7 @@ from app.models.shop import notifications, order_history, orders, recipients
 from app.services.stock_alerts import active_staff_ids
 from app.repositories import cart as carts, orders as repo, returns as return_repo
 from app.schemas.cart import Design
-from app.services import cart, studio
+from app.services import cart, delivery_receipts as delivery, studio
 from app.schemas.orders import (
     HistoryEntry, ListedOrder, OrderDetail, OrderFilters, OrderPage, OrderResult, OrderSummary, PurchasedItem,
     MissingDelivery, Reorder, ReorderIssue, ReorderResult,
@@ -78,14 +78,24 @@ def report_missing(db: Session, order_id: int, owner: int, body: MissingDelivery
     events = timeline(repo.history(db, [order_id], lock=True), False)
     if order.trang_thai != "DA_GIAO" or body.version != (events[-1].id if events else 0):
         raise HTTPException(409, "Đơn hàng đã thay đổi. Vui lòng tải lại đơn.")
+    existing = delivery.by_order(db, [order_id], lock=True)[order_id]
+    if existing:
+        values = ({i.order_item_id: i.received for i in body.items} if body.items is not None
+                  else dict.fromkeys(existing, 0))
+        if (len(body.items or existing) != len(existing) or values.keys() != existing.keys()
+                or any(r.mo_ta != body.description or r.khach_da_nhan != values[i] for i, r in existing.items())):
+            raise HTTPException(409, "Đơn đã có báo cáo khác. Vui lòng kiểm tra lại.")
+        return
     if reported_links(db, [order], lock=True):
         return
     staff = active_staff_ids(db)
     if not staff:
         raise HTTPException(503, "Chưa có người tiếp nhận. Vui lòng thử lại sau.")
+    details = delivery.record(db, order, body)
+    title = "Khách báo giao thiếu" if details else "Khách báo chưa nhận hàng"
     note_id = db.execute(insert(notifications).values(
-        tieu_de=f"Khách báo chưa nhận hàng · {order.ma_don_hang}",
-        noi_dung=body.description, loai_thong_bao="DELIVERY_MISSING",
+        tieu_de=f"{title} · {order.ma_don_hang}",
+        noi_dung=body.description + details, loai_thong_bao="DELIVERY_MISSING",
         muc_do="WARNING", duong_dan=order_link(order),
     )).inserted_primary_key[0]
     db.execute(insert(recipients), [
@@ -111,14 +121,17 @@ def return_window(order, payment, changes, reported, stamp):
     return deadline, None
 
 
-def summary(order, payment, events, admin: bool, reports, returns):
-    reported = order_link(order) in reports
+def summary(order, payment, events, admin: bool, reports, returns, receipts):
+    reported = bool(receipts) or order_link(order) in reports
+    unresolved = reported and not delivery.verified(receipts)
     allowed = actions(order, payment, admin)
+    if receipts and unresolved and "HOAN_THANH" in allowed:
+        allowed.remove("HOAN_THANH")
     if not admin and order.trang_thai == "DA_GIAO" and not reported:
         allowed.append("REPORT_MISSING")
     if not admin and order.id in returns:
         previous = returns[order.id]
-        _, blocked = return_window(order, payment, events, reported, datetime.now(UTC).replace(tzinfo=None))
+        _, blocked = return_window(order, payment, events, unresolved, datetime.now(UTC).replace(tzinfo=None))
         if not blocked and previous in (None, "DA_RUT"):
             allowed.append("RESUBMIT_RETURN" if previous else "REQUEST_RETURN")
         elif previous:
@@ -130,6 +143,7 @@ def summary(order, payment, events, admin: bool, reports, returns):
         payment_status=payment.trang_thai if payment else None,
         payment_method=payment.phuong_thuc if payment else None,
         version=events[-1].id if events else 0, allowed_actions=allowed, delivery_reported=reported,
+        delivery_conclusion=next(iter(receipts.values())).ket_luan if receipts else None,
     )
 
 
@@ -142,23 +156,26 @@ def search(db: Session, owner: int | None, filters: OrderFilters) -> OrderPage:
             events[row.don_hang_id].append(row)
     payments = repo.payment_records(db, ids)
     reports = reported_links(db, rows)
+    receipts = delivery.by_order(db, [r.id for r in rows if r.trang_thai in {"DA_GIAO", "HOAN_THANH", "HOAN_HANG"}])
     returns = return_repo.latest_statuses(db, rows) if owner is not None else {}
     lines = defaultdict(list)
     for line in repo.page_items(db, ids):
-        lines[line.don_hang_id].append(purchased_item(line))
+        lines[line.don_hang_id].append(purchased_item(line, receipts[line.don_hang_id].get(line.id)))
     return OrderPage(
         page=filters.page, page_size=filters.page_size, total=total, stats=stats,
         items=[ListedOrder(
-            **summary(row, payments.get(row.id), events[row.id], owner is None, reports, returns).model_dump(),
+            **summary(row, payments.get(row.id), events[row.id], owner is None, reports, returns, receipts[row.id]).model_dump(),
             items=lines[row.id],
         ) for row in rows],
     )
 
 
-def purchased_item(row):
+def purchased_item(row, receipt=None):
     snapshot = row.mo_ta_bien_the
     discount = row.giam_gia_moi_sp * (row.so_luong_duoc_giam or row.so_luong)
     return PurchasedItem(
+        reported_received=receipt.khach_da_nhan if receipt else None,
+        verified_received=receipt.da_xac_minh if receipt else None,
         id=row.id, variant_id=row.bien_the_id, name=row.ten_san_pham, sku=row.ma_sku,
         gift_quantity=snapshot.get("giftQuantity", 0), quantity=row.so_luong, label=snapshot.get("variant", snapshot.get("label")),
         image=snapshot.get("image"), design_summary=snapshot.get("designSummary"),
@@ -172,19 +189,21 @@ def detail(db: Session, order_id: int, owner: int | None) -> OrderDetail:
     payment = repo.payment_records(db, [order_id]).get(order_id)
     events = [e for e in repo.history(db, [order_id]) if e.trang_thai_cu != e.trang_thai_moi]
     returns = return_repo.latest_statuses(db, [row]) if owner is not None else {}
+    receipts = delivery.by_order(db, [order_id])[order_id]
     return OrderDetail(
-        **summary(row, payment, events, owner is None, reported_links(db, [row]), returns).model_dump(),
+        **summary(row, payment, events, owner is None, reported_links(db, [row]), returns, receipts).model_dump(),
         gift_reason=row.ly_do_tang if owner is None else None, creator_id=row.nguoi_tao_id if owner is None else None,
         address=row.dia_chi_giao_hang, phone=row.so_dien_thoai, email=row.email_nhan,
         note=row.ghi_chu, subtotal=row.tien_hang, discount=row.tien_giam, shipping=row.phi_van_chuyen,
-        items=[purchased_item(line) for line in repo.items(db, order_id)], history=timeline(events, owner is None),
+        items=[purchased_item(line, receipts.get(line.id)) for line in repo.items(db, order_id)],
+        history=timeline(events, owner is None),
     )
 
 
 def change_status(
     db: Session, order_id: int, actor: int, version: int, target: str,
     *, admin: bool = False, reason: str | None = None,
-    all_received_and_resalable: bool = False,
+    all_received_and_resalable: bool = False, confirmed_items=None,
 ) -> OrderResult:
     order = repo.order_by_id(db, order_id, None if admin else actor, lock=True)
     events = timeline(repo.history(db, [order_id], lock=True), admin)
@@ -193,6 +212,8 @@ def change_status(
     payment = repo.payment_records(db, [order_id], lock=True).get(order_id)
     if target not in actions(order, payment, admin):
         raise HTTPException(409, "Không thể chuyển trạng thái đơn hàng.")
+    if target == "HOAN_THANH" and not admin:
+        delivery.check_confirmation(db, order.id, version, confirmed_items)
     if target == "HOAN_HANG" and not (reason and all_received_and_resalable):
         raise HTTPException(422, "Cần lý do và xác nhận đã nhận đủ, kiểm tra toàn bộ hàng đủ điều kiện bán lại.")
     if target in {"DA_HUY", "GIAO_THAT_BAI"} and not reason:
