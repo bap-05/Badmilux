@@ -1,10 +1,12 @@
 # Kế hoạch của Nôm — Giỏ hàng và Đơn hàng Badmilux
 
+> **Cập nhật 31/12/2026** · Xem [mục 10](#dot-4) để triển khai trả hàng trước báo cáo 08/01/2027. Các mốc P1–P4 bên dưới ghi lại quá trình phát triển trước đây. Giỏ hàng, sổ địa chỉ và tạo đơn đã có, không triển khai lại. Khi có khác biệt về hậu mãi, áp dụng mục 10 và xác nhận các điểm còn mở trước khi viết code.
+
 ## 1. Mốc bàn giao và cách dùng
 
 - Nhánh triển khai **`feature/nom-cart`** tách ngày 29/12/2026 từ [DEV tại `eeba29c`](https://github.com/bap-05/Badmilux/commit/eeba29c68ba4d2408b0338ebb783abc293328995). Mốc rà soát ban đầu là [`f1aec00`](https://github.com/bap-05/Badmilux/commit/f1aec008d80445082e5ecf6d22413e057b832b90) ngày 28/12/2026. PR #7 giỏ hàng đã được gộp vào DEV tại `97bd902`. Nhánh `feature/nom-address` tách từ mốc này.
 - **Tiến độ P1.** Đã nối bốn API giỏ theo SKU với dấu +, Xem nhanh, trang chi tiết, biểu tượng giỏ, giỏ nhanh và trang giỏ. Khách chọn dòng hợp lệ để xem lại ở checkout. API báo giá, tạo đơn và thanh toán còn chờ tích hợp. Cách thử trên MySQL độc lập ở mục 8.
-- **Nôm phụ trách API đơn hàng cho cả khách hàng và Admin.** Giao diện Admin do bên phụ trách UI tích hợp. Tham chiếu [quy tắc đơn hàng](Badmilux-nghiep-vu-don-hang.md).
+- **Phân công hiện tại.** Nôm làm phía khách cho đơn thông thường. Riêng trả hàng, Nôm làm cả phía khách và Admin, gồm giao diện, API, dữ liệu và kiểm thử. Xem [nghiệp vụ nhóm](Badmilux-nghiep-vu-don-hang.md) và đối chiếu ở [mục 10](#dot-4).
 - Tài liệu dùng chung gồm [README](../README.md), [Frontend](../frontend/README.md), [tài khoản và email](../backend/docs/email-account.md), [dịch vụ email](../backend/docs/email-service.md) và [COD](../backend/docs/cod.md).
 
 ### Kiến trúc đã xác minh
@@ -18,12 +20,12 @@
 
 | Người | Trách nhiệm và đầu vào cần thống nhất |
 |---|---|
-| Nôm | Trong đợt này, tạo đơn thông thường phía khách hàng từ giỏ hoặc Mua ngay. Kiểm tra dữ liệu, tính tổng sau ưu đãi, lưu đơn và chi tiết, ghi lịch sử ban đầu, giữ tồn và trả mã đơn, tổng tiền, trạng thái ban đầu. Nam xử lý COD và Stripe. |
+| Nôm | Đơn thường phía khách. Trả hàng cả phía khách và Admin, gồm đối chiếu lượng đã nhận, gửi, rút, xét duyệt, kiểm nhận, lưu lịch sử và hiển thị kết quả hoàn tiền. |
 | Anh Quân | Thống nhất với Nôm cách xác thực phiên, xác định tài khoản đang đăng nhập, lấy email tài khoản và kiểm tra trạng thái tài khoản, quyền quản trị. |
 | Ngọc | Phụ trách nghiệp vụ kho. Phối hợp với Nôm và Nam về SKU, tồn khả dụng, thời điểm giữ, trừ, nhả, bù và lịch sử kho. |
 | Nam | Phương thức khả dụng, COD, Stripe, phiên thanh toán, giao dịch, webhook, hoàn tiền và gửi thông báo đơn hàng đến email Nôm đã lưu trong `don_hang.email_nhan`. Chốt hợp đồng sự kiện cập nhật đơn và tồn kho với Nôm. Kết quả Stripe thành công đã xác minh là căn cứ trừ số lượng đã mua khỏi giỏ đúng một lần. |
 | Nhóm trưởng và người phụ trách UI | Phân công các thay đổi giao diện phía khách. Người phụ trách UI chỉnh sửa checkout và trang kết quả nếu cần. Nhóm trưởng duyệt chính sách còn mở và phương án thay đổi dữ liệu. |
-| Người phụ trách giao diện đơn hàng Admin | Dùng API quản trị của Nôm và phối hợp thống nhất dữ liệu hiển thị. |
+| Người phụ trách giao diện đơn hàng Admin | Quản lý đơn thường. Nôm tách trang quản lý trả hàng riêng và thống nhất điểm điều hướng. |
 
 ## 3. Giao diện phía khách hàng và các điểm phối hợp
 
@@ -40,8 +42,8 @@
 | 7 | **Sổ địa chỉ** · `/tai-khoan/dia-chi`, `pages/AccountPages.tsx`, `components/AddressFields.tsx` | Đã nối lấy danh sách, thêm, sửa, xóa và đặt mặc định. Trên hồ sơ hiển thị số địa chỉ từ API. | Chỉ đặt mặc định khi khách chọn. Khóa xóa địa chỉ mặc định và hướng dẫn đặt địa chỉ khác trước. |
 | 8 | **Đơn hàng của tôi** · `/tai-khoan/don-hang`, `pages/AccountPages.tsx`, `pages/OrderStatus.tsx` | Có bộ lọc trạng thái qua URL và thẻ đơn demo. | Hiển thị đầy đủ trạng thái đơn và thanh toán thực tế, lọc theo dữ liệu Backend và chỉ cho phép các thao tác hợp lệ với từng đơn. |
 | 9 | **Chi tiết đơn hàng** · `/tai-khoan/don-hang/:id`, `pages/CommercePages.tsx` | Có tiến trình, một số đơn demo có nút hủy hoặc xác nhận nhận hàng. `/nhan-hang/:token` nằm ngoài RequireSession, tra local. | Hiển thị **Thử lại Stripe** trong thời hạn hợp lệ, **Mua lại**, **Hủy đơn** kèm lý do, **Đã nhận hàng**, **Chưa nhận hàng** và **Yêu cầu hoàn sản phẩm** theo điều kiện. Chỉ chủ đơn đăng nhập thao tác xác nhận tại đây. Token demo không cấp quyền xem hoặc xác nhận đơn. |
-| 10 | **Form báo chưa nhận hàng** · mở từ chi tiết đơn | Chưa thấy form riêng. | Cho khách nhập mô tả, bổ sung minh chứng nếu có, gửi báo cáo và theo dõi tiến độ, kết quả xử lý từ Admin. |
-| 11 | **Form yêu cầu hoàn sản phẩm** · mở từ chi tiết đơn | Chưa thấy form yêu cầu hoàn riêng cho khách. | Chọn lý do, tải minh chứng, ghi chú, gửi yêu cầu và theo dõi trạng thái. Cho trả toàn đơn hoặc chọn từng sản phẩm, SKU và số lượng. Nêu rõ khách chịu phí trả khi đổi ý. |
+| 10 | **Báo chưa nhận hàng** | Đã có thao tác ở danh sách và chi tiết, gửi thông báo cho nhân viên. | Thuộc khiếu nại giao hàng. Phía trả chỉ đọc số lượng đã nhận theo dòng. |
+| 11 | **Yêu cầu trả hàng và theo dõi** | Chưa có hồ sơ trả riêng. | Nôm làm form có ảnh bắt buộc, rút trước duyệt, theo dõi và trang Admin riêng theo mục 10. |
 | 14 | **Menu tài khoản** · `pages/AccountPages.tsx` | Chỉ hiển thị nút **Đăng xuất** gọi `logout()` cho phiên hiện tại. | Kiểm tra trong `frontend/tests/access.spec.ts` rằng nút chỉ gọi `POST /api/v1/auth/logout`. |
 
 **Dữ liệu chung cho hai giỏ.** API cung cấp ảnh, tên, SKU, nhãn, đơn giá, thành tiền, số lượng, tồn và trạng thái từng dòng. Biểu tượng giỏ đếm toàn bộ số lượng. Giỏ nhanh và trang giỏ đồng bộ lựa chọn, tạm tính, cảnh báo theo mục 5 và thao tác tải lại khi lỗi. Đơn thông thường chỉ tính tiền hàng sau ưu đãi. Đơn có thiết kế Racket Studio dùng quy tắc riêng của API Studio.
@@ -84,9 +86,8 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 ### Khoảng trống và đề xuất cần phê duyệt
 
 - **Chưa thấy** bảng hoặc trường chuyên quản yêu cầu trả sản phẩm, chi tiết trả, báo chưa nhận, người xử lý hoặc vòng đời các yêu cầu này. HOAN_HANG và ly_do_hoan của giao dịch không đủ biểu diễn yêu cầu đang chờ. Không dùng lịch sử trạng thái thay hồ sơ.
-- **Đề xuất** hồ sơ gắn FK đơn, loại báo chưa nhận/trả hàng, người gửi, lý do, mô tả hoặc ghi chú theo loại yêu cầu, tham chiếu minh chứng gắn với hồ sơ, trạng thái, người phụ trách, kết quả, thời điểm gửi/cập nhật/quyết định/đóng và lịch sử thao tác. Khóa chống gửi trùng, giới hạn hồ sơ mở theo quy tắc nhóm. Báo chưa nhận đi từ mới → đang kiểm tra → đã giải quyết, lưu kết luận riêng.
-- **Đã chốt** trả toàn bộ hoặc một phần theo dòng, SKU và số lượng. **Đề xuất lưu** số đề nghị, số duyệt, số thực nhận, lượng đủ điều kiện nhập lại và lịch sử trên từng dòng. Kiểm soát tổng lượng đang yêu cầu và đã trả. Tách trả hàng, hoàn tiền và nhập kho. `ck_thanh_toan_flow` đang yêu cầu hoàn toàn bộ khoản thu. Cần duyệt cách lưu từng lần hoàn, kiểm soát tổng tiền và xử lý phí trước khi thực hiện hoàn một phần. Không ghi giả hoàn toàn bộ hay tự bỏ ràng buộc.
-- **Racket Studio — Cần xác nhận.** Hai cấu hình có thể dùng cùng SKU. Các ràng buộc duy nhất `(gio_hang_id, bien_the_id)` và `(don_hang_id, bien_the_id)` hiện chặn lưu riêng hai dòng như vậy. Nhóm chưa chốt người thiết kế DB, cách phân biệt cấu hình, cách quản lý tồn linh kiện và phụ phí. Giữ các lựa chọn vợt, dây, màu dây, mức căng và màu quấn cán trong Studio. Việc tích hợp API đưa cấu hình vào giỏ chỉ bắt đầu sau khi nhóm hoàn thiện và thống nhất DB Studio. Giữ riêng quy tắc gộp dòng và định giá để có thể mở rộng sau này.
+- **Đợt 4.** Nhóm đồng ý mô hình bốn nhóm dữ liệu trả hàng. Tách xác minh giao nhận vì báo cáo có thể đến trước khi có hồ sơ trả. Chi tiết tại mục 10.4. Không thay đổi ràng buộc thanh toán để ghi hoàn một phần.
+- **Racket Studio.** Mốc khảo sát trước 0013 dùng khóa theo SKU. Revision 0013 thay bằng khóa có cấu hình. Phân biệt các bộ cùng SKU bằng ID dòng đơn, xem mục 10.2.
 - **Đề xuất lưu dữ liệu phục vụ cập nhật giỏ.** Backend cần nhận biết nguồn CART hoặc BUY_NOW, dòng giỏ gốc, biến thể, số lượng đã mua và việc đã trừ số lượng khỏi giỏ cho từng đơn. Dữ liệu phải đủ để xử lý cả khi webhook Stripe đến sau khi khách đóng trình duyệt. Chưa thấy trường chuyên biệt cho nguồn checkout và dòng giỏ gốc trên đơn. Cách lưu và cơ chế chống trừ lặp cần nhóm duyệt.
 - **Chờ nhóm trưởng duyệt trước mọi thay đổi schema hoặc migration.** Chưa thay đổi MySQL Aiven. Cần phương án cho xác nhận nhận hàng độc lập với COD, kết thúc khoản COD chờ khi hủy, hạn giữ tồn bắt buộc, hồ sơ và minh chứng, chi tiết trả và hoàn từng phần. Rà soát thêm ảnh lịch sử và dấu vân tay yêu cầu. Không tạo bảng tạm để thay thế quyết định của nhóm.
 
@@ -142,8 +143,8 @@ Nguồn chính là [catalog.py](../backend/app/models/catalog.py) dùng ORM, [sh
 - **Mua lại → giỏ hàng.** Backend kiểm tra chủ đơn và từng biến thể trong đơn cũ theo giá, tồn khả dụng và trạng thái kinh doanh hiện tại. Dùng chung nghiệp vụ thêm giỏ, tính cả lượng cùng SKU đã có. Thêm các dòng hợp lệ và mở giỏ để khách xem giá mới, điều chỉnh số lượng và tích chọn trước khi thanh toán. Báo rõ tên, SKU và lý do từng dòng không thêm được. Dùng thông báo “Hết hàng” hoặc “Sản phẩm không còn được bán” theo trạng thái thực tế. Nếu thiếu tồn cho số lượng mua lại, báo lượng còn có thể thêm, không tự giảm số lượng hay thay SKU. Nếu tất cả đều không hợp lệ, giữ nguyên giỏ. Thao tác Mua lại không tạo đơn mới.
 - Ở `DA_GIAO`, chỉ chủ đơn đăng nhập thao tác tại **Tài khoản → Đơn hàng → Chi tiết đơn hàng**. Cho chọn **Đã nhận hàng** hoặc **Báo chưa nhận hàng**. Không tự hoàn thành theo thời gian. Sau khi xác nhận, tải lại trạng thái và quyền từ Backend. Không suy ra đã thu COD hay chuyển ngay sang hoàn thành chỉ từ thao tác này.
 - Khi báo chưa nhận, khách nhập mô tả, gửi và theo dõi mã hồ sơ, tiến độ và kết luận. Chặn gửi trùng. Không tự chuyển giao thất bại, hoàn tiền hay chỉnh kho. Chính sách minh chứng và đóng báo cáo ở câu 8.
-- Khi trả hàng, khách chọn toàn đơn hoặc từng SKU và số lượng, lý do, ghi chú và minh chứng theo chính sách. Cho phép đổi ý và thông báo khách chịu phí trả hàng. Phân biệt tiến độ trả hàng với trạng thái hoàn tiền. Không đổi cả đơn thành `HOAN_HANG` khi chỉ trả một phần.
-- **Phối hợp ngoài phạm vi Nôm.** Bên Admin cung cấp kết quả xử lý, Nam cung cấp trạng thái thanh toán và hoàn tiền, Ngọc cung cấp kết quả kho. Trang khách chỉ hiển thị dữ liệu được phép xem. Không đưa thông tin ngân hàng hay ghi chú nội bộ vào lịch sử công khai cho khách.
+- Chủ đơn hoàn thành chỉ được trả hàng đã nhận trong hạn. Mỗi đơn có tối đa một yêu cầu hiệu lực. Được gửi lại sau khi chủ động rút trước duyệt. Trả một phần giữ trạng thái đơn gốc. Xem mục 10.
+- Nôm xây dựng cả giao diện xử lý trả hàng Admin. Nam cung cấp kết quả hoàn tiền, Ngọc phối hợp kho. Không đưa thông tin ngân hàng hay ghi chú nội bộ vào lịch sử công khai cho khách.
 
 ## 6. Ma trận chuyển trạng thái
 
@@ -221,16 +222,13 @@ Quyền quản trị dùng ADMIN, QUAN_LY và ADMIN_TAM_THOI còn hiệu lực t
 | Admin | GET /admin/orders, GET /admin/orders/{id}, GET /admin/orders/{id}/history | Danh sách toàn hệ thống, chi tiết hoặc lịch sử gồm người xử lý và lý do |
 | Admin | PATCH /admin/orders/{id}/status | version, status và reason (bắt buộc khi DA_HUY, GIAO_THAT_BAI, HOAN_HANG). Không cho Admin xác nhận nhận hàng thay khách. |
 
-### Hồ sơ hậu mãi đang đề xuất
+### Hậu mãi
 
-| Mô-đun, quyền | Phương thức và đường dẫn | Đầu vào và kết quả |
-|---|---|---|
-| order_requests K | POST /orders/{id}/requests | type, requestKey, description khi báo chưa nhận hoặc reason và note khi yêu cầu hoàn, tham chiếu tệp minh chứng, items[{orderItemId,quantity}] khi trả theo SKU và số lượng → hồ sơ chờ. Với báo chưa nhận, kiểm tra chủ đơn đã đăng nhập và trạng thái DA_GIAO |
-| order_requests K | GET /orders/{id}/requests | ID đơn → mã hồ sơ, trạng thái, tiến độ, minh chứng và kết luận mà chủ đơn được phép xem |
+Đã có `POST /orders/{id}/report-missing` cho chủ đơn ở `DA_GIAO`. Dùng `description` và `version`, trả 204 khi tiếp nhận. Phương án API trả hàng, rút, xét duyệt, kiểm nhận, ảnh và đối chiếu lượng đã nhận ở mục 10.5 thay thế đề xuất dùng chung `/requests`.
 
 **Phối hợp với Nam.** Chi tiết đơn cần thời hạn Stripe tính từ lúc tạo, quyền thử lại và kết quả thanh toán. Nam và Nôm thống nhất cách mở lại thanh toán trên cùng đơn. Không tạo đơn mới để gia hạn.
 
-**Minh chứng.** Đề xuất gắn tham chiếu tệp vào hồ sơ, kiểm tra quyền tải lên và xem. Chờ duyệt giới hạn ảnh và trường hợp bắt buộc minh chứng ở câu 8–9.
+**Minh chứng trả hàng.** Bắt buộc cho cả ba lý do theo mục 10.1. Phân biệt với minh chứng của báo cáo chưa nhận.
 
 GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `NOT_FOR_SALE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK` hoặc null. Khi thêm/sửa vượt tồn hoặc ngừng bán, HTTP 409 trả `detail` gồm `message`, `variantId`, `lineId` (có thể null), `issueCode` và `available`. Đề xuất dùng cùng cách báo lỗi cho báo giá và đặt hàng.
 
@@ -238,7 +236,7 @@ GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `N
 
 ## 8. Thứ tự triển khai và nghiệm thu
 
-**Phạm vi đợt này** — API P2–P4 cho khách và xử lý đơn cho Admin. P5 còn chờ phương án dữ liệu. Các quy tắc thanh toán và kiểm thử giao dịch bên dưới là tài liệu phối hợp với Nam.
+**Mốc lịch sử P0–P4.** Dùng các dòng bên dưới để tra cứu tích hợp và kiểm thử hồi quy. Kế hoạch tiếp theo là P5, tức đợt 4 ở mục 10.
 
 | Giai đoạn | Phụ thuộc và kết quả cần đạt |
 |---|---|
@@ -247,9 +245,9 @@ GET /cart trả 200 kể cả khi có dòng lỗi. Các mã `issueCode` gồm `N
 | P2 — Sổ địa chỉ và báo giá | Đã nối năm thao tác sổ địa chỉ và danh mục mã địa bàn vào trang tài khoản và checkout. Hoàn thiện kiểm tra thông tin giao hàng, ưu đãi và tổng tiền trước khi đặt. Khôi phục lựa chọn Mua ngay khi tải lại. Với CART, chỉ báo giá các dòng đã tích. Nghiệm thu chưa có đơn khi chỉ xem. |
 | P3 — Tạo đơn | Kiểm tra tài khoản, địa chỉ, giá và tồn. Trong một giao dịch, tạo đơn, lưu chi tiết, ghi lịch sử ban đầu và giữ tồn. Chống tạo trùng khi gửi lại. Trả mã đơn, tổng tiền và trạng thái ban đầu cho Nam. |
 | P4 — Đơn hàng của khách | Sau P3. Danh sách, bộ lọc, chi tiết, lịch sử, quyền thao tác, thử lại Stripe, hủy trước bàn giao, xác nhận nhận hàng và Mua lại. |
-| P5 — Hậu mãi phía khách | Sau khi duyệt chính sách và phương án dữ liệu. Nối hai form, chọn dòng và số lượng trả, gửi minh chứng, theo dõi kết quả xử lý và hoàn tiền. Phối hợp kiểm thử với bên Admin, Nam và Ngọc. |
+| P5 — Trả hàng | Nôm phụ trách phía khách và Admin. Xem các quyết định, lộ trình và tiêu chí nghiệm thu tại [mục 10](#dot-4). |
 
-**Bàn giao trước ngày báo cáo 08/01/2027.** Nghiệm thu phần đơn của khách theo dữ liệu và quyền thực tế. Việc tạo, quản lý đơn và xử lý hồ sơ tại trang Admin do bên Admin phụ trách.
+**Bàn giao trước ngày báo cáo 08/01/2027.** Ưu tiên hoàn tất luồng trả hàng trên DB riêng. Giữ nguyên trang quản lý đơn hàng thông thường của bên Admin.
 
 ### Chạy kiểm thử Backend bằng CMD trên Windows
 
@@ -299,7 +297,7 @@ Trước đây Xem nhanh chỉ gửi mã sản phẩm nên giỏ tự điền �
 
 **Giỏ demo cũ.** Giao diện không tự gửi các dòng cũ lên máy chủ. Khi chạy demo, với các dòng sản phẩm thường đã lưu trước bản sửa, giỏ giữ nguyên số lượng và yêu cầu khách **Chọn lại phiên bản** vì dữ liệu cũ chỉ có nhãn. Sau khi khách xác nhận, hai dòng cùng ID biến thể được gộp nếu tổng số lượng không vượt tồn. Khách cũng có thể điều chỉnh số lượng hoặc xóa dòng cũ. Dòng thiếu mã vẫn ở trong giỏ và không cản trở việc mua những dòng hợp lệ khác.
 
-**Chọn sản phẩm thanh toán.** Dòng mới chưa được tích. Có thể chọn từng dòng hoặc tất cả dòng hợp lệ. Giỏ API chỉ lưu khóa lựa chọn `lineId:variantId` trong `sessionStorage` theo tài khoản và tab. Các dòng mất hiệu lực bị bỏ tích, vẫn giữ nguyên biến thể và số lượng. Khách chủ động giảm về mức khả dụng hoặc xóa. Tạm tính dùng `lineTotal` của các dòng đã chọn. Phí dự kiến 30.000 đồng nếu có lựa chọn dưới 2 triệu đồng, các trường hợp khác bằng 0. Checkout chỉ hiển thị phần đã chọn và chưa tạo đơn. Kiểm thử COD và thẻ mô phỏng chỉ áp dụng cho giỏ demo.
+**Chọn sản phẩm thanh toán.** Dòng mới chưa được tích. Có thể chọn từng dòng hoặc tất cả dòng hợp lệ. Giỏ API chỉ lưu khóa lựa chọn `lineId:variantId` trong `sessionStorage` theo tài khoản và tab. Các dòng mất hiệu lực bị bỏ tích, vẫn giữ nguyên biến thể và số lượng. Khách chủ động giảm về mức khả dụng hoặc xóa. Tạm tính dùng `lineTotal` của các dòng đã chọn. Khách đặt hàng trên website được miễn phí giao hàng, kể cả khi chọn thiết kế Studio. Checkout chỉ hiển thị phần đã chọn và chưa tạo đơn. Kiểm thử COD và thẻ mô phỏng chỉ áp dụng cho giỏ demo.
 
 Các ca Playwright [chọn biến thể](../frontend/tests/cart-variants.spec.ts) và [chọn sản phẩm thanh toán](../frontend/tests/cart-selection.spec.ts) dùng phiên đăng nhập và dữ liệu giả lập. Chạy bằng CMD từ thư mục `frontend` đã cài các gói theo `package-lock.json`, có Chrome trên máy. Dùng cổng riêng để tách khỏi ứng dụng đang chạy.
 
@@ -415,15 +413,7 @@ Khi tạo COD, đề xuất kiểm tra tồn, lưu đơn `CHO_XAC_NHAN` và chi 
 
 ### Câu 9. Trả sản phẩm, hoàn tiền và nhập kho
 
-**Đã chốt.** Khách có thể trả toàn đơn hoặc một phần theo sản phẩm, SKU và số lượng. Khách đổi ý được trả hàng và chịu phí vận chuyển trả hàng. Chỉ Admin chính phê duyệt hoàn tiền. Với COD, Admin chính trao đổi riêng thông tin ngân hàng, chuyển khoản thủ công, lưu minh chứng và xác nhận đã hoàn. Không hiển thị thông tin ngân hàng trong ghi chú chung.
-
-**Đề xuất 9a–9c, chờ duyệt.**
-
-- Thời hạn 7 ngày từ `DA_GIAO`, kể cả chưa hoàn thành. Cần chốt điều kiện nguyên vẹn và cách xử lý khi đang báo chưa nhận. Đề xuất yêu cầu minh chứng khi giao sai, lỗi hoặc hư hỏng, cửa hàng chịu phí nếu xác minh đúng. Giao thiếu phải đối chiếu riêng, không nhập kho phần chưa giao.
-- Khách chọn dòng, số lượng, lý do và minh chứng nếu cần. Từng dòng hiển thị số đã trả, đang xử lý và còn được trả. Tổng đã trả và đang yêu cầu không vượt lượng mua. Bên Admin cung cấp kết quả duyệt hoặc lý do từ chối, số thực nhận và lượng có thể bán lại sau kiểm tra. Chỉ xét `HOAN_HANG` cho cả đơn khi nhận lại toàn bộ. Trả một phần giữ trạng thái đơn gốc.
-- Nam đề xuất hoàn Stripe về phương thức ban đầu, đối soát theo mã tham chiếu từng lần. Tiền hoàn dự kiến bằng tổng (đơn giá lúc mua − ưu đãi mỗi sản phẩm) × lượng duyệt của từng dòng, trừ phí khách chịu chưa trả riêng. Không trừ phí hai lần. Tổng tiền hoàn không vượt số đã thu.
-
-**Ràng buộc 9d.** Nghiệp vụ trả và hoàn một phần đã chốt. Cấu trúc hiện tại chưa hỗ trợ đầy đủ. Các điểm cần trình duyệt ở mục 4 gồm cả lưu trữ minh chứng và từng lần hoàn. Nôm phối hợp với người phụ trách lưu tệp và các bên liên quan để trình phương án. Chưa được thay đổi schema hoặc chạy migration trên Aiven.
+Xem [mục 10](#dot-4) cho bảy quyết định mới, các khác biệt với đề xuất ngày 29/12 và quy tắc kiểm nhận, tính tiền, cập nhật đơn gốc. Giữ quy tắc chỉ Admin chính phê duyệt hoàn tiền. Với COD, Admin chính đối chiếu thông tin ngân hàng riêng với khách, chuyển khoản thủ công và lưu minh chứng. Nam phụ trách nghiệp vụ này.
 
 ### Câu 10. Racket Studio và phối hợp giao diện
 
@@ -447,5 +437,162 @@ Các câu dưới đây phục vụ việc tích hợp các quyết định đã
 
 - **Anh Quân.** API giỏ và sổ địa chỉ đã dùng `current()`. Các API đơn hàng sẽ dùng `current()` và `require()` thế nào? Frontend sẽ dùng chung cơ chế gửi cookie và làm mới phiên nào khi API trả 401? [Xác thực Backend](../backend/app/api/v1/endpoints/auth.py) · [Xác thực Frontend](../frontend/src/services/auth.ts)
 - **Anh Quân và Nam.** Hai API COD hiện trả 503 do `require_actor()` chưa nối xác thực. Ai sẽ thay `require_actor()` bằng cơ chế xác thực chung và kiểm tra quyền xác nhận thu tiền theo câu 7e? [Endpoint COD](../backend/app/api/v1/endpoints/cod.py)
-- **Người phụ trách Admin.** Hai phía dùng chung những trường dữ liệu nào để cập nhật lịch sử, kết quả xác minh báo chưa nhận, số lượng trả từng SKU và tiến độ hoàn tiền cho chủ đơn?
+- **Bên xử lý giao hàng.** Thống nhất nguồn dữ liệu về số lượng khách thực nhận theo dòng. Khiếu nại giao thiếu hoặc chưa nhận xử lý độc lập với trả hàng.
 - **Nam.** Những thay đổi trạng thái nào cần gửi email? Nôm bàn giao dữ liệu cho `send_order_notification()` sau khi giao dịch thành công qua cơ chế nào để tránh gửi trùng khi xử lý lại? [Dịch vụ email](../backend/app/services/email.py)
+
+<a id="dot-4"></a>
+
+## 10. Đợt 4 · Trả hàng của khách và xử lý tại Admin
+
+**Triển khai trên `feature/nom-order`** · Đã tích hợp `DEV` tại `a9fefef`, kiểm thử trên MySQL riêng và áp dụng `0019_order_returns` lên Aiven ngày 31/12/2026. Xem [checklist, cách thử và các phần còn chờ tích hợp](KE_HOACH_DOT_4_TRA_HANG.md#4-bản-thử-và-kết-quả-kiểm-tra). Các nhận xét ở mục 10.2 mô tả hiện trạng trước khi triển khai tại `DEV` (`efbd8c3`).
+
+**Mục tiêu trước 08/01/2027** · Khách gửi một hồ sơ có ảnh riêng tư, Admin xét từng dòng và kiểm nhận, khách theo dõi kết luận và kết quả hoàn tiền. Demo trên MySQL riêng. Chỉ công bố phần đã kiểm thử thực tế.
+
+### 10.1. Phạm vi và bảy quyết định mới
+
+Nôm chỉ phụ trách phía khách của đơn hàng thông thường. Giữ nguyên trang quản lý đơn Admin và các API quản trị đơn đã có. Riêng **trả hàng**, Nôm phụ trách cả hai giao diện, API, dữ liệu, migration, đối chiếu lượng đã nhận, lịch sử và kiểm thử. Nam sở hữu giao dịch và API kết quả hoàn tiền. Ngọc phối hợp nhập kho. Người phụ trách Studio xác nhận giá bộ vợt.
+
+| Câu | Quyết định áp dụng cho đợt 4 |
+|---|---|
+| 1 · Điều kiện | Chỉ gửi ở `HOAN_THANH`. Hạn bằng thời điểm giao thành công gần nhất cộng đúng 168 giờ liên tục. Hoàn thành sau khi hết hạn thì không được trả. Không tính từ lúc hoàn thành hoặc cuối ngày. Không bổ sung xử lý đơn cũ thiếu mốc giao. |
+| 2 · Phạm vi | Chỉ trả sản phẩm khách thực sự đã nhận. Giao thiếu hoặc chưa nhận thuộc khiếu nại giao hàng. Admin có quyền ghi kết quả xác minh vào DB của luồng giao hàng. Phía trả chỉ đối chiếu số lượng thực nhận, không gia hạn do xác minh. |
+| 3 · Ảnh và phí | Hàng lỗi, giao sai sản phẩm đã nhận và không hài lòng đều bắt buộc có ảnh. Mỗi yêu cầu có 1–4 ảnh JPG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh. Chỉ chủ hồ sơ và Admin có quyền xem. Khách tự chịu phí gửi trả. Không tính, thu hay khấu trừ phí gửi trả trên hệ thống. |
+| 4 · Racket Studio | Chỉ nhận nguyên bộ tùy chỉnh, không tách vợt, dây, quấn cán. Loại phí dịch vụ và vật tư đã sử dụng khỏi tiền hoàn. Chốt cách nhận diện bộ và giá trị có thể hoàn với người phụ trách Studio. |
+| 5 · Vòng đời | Mỗi đơn có tối đa một yêu cầu hiệu lực tại một thời điểm. Khách chủ động rút trước duyệt được gửi lại nếu vẫn đủ điều kiện. Admin từ chối thì không được gửi lại. Admin được duyệt, duyệt một phần hàng thường, từ chối và kiểm nhận. Lưu người xử lý, thời gian, chuyển trạng thái và kết quả từng lần. |
+| 6 · Tiền | Tính trên giá trị thực trả tại thời điểm mua sau khuyến mãi và giảm giá của số lượng thực tế được chấp nhận sau kiểm nhận, áp dụng ngoại lệ Studio. Đề xuất Nam lưu giao dịch hoàn riêng liên kết đơn, thanh toán và yêu cầu trả, gồm tiền, phương thức, thời điểm, trạng thái. Nôm đọc API để hiển thị **Chờ hoàn tiền**, **Đã hoàn tiền**, **Hoàn tiền thất bại**. Chỉ xác nhận đã hoàn khi Nam xác nhận giao dịch thành công. |
+| 7 · Dữ liệu | Đã đồng ý mô hình hồ sơ, dòng trả, lịch sử, ảnh. Nôm viết migration phần của mình ở giai đoạn triển khai. Kiểm thử đầy đủ trên DB riêng trước. Chỉ áp dụng Aiven khi ổn định, nhóm thống nhất và có người được giao thực hiện. |
+
+### 10.2. Căn cứ và khác biệt phải trao đổi
+
+Đọc cùng [README](../README.md) và [nghiệp vụ nhóm](Badmilux-nghiep-vu-don-hang.md). Phân biệt các **đề xuất** cũ với quyết định đã chốt. Không sửa tài liệu chung hoặc hành vi đơn thường trong đợt này.
+
+| Nguồn | Đã có hoặc khác yêu cầu | Hệ quả |
+|---|---|---|
+| [Router](../backend/app/api/v1/router.py), [API đơn](../backend/app/api/v1/endpoints/orders.py), [schema](../backend/app/schemas/orders.py) | Đã có giỏ, địa chỉ, báo giá, tạo đơn, lịch sử, hủy, báo chưa nhận, xác nhận nhận và mua lại. Chưa thấy API hồ sơ trả. | Dùng lại dữ liệu đơn, phiên và `allowedActions`. Giữ nguyên P1–P4, chỉ kiểm thử hồi quy. |
+| Mục 9a–9c của nhóm | Đề xuất cũ cho gửi ngay khi `DA_GIAO`, ảnh khi cần, cửa hàng chịu phí nếu lỗi/sai được xác minh, công thức có thể trừ phí. | Mục 9a còn liệt kê giao thiếu trong bảng lý do trả. Áp dụng câu 1–3 mới, tách giao thiếu sang khiếu nại. Mục 8c về ảnh **báo chưa nhận** là luồng khác. Các trường hợp trả hàng đều phải có ảnh. |
+| [Quản lý đơn](../backend/app/services/order_management.py) · `actions`, `report_missing`, `reported_links` | Khách xác nhận hoàn thành khi `DA_GIAO` và có khoản `THANH_CONG` đúng tổng. Báo chưa nhận chỉ gửi `DELIVERY_MISSING` kèm liên kết, chống lặp ở `DA_GIAO`. Không có kết luận, dòng bị ảnh hưởng hoặc kiểm tra báo cáo mở trong `actions` như đề xuất 8a. | Lưu xác minh độc lập, không dùng trạng thái đọc thông báo. Thống nhất với bên đơn hàng nếu cần thay đổi điều kiện hoàn thành. Không tự chuyển giao thất bại. |
+| Mục 7e và [xác thực](../backend/app/api/v1/endpoints/auth.py) | `staff` gồm `ADMIN`, `ADMIN_TAM_THOI` và `QUAN_LY`. Mục 7e đề xuất cả ba xử lý trả hàng. Đã xác nhận quyền xử lý trả hàng cho `ADMIN`. | Chờ nhóm xác nhận `QUAN_LY` và `ADMIN_TAM_THOI` trước khi cấp quyền, kể cả xem ảnh. Duyệt trả khác phê duyệt hoàn tiền. Mục 9c vẫn dành quyền duyệt tiền cho Admin chính. |
+| Mục 9b, [chuyển trạng thái](../backend/app/services/order_management.py), [kho](../backend/app/services/order_stock.py), [luồng UI cũ](../frontend/src/pages/orderFlow.ts) | Đã chốt trả đủ chuyển `HOAN_HANG`. UI cũ có đường từ Đã giao/Hoàn thành, nhưng backend chỉ nhận từ `GIAO_THAT_BAI` khi đủ hàng bán lại được và xử lý toàn bộ thành phần. | Tách trạng thái hồ sơ. Trả một phần giữ đơn gốc. Khi kiểm nhận thành công toàn bộ đơn, dịch vụ trả hàng ghi `HOAN_THANH → HOAN_HANG`. Không mở thao tác chuyển tay trong quản lý đơn thông thường hoặc gọi `adjust_stock` để nhập cả đơn. |
+| [Model](../backend/app/models/shop.py), [0011](../backend/alembic/versions/0011_admin_workflows.py), [0017](../backend/alembic/versions/0017_merge_chat_and_payments.py) | Chưa thấy bốn bảng trả hay hồ sơ xác minh. `0017_merge_chat_and_payments` gộp `0016_chat_inbox` với [payment_method_drafts](../backend/alembic/versions/payment_method_drafts.py) chỉ thêm phương thức dự kiến ở nhánh thanh toán. `ck_thanh_toan_flow` buộc `so_tien_hoan = so_tien` khi `DA_HOAN_TIEN`, các trạng thái khác để trống số tiền hoàn. | Không ghi hoàn một phần lên khoản thu hoặc bỏ CHECK. [Stripe](../backend/app/services/stripe_orders.py) có xử lý thanh toán, chưa thấy hợp đồng hoàn theo hồ sơ. Chốt với Nam. Mục 9d và README vẫn giới hạn triển khai DB chung. |
+| [Tạo đơn thường](../backend/app/services/orders.py), [chi tiết đơn](../backend/app/services/order_management.py) | Đơn thường ghi `tien_giam=0`, `phi_van_chuyen=0`. `purchased_item` dùng `so_luong_duoc_giam or so_luong` khi tính giảm. Schema có thể biểu diễn chỉ một phần số lượng được giảm. | Không lấy tổng hiển thị làm quy tắc chia ưu đãi. Đối soát số thực thu, nhất là khi số được giảm bằng 0 mà mức giảm khác 0. |
+| [0013](../backend/alembic/versions/0013_racket_options.py), [0014](../backend/alembic/versions/0014_studio_fees.py), [API Studio](../backend/app/api/v1/endpoints/studio.py), [phí](../backend/app/services/studio.py) | 0013 thay khóa SKU bằng cấu hình. `don_gia` đã gồm vật tư và công. Đơn Studio mới miễn phí giao hàng ở mọi mức giá. | Dùng ID dòng đơn và cấu hình lúc mua. Giữ nguyên dữ liệu đơn cũ. Không cộng phí giao đi vào giá sản phẩm hoặc trừ vật tư hai lần. |
+| [Kiểm thử đơn](../backend/tests/test_orders.py), [Playwright](../frontend/tests/order-history.spec.ts) | Đã có ca báo chưa nhận đồng thời, xác nhận sau thu tiền, giao thất bại và nhập kho, lọc, hủy và mua lại. Chưa thấy kiểm thử vòng đời trả hàng riêng. | Giữ các ca cũ, bổ sung mục 10.7. Chưa chạy kiểm thử ứng dụng khi lập kế hoạch. |
+
+### 10.3. Điều kiện, kiểm nhận và tính tiền hoàn
+
+1. **Hạn cố định.** Giao thành công lần cuối lúc 10 giờ ngày 01/01 thì hết hạn lúc 10 giờ ngày 08/01. Hoàn thành lúc 11 giờ ngày 08/01 không được trả. Đề xuất kiểm tra `now < deliveredAt + 168h`, tức chỉ nhận trước mốc hết hạn. Không tự hoàn thành đơn để kịp hạn.
+2. **Khiếu nại giao hàng độc lập.** Mua 3, khách chỉ nhận 2 thì tối đa 2 được chọn nếu đủ điều kiện. Phần thiếu đi theo luồng khiếu nại, không tạo hồ sơ trả, nhập kho hay đề nghị hoàn qua luồng trả. Kết luận ở giờ 175 không mở lại hạn. Kết luận trước hạn cũng không tự chứng minh khách đã nhận sản phẩm.
+3. **Rút và gửi lại.** Khách rút khi còn `CHO_DUYET` có thể gửi yêu cầu mới trong hạn gốc. Giữ lịch sử và ảnh của lần rút. Từ chối của Admin là kết thúc, kể cả khi khách đổi lý do. Không tạo hai yêu cầu song song.
+4. **Giá lúc mua.** Dùng số thực trả trên đơn sau ưu đãi, tuyệt đối không dùng giá bán hiện tại. Áp dụng ngoại lệ Studio. Nếu xác định được giá thực trả của từng sản phẩm trả thì dùng trực tiếp.
+
+#### Đã chốt · Bình quân trong cùng dòng khi không xác định được món hưởng ưu đãi
+
+[Chi tiết đơn](../backend/app/models/shop.py) lưu `don_gia`, `so_luong`, `so_luong_duoc_giam` và `giam_gia_moi_sp`. Các trường này cho biết tổng giảm của dòng nhưng không chỉ ra đơn vị cụ thể nào được giảm khi các sản phẩm giống nhau. Chỉ dùng bình quân khi không nhận diện được đơn vị hưởng ưu đãi và đã đối chiếu đủ dữ liệu. Không chia chung giữa các dòng, SKU hay cấu hình Studio.
+
+- Gọi `Q` là số lượng mua, `q` là lượng thực tế được chấp nhận sau kiểm nhận. Khi chỉ có ưu đãi theo dòng, giá trị thực trả của dòng là `T = don_gia × Q − giam_gia_moi_sp × so_luong_duoc_giam`. Nếu có ưu đãi cấp đơn, phải xác nhận phần phân bổ cho dòng trước khi chốt `T`. Không trừ lại ưu đãi đã tính.
+- Tính `T × q / Q` cho hàng thường khi cần bình quân. Đề xuất làm tròn một lần đến đồng gần nhất, từ nửa đồng làm tròn lên. Khi hoàn đủ dòng, tổng phải đúng `T`. Với Studio, loại phí dịch vụ và vật tư đã dùng theo mục 10.1.
+- **Ví dụ** · Mua 3 món giá 100.000 đồng/món, chỉ 1 món giảm 30.000 đồng. Dòng thực trả 270.000 đồng. Nếu không biết món nào được giảm, hoàn 90.000 đồng cho 1 món, 180.000 đồng cho 2 món hoặc 270.000 đồng cho cả 3.
+- **Giới hạn tiền hoàn** · Tổng đã hoàn thành công, khoản đang chờ xử lý và khoản đề nghị mới không được vượt số thực trả. Đối chiếu theo dòng và theo đơn, không tính trùng cùng mã giao dịch khi thử lại. Nôm kiểm tra trước khi bàn giao. Phối hợp với Nam để kiểm tra lại trong giao dịch khi ghi nhận khoản hoàn, tránh hai yêu cầu đồng thời vượt trần.
+- Nếu thiếu dữ liệu giá, số tiền không khớp hoặc chưa rõ phân bổ ưu đãi cấp đơn, dừng bàn giao tiền và đối soát với Ngọc, Nam. Không tự gán giá.
+
+#### Kiểm nhận và trạng thái đơn gốc
+
+Khi chốt kiểm nhận, bắt buộc ghi lý do cho phần không được chấp nhận ở từng dòng, kể cả hàng gửi về thiếu. Ví dụ duyệt 3, nhận 2 và chỉ chấp nhận 1 thì chỉ tính hoàn cho 1. Ghi lý do cho cả 1 món thiếu và 1 món bị loại. Số có thể nhập kho bán lại được ghi riêng.
+
+| Kết quả trả hàng | Trạng thái đơn gốc |
+|---|---|
+| Đã kiểm nhận và chấp nhận đủ số lượng của mọi dòng trên đơn gốc | `HOAN_HANG` |
+| Chỉ chấp nhận một phần đơn, kể cả khi đã nhận đủ mọi món trong yêu cầu trả một phần | `HOAN_THANH` |
+| Admin từ chối hoặc không chấp nhận món nào | `HOAN_THANH` |
+| Khách rút trước duyệt | `HOAN_THANH` |
+
+Khi chuyển sang `HOAN_HANG`, ghi lịch sử đơn đúng một lần trong cùng giao dịch với kết quả kiểm nhận. Trạng thái hoàn tiền do Nam cung cấp độc lập. Khoản hoàn đang chờ hoặc thất bại không đảo trạng thái trả hàng, không nhập kho lại.
+
+**Các điểm phối hợp khác** · Chốt với nhóm nguồn số lượng khách đã nhận, điều kiện nhận lại hàng và minh chứng khi nhiều lý do chung bốn ảnh. Chờ nhóm xác nhận quyền xử lý trả hàng của `QUAN_LY` và `ADMIN_TAM_THOI`. Phối hợp với Anh Quân về phân quyền, với Ngọc lịch sử kho, với Studio dấu hiệu vật tư đã dùng, với Nam thời điểm bàn giao và kết quả hoàn.
+
+### 10.4. Database và sơ đồ trạng thái đề xuất
+
+Bốn nhóm dữ liệu đã được đồng ý. Tên bảng, cột, khóa và trạng thái dưới đây là thiết kế dự kiến. Dùng PK `id`, FK cùng kiểu với bảng đích, thời gian UTC, tiền nguyên VND. Hiển thị giờ Việt Nam. Kiểm tra lại Alembic head trước khi viết revision mới, không sửa revision của thành viên khác.
+
+| Bảng | Quan hệ, dữ liệu và ràng buộc |
+|---|---|
+| `yeu_cau_tra_hang` | FK `don_hang_id → don_hang.id` không duy nhất toàn bảng, FK người gửi → `nguoi_dung.id`, mã hồ sơ duy nhất, trạng thái, thời điểm giao và hạn tại lúc gửi, ngày gửi/cập nhật, `version`, khóa gửi duy nhất theo đơn và dấu vết nội dung. Index trạng thái/ngày gửi. Mỗi lần gửi mới sau rút có ID riêng, liên kết lần trước. Giữ nguyên hồ sơ cũ. |
+| `chi_tiet_tra_hang` | FK hồ sơ và `chi_tiet_don_hang.id`, duy nhất theo cặp. Lý do, mô tả, lượng yêu cầu/duyệt/thực nhận/chấp nhận/nhập lại, kết luận, lý do bắt buộc cho phần không chấp nhận, cơ sở giá, ưu đãi, khoản loại trừ, tiền đề nghị. Lượng yêu cầu dương, số khác không âm khi đã ghi. Kiểm tra dòng thuộc cùng đơn. |
+| `lich_su_tra_hang` | FK hồ sơ, dòng nếu có và người thao tác. Trước/sau, hành động, UTC, kết quả theo dòng, lý do công khai, ghi chú nội bộ riêng, khóa thao tác duy nhất trong hồ sơ. Chỉ ghi thêm. |
+| `minh_chung_tra_hang` | FK hồ sơ, người tải, liên kết dòng nếu cần. Mã đối tượng riêng tư duy nhất, MIME đã kiểm tra, kích thước, thời điểm. Không lưu URL công khai. |
+
+**Một yêu cầu hiệu lực** · Đề xuất cột sinh trả về `don_hang_id` khi hồ sơ đang chờ duyệt, đã duyệt toàn bộ/một phần, chờ nhận hoặc đang kiểm nhận, còn lại trả `NULL`. Đặt UNIQUE trên cột này. Khóa đơn và kiểm tra lịch sử ở backend. Chỉ mở gửi lại sau `DA_RUT`, không suy quyền từ việc không còn hồ sơ hoạt động.
+
+**Nguồn giao hàng độc lập** · Phía giao hàng lưu khiếu nại và kết quả xác minh. Module trả chỉ đọc lượng khách thực nhận và phần còn tranh chấp theo ID dòng. Phân biệt với số lượng cửa hàng nhận lại khi kiểm hàng. Không thêm bảng khiếu nại vào migration trả hàng.
+
+```text
+HOAN_THANH + còn hạn + đã nhận hàng + đủ điều kiện gửi
+  → CHO_DUYET ── khách rút trước duyệt → DA_RUT
+       │                                  └─ kiểm tra lại điều kiện → CHO_DUYET (hồ sơ mới)
+       ├── Admin từ chối toàn bộ → TU_CHOI (không gửi lại)
+       └── DUYET_TOAN_BO hoặc DUYET_MOT_PHAN
+             → CHO_NHAN_HANG → DANG_KIEM_NHAN → DA_KIEM_NHAN
+                   ├─ Chấp nhận đủ toàn bộ đơn gốc → đơn chuyển HOAN_HANG
+                   └─ Các trường hợp khác → đơn giữ HOAN_THANH
+
+Tiền do Nam cấp   Chờ hoàn tiền → Đã hoàn tiền hoặc Hoàn tiền thất bại
+```
+
+- **Tại mỗi lần gửi, kể cả sau rút**, backend lấy lần chuyển thực sự sang `DA_GIAO` gần nhất từ `lich_su_trang_thai.ngay_thay_doi`, bỏ sự kiện cùng trạng thái. Kiểm tra chủ đơn, trạng thái, thời gian máy chủ, hồ sơ hiệu lực, lịch sử rút/từ chối, ảnh và số lượng khách thực nhận. Không dùng thời gian mở form để giữ hạn.
+- **Kiểm tra hàng đã nhận** theo dòng tại backend. Không vượt lượng đã mua và đã nhận đủ căn cứ, loại phần đang tranh chấp mà không trừ hai lần. Từ chối lý do giao thiếu/chưa nhận kể cả khi gọi thẳng API. Không suy ra đã nhận đủ chỉ từ `HOAN_THANH` hoặc thông báo đã đọc.
+- **Chống ghi lặp** khóa đơn, hồ sơ và dòng liên quan theo thứ tự thống nhất. Kiểm tra `version` trước thao tác mới. Cùng khóa và nội dung đã thành công trả lại kết quả cũ kể cả khi mất phản hồi. Khác nội dung hoặc phiên bản cũ trả 409. Gửi mới sau rút dùng khóa mới. Phát lại khóa cũ chỉ trả hồ sơ cũ. Rút và duyệt đồng thời chỉ một bên thắng.
+- **Kiểm nhận hàng vật lý** phân biệt lượng duyệt ≤ yêu cầu ≤ lượng đủ điều kiện, lượng nhập lại ≤ chấp nhận ≤ cả thực nhận và lượng duyệt. Bắt buộc ghi lý do cho từng phần không chấp nhận. Nếu không chấp nhận dòng nào, lưu kết luận và không đề nghị hoàn. Duyệt một phần không tách bộ Studio. Không cộng hàng hỏng hoặc vật tư đã dùng vào kho bán được.
+- **Kho và tiền** ghi kiểm nhận, lịch sử và biến động kho theo SKU bán lại được đúng một lần trong giao dịch với Ngọc. Dùng khóa theo hồ sơ/dòng/thành phần. Sau commit bàn giao cho Nam mã hồ sơ, mã đơn, giao dịch thu, số lượng thực tế được chấp nhận theo dòng và tiền đề nghị đã đối chiếu. Tổng hoàn không vượt thực thu. Không lấy giá catalog hiện tại, không gửi lặp khi thử lại và không nhập kho lần hai. Nếu chưa có kết quả từ Nam, ghi rõ chưa có dữ liệu.
+
+### 10.5. Backend, phân quyền và ảnh
+
+Đề xuất module `returns` dưới `backend/app/{api/v1/endpoints,schemas,services,repositories}`, đăng ký trong [router](../backend/app/api/v1/router.py). Dùng cookie phiên, kiểm tra Origin khi ghi, JSON camelCase, tiền tố `/api/v1`. Dùng lại [repository đơn](../backend/app/repositories/orders.py). Tên API sau cần thống nhất trước triển khai.
+
+| Quyền | API đề xuất | Xử lý chính |
+|---|---|---|
+| Chủ đơn | `GET /orders/{id}/return-eligibility` | Trả `expiresAt`, `allowedActions`, `version`, `returnId` nếu có, từng `orderItemId`, số khách đã nhận, số được chọn, quyền gửi lại sau rút và lý do. Đề xuất đưa tóm tắt vào danh sách đơn để tránh gọi từng thẻ. |
+| Chủ đơn | `POST /orders/{id}/returns` | JSON gồm `received: true`, `requestKey`, `version`, `items[{orderItemId,quantity,reason,note}]` và `images` chứa ảnh Base64. Dùng cho cả lần đầu và gửi mới sau rút. Kiểm tra lại toàn bộ điều kiện, không nhận giá hay người duyệt từ client. Trả mã hồ sơ và lịch sử ban đầu. |
+| Chủ hồ sơ | `GET /returns/{id}`, `POST /returns/{id}/withdraw` | Trả dòng, lịch sử công khai, kết luận, quyền rút và tiến độ hoàn tiền. Chỉ rút khi chờ duyệt. Sau rút tải lại điều kiện và giữ quyền xem hồ sơ cũ. |
+| Admin được phép | `GET /admin/returns`, `GET /admin/returns/{id}` | Phân trang, lọc mã đơn/hồ sơ, trạng thái, ngày, xem dòng, ảnh, lịch sử nội bộ và kết quả từ Nam. |
+| Admin được phép | `POST /admin/returns/{id}/decision`, `POST /admin/returns/{id}/inspection` | Gửi phiên bản, khóa thao tác, lượng và lý do từng dòng. Server suy ra kết quả chung, từ chối bước sai, kiểm tra số lượng và tính nguyên bộ. Trả 422 nếu thiếu lý do cho phần bị từ chối hoặc nhận thiếu. Khi chốt kiểm nhận, đối chiếu toàn bộ dòng của đơn gốc trước khi cập nhật trạng thái. |
+| Chủ hồ sơ hoặc Admin được phép | `GET /returns/{id}/evidence/{imageId}` | Kiểm tra quan hệ tệp–hồ sơ–người xem mỗi lần đọc. Chặn truy cập chéo. |
+| Nam cung cấp, Nôm đọc | Đề xuất `GET /returns/{id}/refund-status` hoặc dữ liệu tương đương qua API của Nam | Thống nhất mã giao dịch, liên kết, tiền, phương thức, thời gian, trạng thái và quyền đọc. Không cung cấp thao tác chuyển tiền ở màn hình trả hàng. |
+
+**Ảnh riêng tư** · Chọn và xem trước → backend kiểm tra phiên, hạn, số tệp, dung lượng khi đọc, định dạng thực và khả năng giải mã → bỏ metadata nhạy cảm → lưu vùng riêng tư bằng tên ngẫu nhiên → kiểm tra lại điều kiện khi ghi và gắn tham chiếu cùng hồ sơ. Dọn tệp tạm khi lỗi hoặc trùng. Phục vụ qua API có kiểm tra quyền và cấm cache dùng chung. [Upload catalog](../backend/app/services/catalog_images.py) trả `secure_url`, chưa đủ để bảo vệ ảnh. Không đưa URL vào thông báo hoặc log.
+
+**Lỗi và quyền** · 401 thiếu phiên, 403 thiếu quyền, 404 tài nguyên không tồn tại hoặc của khách khác, 409 xung đột trạng thái/hạn/số lượng, 413 quá dung lượng, 422 dữ liệu sai. Chưa cấp quyền xử lý trả hàng cho `QUAN_LY` và `ADMIN_TAM_THOI` khi chưa có xác nhận. Không dùng toàn bộ nhóm `staff` làm điều kiện duy nhất. Kiểm tra quyền còn hiệu lực ở mọi API kể cả tải ảnh. Khi 409, tải lại điều kiện và yêu cầu người dùng kiểm tra. Ẩn ghi chú nội bộ và dữ liệu ngân hàng khỏi phản hồi khách.
+
+### 10.6. Frontend cần chỉnh và bổ sung
+
+| Khu vực | Giao diện và tiêu chí |
+|---|---|
+| Sửa danh sách và chi tiết đơn khách | [CustomerOrders](../frontend/src/pages/CustomerOrders.tsx), [OrderActions](../frontend/src/pages/OrderActions.tsx), [CSS](../frontend/src/pages/CustomerOrders.css) và [dịch vụ đơn](../frontend/src/services/orders.ts). Hiện **Yêu cầu trả hàng** khi đủ điều kiện, hạn và lý do bị chặn, **Theo dõi trả hàng** khi có hồ sơ và **Gửi lại yêu cầu** sau khi rút nếu còn đủ điều kiện. Giữ Mua lại, xác nhận nhận hàng và báo chưa nhận. |
+| Thêm form khách | `/tai-khoan/don-hang/:id/tra-hang`. Chọn toàn bộ phần hợp lệ hoặc từng dòng, số lượng, lý do, ghi chú và ảnh. Chỉ cho chọn lượng đã nhận và ba lý do tại mục 10.1. Hiện giới hạn số lượng, bộ Studio, khoản loại trừ, phí khách tự trả và cảnh báo chỉ một yêu cầu đang hiệu lực. Cho xem lại, xóa ảnh trước khi gửi và giữ dữ liệu khi lỗi. |
+| Thêm theo dõi khách | `/tai-khoan/tra-hang/:id`. Tiến trình, ảnh, kết luận từng dòng, lý do từ chối, rút trước duyệt có xác nhận, trạng thái tiền riêng. Xem lại từng lần rút và gửi mới. Chỉ dẫn báo thiếu/chưa nhận ở luồng giao hàng riêng. |
+| Thêm trang Admin riêng | `/admin/tra-hang` có tìm kiếm, bộ lọc, phân trang và danh sách yêu cầu trả. `/admin/tra-hang/:id` hiển thị sản phẩm, ảnh riêng tư, lịch sử, xét duyệt theo dòng, từ chối có lý do, kiểm nhận bắt buộc giải thích phần không chấp nhận, lượng nhập kho và trạng thái tiền chỉ đọc. Không xử lý khiếu nại giao hàng tại đây. |
+| Điều hướng và tích hợp | Đăng ký route riêng trong [AppRoutes](../frontend/src/routes/AppRoutes.tsx), thêm mục có phân quyền ở [AdminLayout](../frontend/src/layouts/AdminLayout.tsx), tách `services/returns.ts`. Giữ nguyên `/admin/don-hang` và [AdminCommerce](../frontend/src/pages/AdminCommerce.tsx). Cả hai phía có trạng thái tải, rỗng, lỗi, hết phiên và chống nhấn lặp. |
+
+### 10.7. Lịch ưu tiên và kiểm thử nghiệm thu
+
+Lịch đề xuất để hoàn tất luồng thiết yếu trên DB riêng vào **07/01/2027**. Ưu tiên xác nhận hai vai trò còn mở và hợp đồng tích hợp. Ghi rõ phần bị chặn nếu chưa đủ quyết định. Không dùng áp lực báo cáo để tự áp dụng migration lên Aiven.
+
+| Thời gian | Công việc của Nôm | Điều kiện qua bước |
+|---|---|---|
+| 01–02/01 · Database | Chốt nguồn số lượng thực nhận và khóa duy nhất cho hồ sơ hiệu lực, thiết kế bốn bảng, migration và dữ liệu thử riêng cho đơn thường, Studio, ưu đãi. | Kiểm tra nâng cấp DB trống và DB mẫu có đơn cũ, ràng buộc và phương án khôi phục trên MySQL riêng. |
+| 03–04/01 · Backend | Điều kiện, đối chiếu lượng đã nhận, upload riêng tư, gửi/rút/gửi lại/theo dõi, duyệt từng dòng, kiểm nhận, phối hợp kho và đọc API Nam. | Chạy được luồng gửi → duyệt một phần → kiểm nhận → xem kết quả. Gọi thẳng API không vượt quyền hay ghi trùng. |
+| 05–06/01 · Frontend | Nối danh sách, chi tiết, form và tiến trình khách. Nối danh sách, xét duyệt, kiểm nhận Admin. | Hai tài khoản thấy cùng kết quả sau tải lại, đúng quyền. Nếu API Nam chưa sẵn sàng, chỉ giả lập trong kiểm thử và ghi rõ giới hạn khi báo cáo. |
+| 07/01 · Kiểm thử | Chạy pytest trên [Compose kiểm thử](../compose.cart-test.yml), Playwright trên [môi trường riêng](../compose.cart-local.yml), build frontend, sửa lỗi chặn demo. | Ghi phiên bản, ca đạt/chưa đạt, phần giả lập và vấn đề tồn. Ưu tiên luồng chính, quyền và tính đúng tiền/kho trước cải tiến bộ lọc hay thông báo phụ. |
+
+| Nhóm ca cần bổ sung | Kết quả mong đợi |
+|---|---|
+| Thời gian | Chặn `DA_GIAO` dù mới giao. Thử nhiều mốc giao, 167 giờ 59 phút 59 giây, đúng 168 giờ và sau 1 giây, hoàn thành muộn, mở form trước hạn nhưng gửi sau hạn. Chặn yêu cầu trả của đơn hoàn thành muộn và gửi lại quá hạn. Kiểm tra đúng mốc theo quy ước biên ở 10.3. |
+| Khiếu nại độc lập | Mua 3 nhận 2 chỉ được chọn tối đa 2. Chưa nhận cả đơn, khai giao thiếu hoặc gửi vượt lượng thực nhận qua API đều bị chặn. Xác minh trước/sau hạn không kéo dài hạn, không tự tạo hồ sơ, tăng kho hoặc đề nghị hoàn. |
+| Lượt gửi và lịch sử | Hai tab gửi hai khóa chỉ có một yêu cầu hiệu lực. Rút rồi gửi mới trong hạn thành công, còn nguyên lịch sử cũ. Phát lại khóa cũ không tạo mới. Thử rút đồng thời với duyệt, hai Admin cùng xử lý, gửi sau từ chối và đổi lý do để gửi lại. Chặn thao tác sai và lưu đủ người, thời điểm, kết quả. |
+| Quyền và ảnh | Khác chủ, phiên hết hạn, vai trò bị thu hồi, đổi ID ảnh, URL trực tiếp. Với từng lý do thử 0/1/4/5 ảnh, đúng 5 MB và vượt 1 byte, sai loại, tệp giả hoặc hỏng, lỗi lưu giữa chừng. Không rò ảnh hay để hồ sơ dở dang. |
+| Dòng và kho | Chặn dòng khác đơn, trùng ID, số âm, 0, phân số, vượt mua/duyệt. Thử duyệt đủ, một phần, từ chối, nhận thiếu, hàng hỏng. Nhận và chấp nhận 2 nhưng chỉ 1 bán được thì kho tăng 1. Thử lại hoặc rollback không tăng trùng. |
+| Studio và tiền | Hai bộ cùng SKU khác cấu hình, đơn hỗn hợp, tách dây, trừ công/vật tư đúng một lần. Đổi giá catalog không thay đổi giá hoàn. Thử nhận diện đúng món được giảm, bình quân 90.000 đồng theo ví dụ mục 10.3, số lẻ, tổng giảm không khớp và vượt thực thu. Chờ, thất bại, thành công, API Nam mất kết nối hoặc trả lặp không làm sai kho hay báo thành công sớm. |
+| Kiểm nhận và trạng thái | Duyệt 3, nhận 2, chấp nhận 1 thì chỉ đề nghị hoàn 1. Thiếu lý do cho phần còn lại phải bị chặn. Trả đủ một dòng trong đơn nhiều dòng vẫn giữ `HOAN_THANH`. Trả đủ cả đơn chuyển `HOAN_HANG` đúng một lần kể cả khi tiền còn chờ hoặc hoàn thất bại. Từ chối hoặc rút giữ `HOAN_THANH`. |
+| Quyền và giới hạn tiền | Kiểm tra hai vai trò chưa được cấp quyền bằng API trực tiếp. Chỉ `ADMIN` chính phê duyệt tiền. Thử khoản hoàn sát trần, vượt 1 đồng, hai thao tác đồng thời và phát lại giao dịch. Không vượt tiền thực trả. |
+| Giao diện và hồi quy | Khách và Admin trên điện thoại/máy tính, tải lại, điều hướng trực tiếp, lỗi mạng. Kiểm tra giỏ, sổ địa chỉ, tạo đơn, hủy, mua lại, báo chưa nhận, xác nhận, giao thất bại và trang quản lý đơn cũ. |
+
+**Kịch bản báo cáo** · Khách gửi trả hai dòng có ảnh → Admin duyệt một phần và ghi lý do → kiểm nhận, đối chiếu số nhập lại → khách xem lịch sử và trạng thái tiền từ Nam. Dùng hồ sơ thử khác để trình bày rút rồi gửi lại, từ chối và giới hạn theo số lượng khách đã nhận. Không tạo giao dịch thật để trình diễn.

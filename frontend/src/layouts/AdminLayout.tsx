@@ -16,6 +16,7 @@ import {
   Package,
   Layers,
   ShoppingBag,
+  PackageCheck,
   CreditCard,
   TicketPercent,
   MessagesSquare,
@@ -45,6 +46,7 @@ const groups = [
   [
     'Bán hàng',
     ['don-hang', 'Đơn hàng', ShoppingBag],
+    ['tra-hang', 'Trả hàng', PackageCheck],
     ['san-pham', 'Sản phẩm', Package],
     ['danh-muc', 'Danh mục', Shapes],
     ['thuong-hieu', 'Thương hiệu', Tags],
@@ -140,6 +142,7 @@ function Workspace() {
               <div key={group}>
                 {group && <small>{group}</small>}
                 {items.map(([key, label, Icon]) => {
+                  if (key === 'tra-hang' && permission !== 'ADMIN') return null
                   const child = ['danh-muc', 'thuong-hieu', 'bien-the'].includes(key)
                   const showUnread = key === 'hoi-thoai' && unreadMessages > 0
                   if (child && !expanded) return null

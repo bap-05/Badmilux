@@ -200,7 +200,7 @@ test('Mua lại trên danh sách, giữ khóa khi mất phản hồi và báo t�
   await page.route('**/orders?*', (route) =>
     route.fulfill({
       json: {
-        items: [{ ...order, status: 'HOAN_THANH', allowedActions: ['REORDER'] }],
+        items: [{ ...order, status: 'HOAN_THANH', allowedActions: ['REORDER', 'REQUEST_RETURN'] }],
         total: 1,
         page: 1,
         pageSize: 8,
@@ -242,6 +242,7 @@ test('Mua lại trên danh sách, giữ khóa khi mất phản hồi và báo t�
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 900 })
     const link = (await detail.boundingBox())!
+    await expect(page.getByRole('link', { name: 'Trả hàng', exact: true })).toBeVisible()
     const button = (await buy.boundingBox())!
     expect(button.x).toBeGreaterThan(link.x + link.width)
     expect(Math.abs(button.y + button.height / 2 - link.y - link.height / 2)).toBeLessThan(2)
