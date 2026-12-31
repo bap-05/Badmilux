@@ -407,5 +407,7 @@ def test_gift_for_account_receipt_and_stock(manager, buyer, variants):
     detail = client.get(ORDERS + path).json()
     assert detail["giftReason"] is None and detail["items"][0]["giftQuantity"] == 1
     assert client.post(ORDERS + path + "/confirm-receipt", json={"version": detail["version"]}).is_success
+    assert "REQUEST_RETURN" not in client.get(ORDERS + path).json()["allowedActions"]
+    assert "quà tặng" in client.get(ORDERS + path + "/return-eligibility").json()["blocked"]
     with SessionLocal() as db:
         assert db.scalar(select(ProductVariant.stock).where(ProductVariant.id == item.id)) == 4

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.shop import notifications, order_history, orders, recipients
 from app.services.stock_alerts import active_staff_ids
-from app.repositories import cart as carts, orders as repo
+from app.repositories import cart as carts, orders as repo, returns as return_repo
 from app.schemas.cart import Design
 from app.services import cart, studio
 from app.schemas.orders import (
@@ -63,7 +63,7 @@ def order_link(order):
 
 
 def reported_links(db, rows, *, lock=False):
-    links = [order_link(row) for row in rows if row.trang_thai == "DA_GIAO"]
+    links = [order_link(row) for row in rows if row.trang_thai in {"DA_GIAO", "HOAN_THANH"}]
     if not links:
         return set()
     query = select(notifications.c.duong_dan).where(
@@ -94,11 +94,35 @@ def report_missing(db: Session, order_id: int, owner: int, body: MissingDelivery
     db.commit()
 
 
-def summary(order, payment, events, admin: bool, reports):
+def return_window(order, payment, changes, reported, stamp):
+    delivered = max((e.ngay_thay_doi for e in changes if e.trang_thai_moi == "DA_GIAO"), default=None)
+    deadline = delivered + timedelta(hours=168) if delivered else None
+    if order.trang_thai != "HOAN_THANH":
+        return deadline, "Chỉ đơn hoàn thành mới được trả hàng."
+    if order.loai_don == "QUA_TANG" and order.tong_tien == 0:
+        return deadline, "Đơn quà tặng miễn phí không có khoản thanh toán để hoàn."
+    if not deadline or stamp >= deadline:
+        return deadline, "Đơn không còn trong thời hạn trả hàng 168 giờ."
+    if (reported or changes[-1].trang_thai_moi != "HOAN_THANH"
+            or changes[-1].nguoi_cap_nhat_id != order.nguoi_dung_id):
+        return deadline, "Cần đối chiếu việc nhận hàng với cửa hàng trước khi trả."
+    if not payment or payment.trang_thai != "THANH_CONG" or payment.so_tien != order.tong_tien:
+        return deadline, "Cần đối soát thanh toán với cửa hàng."
+    return deadline, None
+
+
+def summary(order, payment, events, admin: bool, reports, returns):
     reported = order_link(order) in reports
     allowed = actions(order, payment, admin)
     if not admin and order.trang_thai == "DA_GIAO" and not reported:
         allowed.append("REPORT_MISSING")
+    if not admin and order.id in returns:
+        previous = returns[order.id]
+        _, blocked = return_window(order, payment, events, reported, datetime.now(UTC).replace(tzinfo=None))
+        if not blocked and previous in (None, "DA_RUT"):
+            allowed.append("RESUBMIT_RETURN" if previous else "REQUEST_RETURN")
+        elif previous:
+            allowed.append("TRACK_RETURN")
     return OrderSummary(
         order_type=order.loai_don, id=order.id, customer_id=order.nguoi_dung_id, name=order.ten_nguoi_nhan,
         order_code=order.ma_don_hang, status=order.trang_thai, total=order.tong_tien,
@@ -118,13 +142,14 @@ def search(db: Session, owner: int | None, filters: OrderFilters) -> OrderPage:
             events[row.don_hang_id].append(row)
     payments = repo.payment_records(db, ids)
     reports = reported_links(db, rows)
+    returns = return_repo.latest_statuses(db, rows) if owner is not None else {}
     lines = defaultdict(list)
     for line in repo.page_items(db, ids):
         lines[line.don_hang_id].append(purchased_item(line))
     return OrderPage(
         page=filters.page, page_size=filters.page_size, total=total, stats=stats,
         items=[ListedOrder(
-            **summary(row, payments.get(row.id), events[row.id], owner is None, reports).model_dump(),
+            **summary(row, payments.get(row.id), events[row.id], owner is None, reports, returns).model_dump(),
             items=lines[row.id],
         ) for row in rows],
     )
@@ -145,13 +170,14 @@ def purchased_item(row):
 def detail(db: Session, order_id: int, owner: int | None) -> OrderDetail:
     row = repo.order_by_id(db, order_id, owner)
     payment = repo.payment_records(db, [order_id]).get(order_id)
-    events = timeline(repo.history(db, [order_id]), owner is None)
+    events = [e for e in repo.history(db, [order_id]) if e.trang_thai_cu != e.trang_thai_moi]
+    returns = return_repo.latest_statuses(db, [row]) if owner is not None else {}
     return OrderDetail(
-        **summary(row, payment, events, owner is None, reported_links(db, [row])).model_dump(),
+        **summary(row, payment, events, owner is None, reported_links(db, [row]), returns).model_dump(),
         gift_reason=row.ly_do_tang if owner is None else None, creator_id=row.nguoi_tao_id if owner is None else None,
         address=row.dia_chi_giao_hang, phone=row.so_dien_thoai, email=row.email_nhan,
         note=row.ghi_chu, subtotal=row.tien_hang, discount=row.tien_giam, shipping=row.phi_van_chuyen,
-        items=[purchased_item(line) for line in repo.items(db, order_id)], history=events,
+        items=[purchased_item(line) for line in repo.items(db, order_id)], history=timeline(events, owner is None),
     )
 
 

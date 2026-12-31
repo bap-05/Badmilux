@@ -105,6 +105,20 @@ export function OrderActions({
     <div className="customer-actions">
       <div className="customer-buttons">
         {children}
+        {allowed.some((action) =>
+          ['REQUEST_RETURN', 'TRACK_RETURN', 'RESUBMIT_RETURN'].includes(action),
+        ) && (
+          <Link
+            className="btn btn-secondary return-link"
+            to={'/tai-khoan/don-hang/' + order.id + '/tra-hang'}
+          >
+            {allowed.includes('TRACK_RETURN')
+              ? 'Theo dõi trả hàng'
+              : allowed.includes('RESUBMIT_RETURN')
+                ? 'Gửi lại yêu cầu'
+                : 'Trả hàng'}
+          </Link>
+        )}
         {allowed.includes('DA_HUY') && reason === null && (
           <Button disabled={busy} variant="secondary" onClick={() => setReason('')}>
             Hủy đơn hàng

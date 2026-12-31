@@ -28,8 +28,25 @@
 .customer-buttons .text-link {
   margin-right: auto;
 }
-.order-card .customer-buttons:has(.order-buy-again) {
+.order-card .customer-buttons:has(.order-buy-again):not(:has(.return-link)) {
   flex-wrap: nowrap;
+}
+.customer-buttons .return-link {
+  min-height: 44px;
+  padding: 10px 16px;
+}
+.order-card .customer-actions {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .order-card .customer-buttons:has(.return-link):has(.order-buy-again) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .order-card .customer-buttons:has(.order-buy-again) .return-link {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .customer-buttons .order-buy-again {
   flex-shrink: 0;

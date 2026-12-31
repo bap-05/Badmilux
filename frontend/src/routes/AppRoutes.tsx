@@ -31,6 +31,8 @@ const AdminResourcePage = lazy(() =>
 const ConversationsPage = lazy(() =>
   import('../pages/AdminPages').then((module) => ({ default: module.ConversationsPage })),
 )
+const Returns = lazy(() => import('../pages/Returns'))
+
 export function AppRoutes() {
   const location = useLocation()
   useEffect(() => {
@@ -73,6 +75,8 @@ export function AppRoutes() {
               <Route path="yeu-thich" element={<FavoritesPage inAccount />} />
               <Route path="don-hang" element={<OrdersPage />} />
               <Route path="don-hang/:id" element={<OrderDetailPage />} />
+              <Route path="don-hang/:id/tra-hang" element={<Returns start />} />
+              <Route path="tra-hang/:id" element={<Returns />} />
             </Route>
           </Route>
           <Route path="tu-van" element={<AdvisorPage />} />
@@ -84,6 +88,8 @@ export function AppRoutes() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="hoi-thoai" element={<ConversationsPage />} />
+            <Route path="tra-hang" element={<Returns admin />} />
+            <Route path="tra-hang/:id" element={<Returns admin />} />
             <Route path=":resource" element={<AdminResourcePage />} />
           </Route>
         </Route>

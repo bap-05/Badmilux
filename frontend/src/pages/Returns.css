@@ -1,0 +1,248 @@
+.rt {
+  max-width: 900px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.rt h1 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  margin: 18px 0;
+}
+.rt h2 {
+  font-size: 1.12rem;
+  margin: 0;
+}
+.rt p,
+.rt small,
+.rt time {
+  color: var(--muted, #64756d);
+  line-height: 1.55;
+  font-size: 0.9rem;
+  margin: 8px 0;
+}
+.rt small {
+  display: block;
+  margin: 4px 0;
+}
+.rt fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.rt section,
+.rt .rt-card {
+  display: block;
+  margin: 16px 0;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #dfe7dc);
+  border-radius: 18px;
+  padding: clamp(14px, 3vw, 24px);
+}
+.rt .rt-card:hover {
+  border-color: #618a68;
+}
+.rt article {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border, #dfe7dc);
+}
+.rt .rt-row,
+.rt .rt-item,
+.rt .rt-images,
+.rt > a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.rt .rt-row {
+  justify-content: space-between;
+}
+.rt .rt-item {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.rt .rt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 12px;
+}
+.rt label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: block;
+  margin: 12px 0;
+}
+.rt label input[type='checkbox'] {
+  accent-color: #153c2c;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.rt input:not([type]),
+.rt input[type='number'],
+.rt select,
+.rt textarea {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface, #fff);
+  color: inherit;
+  padding: 11px;
+  border: 1px solid var(--border, #dfe7dc);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+.rt label :is(input[type='number'], select, textarea) {
+  margin-top: 6px;
+  width: 100%;
+}
+.rt textarea {
+  resize: vertical;
+}
+.rt .rt-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.rt-decision legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.rt .rt-decision label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--border, #dfe7dc);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.rt-decision input {
+  width: 16px;
+  height: 16px;
+  accent-color: #155339;
+}
+.rt-decision label:has(:checked) {
+  background: #edf6ed;
+  border-color: #407c56;
+  color: #153c2c;
+}
+.rt-decision label:has([value='2']:checked) {
+  background: #fff2ef;
+  border-color: #c5766a;
+  color: #952913;
+}
+.rt-decision input[value='2'] {
+  accent-color: #ad3521;
+}
+.rt-history {
+  margin-top: 16px;
+  white-space: normal;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.rt .rt-history :is(th, td) {
+  padding: 14px 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  border-color: var(--border, #dfe7dc);
+  text-align: left;
+}
+.rt .rt-history th {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.rt-history :is(th, td):first-child {
+  width: 46%;
+}
+.rt-history td:first-child {
+  font-weight: 600;
+}
+.rt .rt-history :is(th, td):last-child {
+  width: 30%;
+  text-align: right;
+}
+.rt-history time {
+  font-size: inherit;
+}
+.rt-history tbody tr:last-child td {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+@media (max-width: 640px) {
+  .rt .rt-history :is(th, td) {
+    padding: 10px 4px;
+    font-size: 0.8rem;
+  }
+  .rt-history :is(th, td):first-child {
+    width: 42%;
+  }
+  .rt .rt-history :is(th, td):last-child {
+    width: 33%;
+  }
+}
+.rt .rt-row > input,
+.rt .rt-row > select {
+  flex: 1 1 175px;
+}
+.rt button,
+.rt .rt-upload {
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 11px 16px;
+  font-weight: 600;
+}
+.rt button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.rt .rt-primary {
+  background: var(--selection-bg, #12372a);
+  color: var(--selection-text, #fff);
+  border: 0;
+}
+.rt .rt-tag {
+  font-size: 0.85rem;
+  border-radius: 22px;
+  padding: 7px 14px;
+  background: #e4eedb;
+  color: #133e2d;
+  font-weight: 600;
+}
+.rt .rt-upload {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  border: 1px dashed #73917b;
+  position: relative;
+}
+.rt .rt-upload:focus-within {
+  outline: 2px solid #729769;
+}
+.rt .rt-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.rt .rt-images img {
+  width: 100px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+.rt [role='alert'] {
+  background: #fff0ed;
+  color: #952913;
+  padding: 12px;
+  border-radius: 10px;
+}

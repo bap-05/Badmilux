@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const port = process.env.PLAYWRIGHT_PORT || '5192'
 const baseURL = `http://127.0.0.1:${port}`
-const apiSpecs = /(?:studio-api|cart-api|checkout-api|order-history)\.spec\.ts$/
+const apiSpecs = /(?:studio-api|cart-api|checkout-api|order-history|returns)\.spec\.ts$/
 
 export default defineConfig({
   projects: [
