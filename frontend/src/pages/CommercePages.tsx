@@ -156,10 +156,10 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
   const [params] = useSearchParams()
   const direct = !!build || (cartApiEnabled && params.has('variantId'))
   const studio = !!build || (cartApiEnabled && !direct && items.some((i) => i.designSummary))
-  const payment = cardPublished ? requestedPayment : 'cod'
+  const regular = cartApiEnabled && !studio
+  const payment = cardPublished && !regular ? requestedPayment : 'cod'
   // Studio checkout currently creates a COD record unconditionally.
   const studioCard = studio && payment === 'card'
-  const regular = cartApiEnabled && !studio
   const selectionBody: Selection | null = !regular
     ? null
     : direct
@@ -386,14 +386,14 @@ function CustomerCheckout({ build }: { build?: StudioBuy }) {
             <h2>Phương thức thanh toán</h2>
             {regular && (
               <p className="muted">
-                Lựa chọn này chỉ hiển thị tại đây. Xác nhận đơn chưa thực hiện thanh toán.
+                Bạn thanh toán khi nhận hàng.
               </p>
             )}
             {[
               ['cod', 'Thanh toán khi nhận hàng', 'thanh toán bằng tiền mặt'],
               ['card', 'Thẻ ngân hàng · Stripe', 'Không nhập thông tin thẻ tại đây'],
             ]
-              .filter(([value]) => value === 'cod' || cardPublished)
+              .filter(([value]) => value === 'cod' || (!regular && cardPublished))
               .map(([value, title, description]) => (
                 <label
                   className={`payment-option ${payment === value ? 'selected' : ''}`}

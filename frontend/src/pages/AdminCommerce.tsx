@@ -73,7 +73,7 @@ function ProductSpecs({specs}: {specs?:string}) {
     ))}</dl>
   </>
 }
-function Stats({ items, joined = false }: { items: (string | number)[][]; joined?: boolean }) {
+export function Stats({ items, joined = false }: { items: (string | number)[][]; joined?: boolean }) {
   return (
     <div className={'stats ' + (joined ? 'joined' : '')}>
       {items.map(([title, value, note], index) => (

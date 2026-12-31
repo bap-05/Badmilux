@@ -40,7 +40,8 @@ def actions(order, payment, admin: bool) -> list[str]:
         result = []
     if status in CANCELLABLE:
         result.append("DA_HUY")
-    if not admin and status == "DA_GIAO" and paid:
+    free_gift = order.loai_don == "QUA_TANG" and order.tong_tien == 0
+    if status == "DA_GIAO" and (paid or free_gift) and admin == (order.nguoi_dung_id is None):
         result.append("HOAN_THANH")
     return result
 
@@ -99,7 +100,7 @@ def summary(order, payment, events, admin: bool, reports):
     if not admin and order.trang_thai == "DA_GIAO" and not reported:
         allowed.append("REPORT_MISSING")
     return OrderSummary(
-        id=order.id, customer_id=order.nguoi_dung_id, name=order.ten_nguoi_nhan,
+        order_type=order.loai_don, id=order.id, customer_id=order.nguoi_dung_id, name=order.ten_nguoi_nhan,
         order_code=order.ma_don_hang, status=order.trang_thai, total=order.tong_tien,
         created_at=order.ngay_dat.replace(tzinfo=UTC),
         payment_status=payment.trang_thai if payment else None,
@@ -109,7 +110,7 @@ def summary(order, payment, events, admin: bool, reports):
 
 
 def search(db: Session, owner: int | None, filters: OrderFilters) -> OrderPage:
-    rows, total = repo.list_orders(db, owner, filters)
+    rows, total, stats = repo.list_orders(db, owner, filters)
     ids = [order.id for order in rows]
     events = defaultdict(list)
     for row in repo.history(db, ids):
@@ -121,7 +122,7 @@ def search(db: Session, owner: int | None, filters: OrderFilters) -> OrderPage:
     for line in repo.page_items(db, ids):
         lines[line.don_hang_id].append(purchased_item(line))
     return OrderPage(
-        page=filters.page, page_size=filters.page_size, total=total,
+        page=filters.page, page_size=filters.page_size, total=total, stats=stats,
         items=[ListedOrder(
             **summary(row, payments.get(row.id), events[row.id], owner is None, reports).model_dump(),
             items=lines[row.id],
@@ -134,7 +135,7 @@ def purchased_item(row):
     discount = row.giam_gia_moi_sp * (row.so_luong_duoc_giam or row.so_luong)
     return PurchasedItem(
         id=row.id, variant_id=row.bien_the_id, name=row.ten_san_pham, sku=row.ma_sku,
-        quantity=row.so_luong, label=snapshot.get("variant", snapshot.get("label")),
+        gift_quantity=snapshot.get("giftQuantity", 0), quantity=row.so_luong, label=snapshot.get("variant", snapshot.get("label")),
         image=snapshot.get("image"), design_summary=snapshot.get("designSummary"),
         work_status=row.trang_thai_cang_day, unit_price=row.don_gia,
         discount=discount, line_total=row.so_luong * row.don_gia - discount,
@@ -147,6 +148,7 @@ def detail(db: Session, order_id: int, owner: int | None) -> OrderDetail:
     events = timeline(repo.history(db, [order_id]), owner is None)
     return OrderDetail(
         **summary(row, payment, events, owner is None, reported_links(db, [row])).model_dump(),
+        gift_reason=row.ly_do_tang if owner is None else None, creator_id=row.nguoi_tao_id if owner is None else None,
         address=row.dia_chi_giao_hang, phone=row.so_dien_thoai, email=row.email_nhan,
         note=row.ghi_chu, subtotal=row.tien_hang, discount=row.tien_giam, shipping=row.phi_van_chuyen,
         items=[purchased_item(line) for line in repo.items(db, order_id)], history=events,
@@ -177,7 +179,7 @@ def change_status(
                 raise HTTPException(409, "Cần hoàn tất dịch vụ vợt trước khi giao.")
         else:
             adjust_stock(db, order, lines, actor, target, now)
-            if target in {"DA_HUY", "HOAN_HANG"} and order.khoa_xac_nhan.startswith("studio-"):
+            if target in {"DA_HUY", "HOAN_HANG"}:
                 studio.close_pending_cod(db, order.id)
     db.execute(update(orders).where(orders.c.id == order_id).values(
         trang_thai=target, ngay_cap_nhat=now,

@@ -77,11 +77,11 @@
 }
 .order-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   margin-bottom: 20px;
 }
-.order-search :is(input, select) {
+.order-search input {
   background: white;
   min-width: 0;
   color: var(--primary);
@@ -146,12 +146,6 @@
   color: var(--muted);
 }
 @media (max-width: 720px) {
-  .order-search {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .order-search select {
-    grid-column: 1/-1;
-  }
   .customer-orders .two-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

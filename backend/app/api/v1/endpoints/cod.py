@@ -1,4 +1,5 @@
-"""COD endpoints are disabled until server-side authentication is integrated."""
+"""Cash on delivery for authenticated customers and staff."""
+from app.api.v1.endpoints.auth import current, staff
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -18,10 +19,8 @@ class AuthenticatedActor:
     is_admin: bool
 
 
-def require_actor() -> AuthenticatedActor:
-    # Replace with the actual server-verified session dependency. Never accept
-    # identity or administrator role from a request body or client header.
-    raise HTTPException(status_code=503, detail="Authentication is not configured")
+def require_actor(user: dict = Depends(current)) -> AuthenticatedActor:
+    return AuthenticatedActor(int(user["id"]), user["permission"] in staff)
 
 
 class PaymentResponse(BaseModel):

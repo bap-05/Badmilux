@@ -78,9 +78,9 @@ test('Lọc, tìm, phân trang và trở lại danh sách đã lọc', async ({ 
   await expect(page.getByText('BL-RS-TEST')).toBeVisible()
   await page.getByRole('button', { name: 'Sau', exact: true }).click()
   await expect(page.getByText('BL-SECOND')).toBeVisible()
-  await page.getByLabel('Trạng thái đơn hàng').selectOption('DA_HUY')
+  await page.getByRole('button', { name: 'Đã hủy', exact: true }).click()
   await expect(page.getByText('Không tìm thấy đơn hàng phù hợp')).toBeVisible()
-  await page.getByLabel('Trạng thái đơn hàng').selectOption('DANG_GIAO')
+  await page.getByRole('button', { name: 'Đang giao', exact: true }).click()
   await page.getByLabel('Tìm đơn hàng').fill('BL-RS')
   await page.getByRole('button', { name: 'Tìm', exact: true }).click()
   await expect(page.getByText('1 đơn hàng', { exact: true })).toBeVisible()
@@ -90,7 +90,10 @@ test('Lọc, tìm, phân trang và trở lại danh sách đã lọc', async ({ 
   await expect(page.getByText('12 Đường A')).toBeVisible()
   await page.getByText('← Đơn hàng của tôi').click()
   await expect(page.getByLabel('Tìm đơn hàng')).toHaveValue('BL-RS')
-  await expect(page.getByLabel('Trạng thái đơn hàng')).toHaveValue('DANG_GIAO')
+  await expect(page.getByRole('button', { name: 'Đang giao', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 })
 
 test('Mở mã Studio cũ và xử lý 404 trên điện thoại', async ({ page }) => {
@@ -256,3 +259,58 @@ test('Mua lại trên danh sách, giữ khóa khi mất phản hồi và báo t�
   expect(keys[0]).toBeTruthy()
   expect(keys[1]).toBe(keys[0])
 })
+
+for (const width of [1440, 390]) {
+  test('Mở danh sách địa bàn không cuộn hộp sửa địa chỉ ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.route('**/addresses', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 1,
+            name: 'Nguyễn An',
+            phone: '0901234567',
+            detail: '12 A',
+            province: 'Hà Nội',
+            ward: 'Ba Đình',
+            areaCode: '00004',
+            isDefault: true,
+          },
+        ],
+      }),
+    )
+    await page.route('**/addresses/areas', (route) =>
+      route.fulfill({
+        json: {
+          'Hà Nội': {
+            'Ba Đình': '00004',
+            ...Object.fromEntries(
+              Array.from({ length: 15 }, (_, i) => ['Phường ' + i, String(10000 + i)]),
+            ),
+          },
+        },
+      }),
+    )
+    await page.goto('/tai-khoan/dia-chi')
+    await page.getByRole('button', { name: 'Chỉnh sửa' }).click()
+    const modal = page.getByRole('dialog')
+    const ward = modal.getByRole('combobox', { name: 'Phường/Xã' })
+    await expect(ward).toHaveValue('Ba Đình')
+    await modal.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished))
+    })
+    const top = await modal.evaluate((el) => el.scrollTop)
+    await ward.click()
+    const menu = modal.getByRole('listbox')
+    await expect(menu).toBeVisible()
+    expect(await modal.evaluate((el) => el.scrollTop)).toBe(top)
+    const box = await modal.boundingBox()
+    const list = await menu.boundingBox()
+    expect(list!.height).toBeGreaterThan(80)
+    expect(list!.y).toBeGreaterThanOrEqual(box!.y)
+    expect(list!.y + list!.height).toBeLessThanOrEqual(box!.y + box!.height)
+    await ward.fill('phuong 12')
+    await ward.press('Enter')
+    await expect(ward).toHaveValue('Phường 12')
+  })
+}

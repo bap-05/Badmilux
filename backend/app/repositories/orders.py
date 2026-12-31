@@ -1,23 +1,35 @@
 from datetime import datetime, time, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.catalog import ProductVariant
-from app.models.shop import cart_items, carts, order_history, order_items, orders, payments, users
+from app.models.shop import appointments, roles, cart_items, carts, order_history, order_items, orders, payments, users
 from app.schemas.orders import OrderFilters
 
 
-def customer_email(db: Session, owner: int, *, lock: bool) -> str:
+def customer_email(db: Session, owner: int, *, lock: bool, customer_only: bool = False) -> str:
     query = select(users.c.email).where(users.c.id == owner, users.c.trang_thai == "HOAT_DONG")
+    if customer_only:
+        temporary = select(appointments.c.id).where(
+            appointments.c.nguoi_duoc_bo_nhiem_id == owner,
+            appointments.c.trang_thai == "HOAT_DONG",
+            appointments.c.loai_bo_nhiem == "ADMIN_TAM_THOI",
+            appointments.c.thoi_gian_bat_dau <= func.utc_timestamp(),
+            appointments.c.thoi_gian_ket_thuc > func.utc_timestamp(),
+        )
+        query = query.where(
+            users.c.vai_tro_id.in_(select(roles.c.id).where(roles.c.ten_vai_tro == "KHACH")),
+            ~temporary.exists(),
+        )
     email = db.scalar(query.with_for_update() if lock else query)
     if not email:
         raise HTTPException(404, "Tài khoản không khả dụng.")
     return email
 
 
-def previous_order(db: Session, owner: int, key: str):
+def previous_order(db: Session, owner: int | None, key: str):
     return db.execute(
         select(orders, order_items.c.mo_ta_bien_the)
         .join(order_items, orders.c.id == order_items.c.don_hang_id)
@@ -76,11 +88,28 @@ def list_orders(db: Session, owner: int | None, filters: OrderFilters):
     if filters.until:
         end = datetime.combine(filters.until, time.min) + timedelta(days=1, hours=-7)
         query = query.where(orders.c.ngay_dat < end)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    page = query.order_by(orders.c.ngay_dat.desc(), orders.c.id.desc()).offset(
+    stats = None
+    if owner is None:
+        paid = (select(func.sum(payments.c.so_tien)).where(
+            payments.c.don_hang_id == orders.c.id,
+            payments.c.trang_thai == "THANH_CONG", payments.c.don_vi == "VND",
+        ).correlate(orders).scalar_subquery())
+        total, waiting, shipping, revenue = db.execute(query.with_only_columns(
+            func.count(orders.c.id),
+            func.count(case((orders.c.trang_thai == "CHO_XAC_NHAN", 1))),
+            func.count(case((orders.c.trang_thai == "DANG_GIAO", 1))),
+            func.coalesce(func.sum(paid), 0),
+        )).one()
+        stats = dict(waiting=waiting, shipping=shipping, revenue=int(revenue))
+    else:
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
+    column = {"date": orders.c.ngay_dat, "code": orders.c.ma_don_hang, "name": orders.c.ten_nguoi_nhan,
+              "total": orders.c.tong_tien, "status": orders.c.trang_thai}[filters.sort]
+    sort = column.asc() if filters.direction == "asc" else column.desc()
+    page = query.order_by(sort, orders.c.id.desc()).offset(
         (filters.page - 1) * filters.page_size
     ).limit(filters.page_size)
-    return db.execute(page).all(), total
+    return db.execute(page).all(), total, stats
 
 
 def page_items(db: Session, ids: list[int]):

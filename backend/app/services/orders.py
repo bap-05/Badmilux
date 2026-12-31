@@ -4,27 +4,27 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.models.shop import order_history, order_items, orders, reservations
+from app.models.shop import order_history, order_items, orders, reservations, users
 from app.repositories import addresses, cart
 from app.repositories import orders as repo
 from app.schemas.addresses import AREAS
 from app.schemas.orders import (
     AdminCheckout, AdminCreateOrder, Checkout, Confirmation, CreateOrder, OrderResult, Quote, QuoteLine,
 )
-from app.services import studio
+from app.services import cod, studio
 
 
 def fingerprint(data: dict) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def quote(db: Session, owner: int, body: Checkout | AdminCheckout, *, lock: bool = False):
-    if body.source == "ADMIN" and not lock:
-        repo.customer_email(db, owner, lock=False)
+def quote(db: Session, owner: int | None, body: Checkout | AdminCheckout, *, lock: bool = False):
+    if body.source == "ADMIN" and owner is not None and not lock:
+        repo.customer_email(db, owner, lock=False, customer_only=True)
     lines = {}
     if body.source == "CART":
         lines = repo.selected_lines(db, owner, [i.line_id for i in body.items], lock)
@@ -52,23 +52,26 @@ def quote(db: Session, owner: int, body: Checkout | AdminCheckout, *, lock: bool
                 "variantId": variant_id,
                 "available": available.get(variant_id, 0),
             })
+        gifted = item.gift_quantity if isinstance(body, AdminCheckout) else 0
         items.append(QuoteLine(
             line_id=item.line_id, variant_id=variant_id, sku=variant.sku,
             slug=variant.slug, name=variant.name, label=variant.label,
             image=images.get((variant.product_id, variant_id)) or images.get((variant.product_id, None)),
-            quantity=item.quantity, unit_price=variant.price, line_total=variant.price * item.quantity,
+            quantity=item.quantity, unit_price=variant.price, gift_quantity=gifted,
+            line_total=variant.price * (item.quantity - gifted),
         ))
     total = sum(i.line_total for i in items)
-    if total > 2**63 - 1:
+    if sum(i.unit_price * i.quantity for i in items) > 2**63 - 1:
         raise HTTPException(422, "Tổng tiền vượt giới hạn.")
     version = fingerprint({
         "owner": owner, "source": body.source,
+        "gift": body.gift_reason if isinstance(body, AdminCheckout) else None,
         "items": [i.model_dump(exclude={"image"}) for i in items],
     })
     return Quote(items=items, total=total, quote_version=version), lines
 
 
-def delivery(db: Session, owner: int, body: Confirmation):
+def delivery(db: Session, owner: int | None, body: Confirmation):
     if body.address_id is not None:
         row = addresses.find_for_update(db, owner, body.address_id)
         if row is None:
@@ -93,6 +96,9 @@ def create(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
             result = _place(db, actor, body)
             db.commit()
             return result
+        except cod.CodError as error:
+            db.rollback()
+            raise HTTPException(error.status_code, str(error)) from error
         except OperationalError as error:
             db.rollback()
             if error.orig.args[0] not in (1205, 1213):
@@ -103,7 +109,13 @@ def create(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
 
 def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> OrderResult:
     owner = body.customer_id if isinstance(body, AdminCreateOrder) else actor
-    email = repo.customer_email(db, owner, lock=True)
+    gift = body.gift_reason if isinstance(body, AdminCreateOrder) else None
+    if owner is None:
+        # Serialize guest retries for this staff member, including the first insert.
+        db.scalar(select(users.c.id).where(users.c.id == actor).with_for_update())
+        email = body.guest_email
+    else:
+        email = repo.customer_email(db, owner, lock=True, customer_only=body.source == "ADMIN")
     prefix = f"admin-{actor}" if body.source == "ADMIN" else "order"
     key = f"{prefix}-{body.confirmation_key}"
     request_hash = fingerprint(body.model_dump(mode="json"))
@@ -125,20 +137,26 @@ def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
     code = "BL-" + uuid4().hex.upper()
     status = "CHO_XAC_NHAN"
     now = datetime.now(UTC).replace(tzinfo=None)
+    subtotal = sum(i.unit_price * i.quantity for i in current.items)
     order_id = db.execute(insert(orders).values(
         nguoi_dung_id=owner, ma_don_hang=code, khoa_xac_nhan=key,
         ten_nguoi_nhan=name, so_dien_thoai=phone, dia_chi_giao_hang=address,
         email_nhan=email, ghi_chu=body.note or None, ngay_dat=now, ngay_cap_nhat=now,
-        tien_hang=current.total, tien_giam=0, phi_van_chuyen=0,
+        nguoi_tao_id=actor, loai_don="QUA_TANG" if gift else "BAN_HANG", ly_do_tang=gift,
+        tien_hang=subtotal, tien_giam=subtotal - current.total, phi_van_chuyen=0,
         tong_tien=current.total, trang_thai=status,
     )).lastrowid
+    if not gift or current.total:
+        cod.create_cod(db, order_id, actor_id=owner)
     for item in current.items:
         snapshot = {
             "productId": item.slug, "variant": item.label, "image": item.image,
+            "giftQuantity": item.gift_quantity,
             "source": body.source, "lineId": item.line_id, "requestHash": request_hash,
         }
         detail_id = db.execute(insert(order_items).values(
             don_hang_id=order_id, bien_the_id=item.variant_id, ten_san_pham=item.name,
+            so_luong_duoc_giam=item.gift_quantity, giam_gia_moi_sp=item.unit_price if item.gift_quantity else 0,
             ma_sku=item.sku, mo_ta_bien_the=snapshot, so_luong=item.quantity, don_gia=item.unit_price,
         )).lastrowid
         db.execute(insert(reservations).values(

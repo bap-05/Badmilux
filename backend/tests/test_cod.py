@@ -14,14 +14,14 @@ from app.services.cod import CodError, confirm_cod_collected, create_cod
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     with engine.begin() as conn:
-        conn.execute(text("CREATE TABLE don_hang (id INTEGER PRIMARY KEY, nguoi_dung_id INTEGER NOT NULL, tong_tien INTEGER NOT NULL, trang_thai TEXT NOT NULL)"))
+        conn.execute(text("CREATE TABLE don_hang (id INTEGER PRIMARY KEY, nguoi_dung_id INTEGER NOT NULL, tong_tien INTEGER NOT NULL, trang_thai TEXT NOT NULL, loai_don TEXT NOT NULL)"))
         conn.execute(text("""CREATE TABLE thanh_toan (
             id INTEGER PRIMARY KEY, don_hang_id INTEGER NOT NULL,
             phuong_thuc TEXT NOT NULL, so_tien INTEGER NOT NULL,
             don_vi TEXT NOT NULL, trang_thai TEXT NOT NULL, ngay_thanh_toan DATETIME,
             ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         )"""))
-        conn.execute(text("INSERT INTO don_hang VALUES (1, 10, 1250000, 'CHO_XAC_NHAN')"))
+        conn.execute(text("INSERT INTO don_hang VALUES (1, 10, 1250000, 'CHO_XAC_NHAN', 'BAN_HANG')"))
     with Session(engine, expire_on_commit=False) as session:
         yield session
     engine.dispose()
@@ -74,7 +74,7 @@ def test_api_fails_closed_and_admin_is_required(db):
     app.include_router(router)
     app.dependency_overrides[get_db] = lambda: db
     client = TestClient(app)
-    assert client.post("/orders/1/cod").status_code == 503
+    assert client.post("/orders/1/cod", headers={"Origin": "http://localhost:5173"}).status_code == 401
     app.dependency_overrides[require_actor] = lambda: AuthenticatedActor(10, False)
     assert client.post("/orders/1/cod").status_code == 200
     assert client.post("/orders/1/cod/confirm").status_code == 403

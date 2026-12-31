@@ -149,7 +149,13 @@ orders = table(
     Column("ten_nguoi_nhan", String(150), nullable=False),
     Column("so_dien_thoai", String(20), nullable=False),
     Column("dia_chi_giao_hang", String(500), nullable=False),
-    Column("email_nhan", String(254), nullable=False),
+    Column("email_nhan", String(254), nullable=True),
+    Column("loai_don", String(16), nullable=False, server_default="BAN_HANG"),
+    Column("ly_do_tang", String(255)),
+    fk("nguoi_tao_id", "nguoi_dung", nullable=True),
+    CheckConstraint("(loai_don = 'BAN_HANG' AND ly_do_tang IS NULL) OR "
+                    "(loai_don = 'QUA_TANG' AND ly_do_tang IS NOT NULL AND LENGTH(TRIM(ly_do_tang)) > 0 "
+                    "AND nguoi_tao_id IS NOT NULL)", name="ck_don_hang_qua"),
     Column("tien_hang", BigInteger, nullable=False),
     Column("tien_giam", BigInteger, nullable=False, server_default=text("0")),
     Column("phi_van_chuyen", BigInteger, nullable=False, server_default=text("0")),

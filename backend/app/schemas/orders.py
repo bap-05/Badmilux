@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.schemas.addresses import AreaCode, Detail, Name, Phone
@@ -63,13 +63,25 @@ class CreateOrder(Checkout, Confirmation):
     pass
 
 
+class AdminSelection(Selection):
+    gift_quantity: int = Field(default=0, strict=True, ge=0)
+
+
 class AdminCheckout(OrderModel):
-    customer_id: Id
-    items: list[Selection] = Field(min_length=1, max_length=100)
+    customer_id: Id | None
+    guest_email: EmailStr | None = Field(default=None, max_length=254)
+    gift_reason: str | None = Field(default=None, min_length=1, max_length=255)
+    items: list[AdminSelection] = Field(min_length=1, max_length=100)
     source: Literal["ADMIN"] = "ADMIN"
 
     @model_validator(mode="after")
     def validate_variants(self):
+        if self.customer_id and self.guest_email:
+            raise ValueError("Không nhập email vãng lai cho tài khoản.")
+        if any(i.gift_quantity > i.quantity for i in self.items):
+            raise ValueError("Số lượng tặng vượt số lượng đặt.")
+        if bool(self.gift_reason) != any(i.gift_quantity for i in self.items):
+            raise ValueError("Cần chọn sản phẩm tặng và nhập lý do.")
         ids = {item.variant_id for item in self.items}
         if None in ids or len(ids) != len(self.items) or any(i.line_id for i in self.items):
             raise ValueError("Mỗi biến thể cần một dòng riêng.")
@@ -77,7 +89,15 @@ class AdminCheckout(OrderModel):
 
 
 class AdminCreateOrder(AdminCheckout, Confirmation):
-    pass
+    gift_confirmation: Literal["CONFIRM"] | None = None
+
+    @model_validator(mode="after")
+    def check_gift(self):
+        if bool(self.gift_reason) != bool(self.gift_confirmation):
+            raise ValueError("Cần nhập CONFIRM để xác nhận quà tặng.")
+        if self.customer_id is None and self.address_id is not None:
+            raise ValueError("Khách vãng lai cần địa chỉ riêng.")
+        return self
 
 
 class QuoteLine(OrderModel):
@@ -91,6 +111,7 @@ class QuoteLine(OrderModel):
     image: str | None
     quantity: int
     unit_price: int
+    gift_quantity: int = 0
     line_total: int
 
 
@@ -120,6 +141,8 @@ class OrderFilters(OrderModel):
     model_config = ConfigDict(validate_by_name=True)
     page: int = Field(default=1, ge=1, le=1_000_000)
     page_size: int = Field(default=20, ge=1, le=100)
+    sort: Literal["date", "code", "name", "total", "status"] = "date"
+    direction: Literal["asc", "desc"] = "desc"
     status: OrderStatus | None = None
     q: str = Field(default="", max_length=150)
     since: date | None = Field(default=None, ge=date(1000, 1, 2))
@@ -190,6 +213,7 @@ class OrderSummary(OrderResult):
     payment_method: str | None
     payment_status: str | None
     allowed_actions: list[str]
+    order_type: str = "BAN_HANG"
     delivery_reported: bool = False
 
 
@@ -205,6 +229,7 @@ class PurchasedItem(Output):
     quantity: int
     unit_price: int
     discount: int
+    gift_quantity: int = 0
     line_total: int
 
 
@@ -212,7 +237,14 @@ class ListedOrder(OrderSummary):
     items: list[PurchasedItem]
 
 
+class OrderStats(Output):
+    waiting: int
+    shipping: int
+    revenue: int
+
+
 class OrderPage(Output):
+    stats: OrderStats | None = None
     items: list[ListedOrder]
     page: int
     page_size: int
@@ -222,7 +254,9 @@ class OrderPage(Output):
 class OrderDetail(ListedOrder):
     phone: str
     address: str
-    email: str
+    email: str | None
+    gift_reason: str | None = None
+    creator_id: int | None = None
     note: str | None
     subtotal: int
     discount: int

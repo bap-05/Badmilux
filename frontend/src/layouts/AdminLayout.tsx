@@ -36,7 +36,7 @@ import { Logo } from './StoreLayout'
 import { useShop } from '../stores/shop'
 import { useLocalData } from '../hooks/useLocalData'
 import { TeamPage, TeamProvider } from '../pages/AdminTeam'
-import { adminResources } from '../mocks/admin'
+import { useDelay, useOrders } from '../services/adminOrders'
 import './Admin.css'
 import './AdminWorkspace.css'
 import './AdminFeatures.css'
@@ -93,28 +93,23 @@ function Workspace() {
   const [q, search] = useState('')
   const { rows: products } = useAdminProducts(!!q.trim())
   const full = !!permission && permission !== 'KHACH'
-  const matches = ['don-hang', 'san-pham'].flatMap((k) => {
-    const rows: (typeof adminResources)[string]['rows'] =
-      k === 'san-pham'
-        ? products
-        : (JSON.parse(localStorage.getItem('badmilux-admin-' + k) || 'null') ??
-          adminResources[k].rows)
-    return rows
-      .filter((r) => (r.id + ' ' + r.name).toLowerCase().includes(q.trim().toLowerCase()))
-      .slice(0, 4)
-      .map((r) => (
-        <Link
-          key={k + r.id}
-          onClick={() => {
-            search('')
-            toggle(false)
-          }}
-          to={'/admin/' + k + (k === 'san-pham' ? '?id=' : '?q=') + encodeURIComponent(r.id)}
-        >
+  const term = useDelay(q)
+  const orders = useOrders({ q: term, pageSize: 4 }, full && !!term)
+  const matches = [
+    ...(term === q.trim() ? orders.data?.items ?? [] : []).map((o) => (
+      <Link key={'order' + o.id} to={'/admin/don-hang?id=' + o.id}
+        onClick={() => { search(''); toggle(false) }}>
+        {o.orderCode} · {o.name}
+      </Link>
+    )),
+    ...products.filter((r) => (r.id + ' ' + r.name).toLowerCase().includes(q.trim().toLowerCase()))
+      .slice(0, 4).map((r) => (
+        <Link key={'product' + r.id} to={'/admin/san-pham?id=' + r.id}
+          onClick={() => { search(''); toggle(false) }}>
           {r.id} · {r.name}
         </Link>
-      ))
-  })
+      )),
+  ]
   return (
     <div className="admin-layout studio" data-dark={dark} data-compact={collapsed}>
       <aside className={'admin-sidebar ' + (open ? 'open' : '')}>

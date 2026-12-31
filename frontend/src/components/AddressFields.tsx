@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import regions from '../pages/regions.json'
 import { loadAreas, type Areas } from '../services/addresses'
@@ -56,10 +56,36 @@ function RegionPicker({
     choose(option)
     setOpen(false)
   }
-  useEffect(() => {
-    if (open) menu.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  useLayoutEffect(() => {
+    const list = menu.current
+    const picker = list?.parentElement
+    if (!open || !list || !picker) return
+    const dialog = picker.closest<HTMLElement>('[role="dialog"]')
+    const viewport = window.visualViewport
+    const place = () => {
+      const frame = dialog?.getBoundingClientRect()
+      const field = picker.getBoundingClientRect()
+      const top = viewport?.offsetTop ?? 0
+      const bottom = top + (viewport?.height ?? window.innerHeight)
+      const above = field.top - Math.max(top, frame?.top ?? top) - 12
+      const below = Math.min(bottom, frame?.bottom ?? bottom) - field.bottom - 12
+      const upwards = below < 215 && above > below
+      list.dataset.above = String(upwards)
+      list.style.maxHeight = Math.max(0, Math.min(215, upwards ? above : below)) + 'px'
+    }
+    place()
+    dialog?.addEventListener('scroll', place)
+    window.addEventListener('resize', place)
+    viewport?.addEventListener('resize', place)
+    viewport?.addEventListener('scroll', place)
+    return () => {
+      dialog?.removeEventListener('scroll', place)
+      window.removeEventListener('resize', place)
+      viewport?.removeEventListener('resize', place)
+      viewport?.removeEventListener('scroll', place)
+    }
   }, [open])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = menu.current
     const item = list?.children[index] as HTMLElement | undefined
     if (!list || !item) return
