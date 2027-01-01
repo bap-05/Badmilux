@@ -15,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.v1.endpoints.auth import current, database
 from app.api.v1.endpoints.stripe_orders import router, stripe_settings
-from app.services.stripe_orders import StripeOrderError, ensure_isolated_database
+from app.services.stripe_orders import StripeOrderError, ensure_isolated_database, prepare_shop_payment
 from app.services.stripe_sandbox import StripeTestSettings
 
 WEBHOOK_SECRET = "whsec_unit_test_only"
@@ -44,7 +44,9 @@ def context():
             id INTEGER PRIMARY KEY, don_hang_id INTEGER, phuong_thuc TEXT,
             so_tien INTEGER, don_vi TEXT, trang_thai TEXT,
             stripe_checkout_session_id TEXT UNIQUE, stripe_payment_intent_id TEXT,
-            ngay_tao DATETIME, ngay_thanh_toan DATETIME
+            refund_review TEXT, refund_attempt INTEGER, refund_admin_id INTEGER,
+            ma_hoan_tien_stripe TEXT, ly_do_hoan TEXT, so_tien_hoan INTEGER, ngay_hoan_tien DATETIME,
+            don_hang_da_thu_id INTEGER, ngay_tao DATETIME, ngay_thanh_toan DATETIME
         )"""))
         conn.execute(text("""CREATE TABLE su_kien_thanh_toan (
             id INTEGER PRIMARY KEY, thanh_toan_id INTEGER, ma_su_kien_stripe TEXT UNIQUE,
@@ -95,6 +97,22 @@ def create_payment(client):
         response = client.post("/orders/1/checkout")
     assert response.status_code == 200, response.text
     return response.json(), create.call_args.kwargs
+
+
+def test_shop_order_reuses_reserved_stripe_payment_and_returns_to_order(context):
+    client, db, app = context
+    cfg = config(stripe_shop_enabled=True, stripe_order_test_enabled=False)
+    app.dependency_overrides[stripe_settings] = lambda: cfg
+    with patch("app.services.stripe_orders.StripeTestSettings", return_value=cfg):
+        prepare_shop_payment(db, 1, 1250000)
+        db.commit()
+    _, args = create_payment(client)
+    assert args["success_url"].endswith("/tai-khoan/don-hang/1?stripe=return")
+    assert args["cancel_url"].endswith("/tai-khoan/don-hang/1?stripe=cancel")
+    assert db.scalar(text("SELECT COUNT(*) FROM thanh_toan")) == 1
+    body, headers = signed_event(event())
+    assert client.post("/webhook", content=body, headers=headers).status_code == 200
+    assert client.get("/orders/1").json()["order_status"] == "DA_THANH_TOAN"
 
 
 def test_checkout_uses_order_amount_and_is_idempotent(context):
@@ -297,3 +315,48 @@ def test_local_database_init_rejects_remote_and_invalid_name(monkeypatch):
         monkeypatch.setenv("DATABASE_URL", url)
         with pytest.raises(ValueError):
             stripe_order_test.create_empty_test_database()
+
+
+def test_cancelled_order_requires_admin_approval_and_signed_refund(context):
+    client, db, app = context
+    create_payment(client)
+    body, headers = signed_event(event())
+    assert client.post("/webhook", content=body, headers=headers).status_code == 200
+    db.execute(text("UPDATE don_hang SET trang_thai='DA_HUY' WHERE id=1"))
+    db.execute(text("UPDATE thanh_toan SET refund_review='REFUND_REVIEW'"))
+    db.commit()
+    url = "/orders/1/refund/approve"
+    app.dependency_overrides[stripe_settings] = lambda: config(stripe_shop_enabled=True)
+    with patch("stripe.Refund.create", return_value=SimpleNamespace(id="re_1")) as create:
+        app.dependency_overrides[current] = lambda: {"id": "10", "permission": "KHACH"}
+        assert client.post(url).status_code == 403
+        create.assert_not_called()
+        app.dependency_overrides[current] = lambda: {"id": "12", "permission": "ADMIN"}
+        assert client.post(url).status_code == 204
+        create.assert_called_once()
+
+        refund = dict(id="re_1", status="succeeded", amount=1250000, currency="vnd",
+                      payment_intent="pi_test_123", metadata={"attempt": "1", "payment": "1"})
+        e = dict(id="evt_refund", type="refund.updated", livemode=False, data={"object": refund})
+        raw, signed = signed_event(e)
+        assert client.post("/webhook", content=raw).status_code == 400
+        for _ in range(2):
+            assert client.post("/webhook", content=raw, headers=signed).status_code == 200
+        assert db.scalar(text("SELECT trang_thai FROM thanh_toan")) == "DA_HOAN_TIEN"
+        assert client.post(url).status_code == 204
+        create.assert_called_once()
+
+def test_denied_refund_cannot_be_submitted(context):
+    client, db, app = context
+    create_payment(client)
+    body, headers = signed_event(event())
+    assert client.post("/webhook", content=body, headers=headers).status_code == 200
+    db.execute(text("UPDATE don_hang SET trang_thai='DA_HUY' WHERE id=1"))
+    db.execute(text("UPDATE thanh_toan SET refund_review='REFUND_REVIEW'"))
+    db.commit()
+    app.dependency_overrides[current] = lambda: {"id": "12", "permission": "ADMIN"}
+    with patch("stripe.Refund.create") as create:
+        assert client.post("/orders/1/refund/deny").status_code == 204
+        assert client.post("/orders/1/refund/approve").status_code == 409
+        assert db.scalar(text("SELECT refund_review FROM thanh_toan")) == "REFUND_DENIED"
+        create.assert_not_called()

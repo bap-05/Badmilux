@@ -272,7 +272,7 @@ def remove_thread(thread_id: int, tasks: BackgroundTasks, db=Depends(get_db), us
     notes = select(notifications.c.id).where(notifications.c.loai_thong_bao == "CHAT_HANDOFF",
         (notifications.c.duong_dan == href) | notifications.c.duong_dan.startswith(href + "&"))
     audience = [uid] if thread.admin_id else chat.owner_ids(db)
-    db.execute(update(recipients).where(recipients.c.nguoi_dung_id.in_(audience),
+    db.execute(update(recipients).where(recipients.c.nguoi_dung_id == uid,
         recipients.c.thong_bao_id.in_(notes), recipients.c.ngay_doc.is_(None)).values(ngay_doc=now()))
     db.commit()
     tasks.add_task(chat.publish, audience)

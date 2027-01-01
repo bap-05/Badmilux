@@ -88,58 +88,69 @@ export function useMailbox() {
       send([{ ...confirmation(r), date: new Date().toLocaleString('vi-VN') }, ...sent]),
   }
 }
+type SandboxMessage = { id: string; subject: string; to: string; date: string }
+
 export function Emails() {
-  const { mails, resend } = useMailbox(),
-    [params, go] = useSearchParams(),
-    [q, search] = useState('')
-  const filtered = mails.filter((m) => (m.subject + m.to).toLowerCase().includes(q.toLowerCase()))
-  const current = filtered.find((m) => m.id === params.get('id')) || filtered[0]
+  const [params, go] = useSearchParams()
+  const [q, search] = useState('')
+  const inbox = useQuery({
+    queryKey: ['mailtrap-sandbox', useShop.getState().userId],
+    queryFn: async ({ signal }) =>
+      (await api.get<SandboxMessage[]>('/admin/email', { withCredentials: true, signal })).data,
+    retry: false,
+    refetchInterval: 30000,
+  })
+  const filtered = (inbox.data ?? []).filter((m) =>
+    (m.subject + m.to).toLowerCase().includes(q.toLowerCase()),
+  )
+  const current = filtered.find((m) => m.id === params.get('id')) ?? filtered[0]
+  const detail = useQuery({
+    queryKey: ['mailtrap-message', useShop.getState().userId, current?.id],
+    queryFn: async ({ signal }) =>
+      (await api.get<{ body: string }>(`/admin/email/${current!.id}`, { withCredentials: true, signal })).data,
+    enabled: !!current,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  })
   return (
     <div className="commerce">
-      <h1>Email tự động</h1>
-      <p>Nhật ký mô phỏng · Không gửi thư ra ngoài</p>
-      <div className="profile-grid">
-        <section className="mail-list">
-          <input
-            placeholder="Tìm người nhận, tiêu đề…"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
-          {filtered.map((m) => (
-            <button key={m.id} aria-pressed={current === m} onClick={() => go({ id: m.id })}>
-              {m.subject}
-              <small>
-                {m.to} · {m.error ? 'Lỗi' : 'Đã gửi'}
-              </small>
-            </button>
-          ))}
-        </section>
-        {current ? (
-          <section className="record letter">
-            <h2>{current.subject}</h2>
-            <p>Đến · {current.to}</p>
-            <p>
-              {current.date} · {current.error ? 'Gửi thất bại' : 'Đã gửi'}
-            </p>
-            <article>
-              <strong>badmilux.</strong>
-              <p>{current.body}</p>
-              <small>Badmilux · The Court Club</small>
-            </article>
-            {current.order && (
-              <Link to={'/admin/don-hang?id=' + current.order}>Xem đơn hàng →</Link>
-            )}
-            {current.error && (
-              <>
-                <p>{current.error}</p>
-                <button onClick={() => resend(current)}>Gửi lại (mô phỏng)</button>
-              </>
-            )}
+      <h1>Email Sandbox</h1>
+      <p>Danh sách thư được cập nhật từ Mailtrap Sandbox.</p>
+      <button type="button" className="email-refresh" onClick={() => void inbox.refetch()} disabled={inbox.isFetching}>
+        {inbox.isFetching ? 'Đang tải…' : 'Làm mới'}
+      </button>
+      {inbox.isError && (
+        <p role="alert">
+          {inbox.error && 'response' in inbox.error &&
+          typeof (inbox.error as { response?: { data?: { detail?: unknown } } }).response?.data?.detail === 'string'
+            ? (inbox.error as { response: { data: { detail: string } } }).response.data.detail
+            : 'Không tải được email. Vui lòng thử lại.'}
+        </p>
+      )}
+      {inbox.isLoading && <p role="status">Đang tải email…</p>}
+      {inbox.data && (
+        <div className="profile-grid">
+          <section className="mail-list">
+            <input placeholder="Tìm người nhận, tiêu đề…" value={q} onChange={(e) => search(e.target.value)} />
+            {filtered.map((m) => (
+              <button key={m.id} aria-pressed={current?.id === m.id} onClick={() => go({ id: m.id })}>
+                {m.subject}<small>{m.to}</small>
+              </button>
+            ))}
           </section>
-        ) : (
-          <p>Không có kết quả</p>
-        )}
-      </div>
+          {current ? (
+            <section className="record letter">
+              <h2>{current.subject}</h2>
+              <p>Đến · {current.to}</p>
+              <p>{current.date ? new Date(current.date).toLocaleString('vi-VN') : 'Không có thời gian'}</p>
+              {detail.isLoading && <p role="status">Đang tải nội dung thư…</p>}
+              {detail.isError && <p role="alert">Không tải được nội dung thư. <button onClick={() => void detail.refetch()}>Thử lại</button></p>}
+              {detail.data && <article><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{detail.data.body || 'Thư không có nội dung văn bản.'}</p></article>}
+            </section>
+          ) : <p>Không có email phù hợp.</p>}
+        </div>
+      )}
     </div>
   )
 }

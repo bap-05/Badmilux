@@ -1,14 +1,16 @@
-"""Stripe test payments backed by an isolated SQL database; never use with live orders."""
+"""Stripe sandbox payments for shop orders and isolated integration tests."""
 from datetime import datetime, timedelta, timezone
 import hashlib
-from urllib.parse import urlparse
+from fastapi import HTTPException
+from app.core.config import settings
 
 import stripe
+from app.services.cancel_refunds import request_review, refund_event
 from sqlalchemy import insert, select, update
 from sqlalchemy.orm import Session
 
 from app.models.shop import order_history, orders, payment_events, payment_settings, payments
-from app.services.stripe_sandbox import StripeTestSettings, settings_for_checkout
+from app.services.stripe_sandbox import StripeTestSettings, StripeTestConfigurationError, settings_for_checkout, webhook_secret
 
 SUPPORTED = {
     "checkout.session.completed",
@@ -26,6 +28,27 @@ class StripeOrderError(Exception):
 
 def now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def prepare_shop_payment(db, order_id, amount):
+    config = StripeTestSettings()
+    try:
+        settings_for_checkout(config)
+        webhook_secret(config)
+    except StripeTestConfigurationError as exc:
+        raise HTTPException(503, "Thanh toán thẻ chưa được cấu hình.") from exc
+    enabled = db.scalar(select(payment_settings.c.trang_thai).where(
+        payment_settings.c.phuong_thuc == "STRIPE").with_for_update())
+    if not config.stripe_shop_enabled or not enabled or amount <= 0:
+        raise HTTPException(409, "Thanh toán thẻ hiện không khả dụng cho đơn này.")
+    db.execute(insert(payments).values(don_hang_id=order_id, phuong_thuc="STRIPE",
+        so_tien=amount, don_vi="VND", trang_thai="DANG_CHO", ngay_tao=now()))
+
+
+def ensure_order_database(db, config):
+    if config.stripe_shop_enabled and config.stripe_test_enabled:
+        return
+    ensure_isolated_database(db, config)
 
 
 def ensure_isolated_database(db: Session, config: StripeTestSettings):
@@ -75,7 +98,7 @@ def _stripe_session_valid(obj, order, payment):
 
 
 def checkout(db: Session, order_id: int, user_id: int, config: StripeTestSettings):
-    ensure_isolated_database(db, config)
+    ensure_order_database(db, config)
     key = settings_for_checkout(config)
     order = _order(db, order_id)
     if order["nguoi_dung_id"] != user_id:
@@ -119,8 +142,8 @@ def checkout(db: Session, order_id: int, user_id: int, config: StripeTestSetting
             line_items=[{"price_data": {"currency": "vnd", "unit_amount": payment["so_tien"],
                 "product_data": {"name": "Badmilux - " + snapshot["ma_don_hang"]}}, "quantity": 1}],
             metadata={"badmilux_payment_id": str(payment_id), "badmilux_order_id": str(order_id)},
-            success_url="http://localhost:5173/?stripe_order_test=return",
-            cancel_url="http://localhost:5173/?stripe_order_test=cancel",
+            success_url=f"{settings.frontend_url.rstrip('/')}/tai-khoan/don-hang/{order_id}?stripe=return",
+            cancel_url=f"{settings.frontend_url.rstrip('/')}/tai-khoan/don-hang/{order_id}?stripe=cancel",
         )
     if (not str(obj.get("id", "")).startswith("cs_test_")
             or not str(obj.get("url", "")).startswith("https://checkout.stripe.com/")
@@ -140,11 +163,13 @@ def checkout(db: Session, order_id: int, user_id: int, config: StripeTestSetting
 
 
 def handle_event(db: Session, event, config: StripeTestSettings):
-    ensure_isolated_database(db, config)
+    ensure_order_database(db, config)
     event_id, kind = event.get("id"), event.get("type")
     if (event.get("livemode") is not False or not isinstance(event_id, str)
             or not event_id.startswith("evt_") or not isinstance(kind, str)):
         raise StripeOrderError("Invalid test event", 400)
+    if kind in {"refund.created", "refund.updated", "refund.failed"}:
+        return refund_event(db, event["data"]["object"])
     if kind not in SUPPORTED:
         return "ignored"
     obj = event.get("data", {}).get("object", {})
@@ -185,6 +210,8 @@ def handle_event(db: Session, event, config: StripeTestSettings):
                     don_hang_id=order["id"], nguoi_cap_nhat_id=None,
                     trang_thai_cu="CHO_THANH_TOAN", trang_thai_moi="DA_THANH_TOAN",
                     ghi_chu="Stripe test", ngay_thay_doi=now()))
+            elif config.stripe_shop_enabled and order["trang_thai"] == "DA_HUY":
+                request_review(db, order["id"], order["ma_don_hang"])
             else:
                 event_status = "CAN_DOI_SOAT"
     elif payment["trang_thai"] == "DANG_CHO" and kind in (
@@ -202,7 +229,7 @@ def handle_event(db: Session, event, config: StripeTestSettings):
 
 
 def payment_status(db: Session, order_id: int, user_id: int, config: StripeTestSettings):
-    ensure_isolated_database(db, config)
+    ensure_order_database(db, config)
     order = db.execute(select(orders.c.id, orders.c.nguoi_dung_id, orders.c.trang_thai).where(
         orders.c.id == order_id)).mappings().first()
     if order is None or order["nguoi_dung_id"] != user_id:

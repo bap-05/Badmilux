@@ -40,6 +40,9 @@ const actions: Record<string, string> = {
   HOAN_THANH: 'Xác nhận hoàn thành',
   HOAN_HANG: 'Nhận hàng hoàn',
   DA_HUY: 'Hủy đơn',
+  APPROVE_REFUND: 'Duyệt hoàn tiền qua Stripe',
+  DENY_REFUND: 'Từ chối hoàn tiền',
+  RETRY_REFUND: 'Kiểm tra và gửi lại yêu cầu hoàn',
   COD: 'Xác nhận đã thu COD',
 }
 function Status({ order: o }: { order: Order }) {
@@ -51,6 +54,8 @@ function Status({ order: o }: { order: Order }) {
 }
 function Controls({ order: o, open }: { order: Order; open: (stage: string) => void }) {
   const options = o.allowedActions.filter((k) => actions[k])
+  if (o.refundStatus === 'REFUND_REVIEW') options.push('APPROVE_REFUND', 'DENY_REFUND')
+  if (['REFUND_FAILED', 'REFUND_PENDING'].includes(o.refundStatus ?? '')) options.push('RETRY_REFUND')
   if (o.status === 'DA_GIAO' && o.paymentMethod === 'COD' && o.paymentStatus === 'DANG_CHO')
     options.push('COD')
   return (
@@ -96,7 +101,9 @@ function Confirm({ intent, close }: { intent: Intent; close: () => void }) {
           setBusy(true)
           fail('')
           try {
-            if (stage === 'COD')
+            if (stage.endsWith('_REFUND'))
+              await api.post('/payments/stripe/orders/' + o.id + '/refund/' + (stage === 'DENY_REFUND' ? 'deny' : 'approve'), {}, config)
+            else if (stage === 'COD')
               await api.post('/payments/orders/' + o.id + '/cod/confirm', {}, config)
             else
               await api.patch(
@@ -128,7 +135,7 @@ function Confirm({ intent, close }: { intent: Intent; close: () => void }) {
           {o.name} · {money(o.total)}
         </p>
         <p>
-          {stage === 'COD'
+          {stage.endsWith('_REFUND') ? title : stage === 'COD'
             ? 'Chỉ xác nhận khi đã nhận đủ tiền COD của đơn này.'
             : orderStates[o.status] + ' → ' + orderStates[stage]}
         </p>

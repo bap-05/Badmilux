@@ -47,6 +47,49 @@ def message(text="", **extra):
     return {"client_id": str(uuid4()), "text": text, **extra}
 
 
+def test_handoff_notifications_are_independent_for_two_admins():
+    with chat_client() as client:
+        buyer = session(client)
+        first = session(client, "ADMIN")
+        second = session(client, "ADMIN")
+        thread_id = client.post(ROOT + "/me/handoff", headers=buyer, json={}).json()["id"]
+        href = f"/admin/hoi-thoai?id={thread_id}"
+        first_note = next(n for n in client.get(ADMIN_NOTIFICATIONS, headers=first).json() if n["to"] == href)
+        second_note = next(n for n in client.get(ADMIN_NOTIFICATIONS, headers=second).json() if n["to"] == href)
+        assert first_note["id"] == second_note["id"]
+        assert not first_note["read"] and not second_note["read"]
+        assert client.delete(f"{ROOT}/inbox/{thread_id}", headers=first).status_code == 200
+        first_note = next(n for n in client.get(ADMIN_NOTIFICATIONS, headers=first).json() if n["id"] == first_note["id"])
+        second_note = next(n for n in client.get(ADMIN_NOTIFICATIONS, headers=second).json() if n["id"] == second_note["id"])
+        assert first_note["read"] and not second_note["read"]
+        assert client.patch(f"{ADMIN_NOTIFICATIONS}/{second_note['id']}/read", headers=second).status_code == 204
+        assert next(n for n in client.get(ADMIN_NOTIFICATIONS, headers=second).json() if n["id"] == second_note["id"])["read"]
+
+
+def test_only_one_admin_can_claim_and_reply():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    with chat_client() as buyer_client, chat_client() as a, chat_client() as b:
+        buyer = session(buyer_client)
+        admins = [(a, session(a, "ADMIN")), (b, session(b, "ADMIN"))]
+        thread = buyer_client.post(ROOT + "/me/handoff", headers=buyer, json={}).json()["id"]
+        path = f"{ROOT}/inbox/{thread}"
+        start = Barrier(2)
+
+        def claim(admin):
+            client, headers = admin
+            start.wait(timeout=10)
+            return client.patch(path, headers=headers, json={"action": "claim"}).status_code
+
+        with ThreadPoolExecutor(2) as pool:
+            statuses = list(pool.map(claim, admins))
+        assert sorted(statuses) == [200, 404]
+        for (client, headers), expected in zip(admins, statuses):
+            assert client.get(path, headers=headers).status_code == expected
+            assert client.post(path + "/messages", headers=headers, json=message("Xin chào")).status_code == expected
+
+
 def test_handoff_preserves_bot_history_and_reaches_shop_over_websocket():
     with chat_client() as client:
         buyer, owner, outsider = session(client), session(client, "ADMIN"), session(client)

@@ -21,6 +21,7 @@ import { useShop } from '../stores/shop'
 import { fetchCatalog } from '../services/catalog'
 import {
   chatError,
+  claimChat,
   chatImageUrl,
   fetchThread,
   removeChat,
@@ -185,7 +186,7 @@ export function ConversationsPage() {
               {inbox.isPending
                 ? 'Đang tải hội thoại…'
                 : requested
-                  ? 'Hội thoại không còn trong hộp thư.'
+                  ? 'Hội thoại không còn trong hộp thư của bạn hoặc đã được quản trị viên khác tiếp nhận.'
                   : 'Chọn hội thoại để nhắn với khách.'}
             </p>
           </section>
@@ -478,7 +479,23 @@ function StaffThread({
           )}
         </div>
       )}
-      {thread && (
+      {thread?.status === 'CHO_NHAN_VIEN' && (
+        <footer className="inbox-composer">
+          <Button disabled={busy} onClick={async () => {
+            setBusy(true)
+            setActionError('')
+            try {
+              await claimChat(threadId)
+            } catch (err) {
+              setActionError(chatError(err))
+            } finally {
+              await cache.invalidateQueries({ queryKey: ['shop-chat', accountId] })
+              setBusy(false)
+            }
+          }}>Tiếp nhận hội thoại</Button>
+        </footer>
+      )}
+      {thread && thread.status !== 'CHO_NHAN_VIEN' && (
         <footer className="inbox-composer">
           {picker === 'product' && (
             <StaffChatProductPicker

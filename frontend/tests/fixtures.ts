@@ -55,7 +55,7 @@ export const test = base.extend<{ serviceFixtures: void }>({
         if (path === '/admin/payment-methods/stripe')
           stripe = route.request().postDataJSON().enabled
         if (['/admin/payment-methods/stripe', '/payments/methods'].includes(path))
-          return json({ cod: true, stripe })
+          return json({ cod: true, stripe, stripeAvailable: stripe })
         if (path === '/auth/team' && identity?.role === 'admin')
           return json({
             people: [identity],
@@ -68,6 +68,7 @@ export const test = base.extend<{ serviceFixtures: void }>({
         if (path === '/auth/team/people')
           return json({ people: [identity], total: 1, page: 1, pages: 1 })
         if (path === '/admin/products/options') return json({ categories: [], brands: [] })
+        if (path === '/admin/email') return json([{ id: '1', subject: 'Th? ki?m th?', to: 'buyer@example.test', date: '2026-12-30T12:00:00Z' }])
         if (path === '/admin/overview')
           return json({
             revenue: 4000000,

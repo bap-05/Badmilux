@@ -1,11 +1,13 @@
-"""Stripe order endpoints: enabled only for isolated test databases."""
+"""Stripe order endpoints: sandbox checkout and signed webhooks."""
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Request
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 import stripe
 
-from app.api.v1.endpoints.auth import current, database
-from app.services.stripe_orders import StripeOrderError, checkout, ensure_isolated_database, handle_event, payment_status
+from typing import Literal
+from app.api.v1.endpoints.auth import current, database, require
+from app.services.cancel_refunds import decide
+from app.services.stripe_orders import StripeOrderError, checkout, ensure_order_database, handle_event, payment_status
 from app.services.stripe_sandbox import StripeTestConfigurationError, StripeTestSettings, webhook_secret
 
 router = APIRouter()
@@ -46,7 +48,7 @@ async def stripe_order_webhook(
     db: Session = Depends(database), config: StripeTestSettings = Depends(stripe_settings),
 ):
     try:
-        ensure_isolated_database(db, config)
+        ensure_order_database(db, config)
         secret = webhook_secret(config)
     except (StripeOrderError, StripeTestConfigurationError):
         raise HTTPException(503, "Stripe order testing unavailable")
@@ -80,3 +82,14 @@ def get_payment_status(
     except StripeOrderError as exc:
         db.rollback()
         raise HTTPException(exc.status, str(exc)) from exc
+
+
+@router.post("/orders/{order_id}/refund/{decision}", status_code=204)
+def review_refund(order_id: int, decision: Literal["approve", "deny"],
+                  admin=Depends(require("ADMIN", "ADMIN_TAM_THOI")), db=Depends(database),
+                  config=Depends(stripe_settings)):
+    try:
+        decide(db, order_id, int(admin["id"]), decision == "approve", config)
+    except (stripe.error.StripeError, StripeTestConfigurationError):
+        db.rollback()
+        raise HTTPException(503, "Chưa gửi được yêu cầu tới Stripe. Vui lòng thử lại.")

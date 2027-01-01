@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { checkoutError, openStripeCheckout } from '../services/checkout'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Package, Search } from 'lucide-react'
 import { orderStates, orderTime, paymentLabel, useOrders, useOrder } from '../services/orders'
@@ -176,6 +178,29 @@ export function CustomerOrders() {
 
 export function CustomerDetail({ id, back }: { id: string; back?: string }) {
   const { data: o, error, reload } = useOrder(id)
+  const [params] = useSearchParams()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const awaitingWebhook = params.get('stripe') === 'return' && o?.status === 'CHO_THANH_TOAN'
+  useEffect(() => {
+    if (!awaitingWebhook) return
+    let attempts = 0
+    const timer = window.setInterval(() => {
+      reload()
+      if (++attempts >= 10) window.clearInterval(timer)
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [awaitingWebhook, reload, id])
+  async function pay(orderId: number) {
+    setBusy(true)
+    setFailure('')
+    try {
+      await openStripeCheckout(orderId)
+    } catch (err) {
+      setFailure(checkoutError(err))
+      setBusy(false)
+    }
+  }
   const link = (
     <Link to={back?.startsWith(path + '?') ? back : path} className="text-link">
       ← Đơn hàng của tôi
@@ -256,6 +281,15 @@ export function CustomerDetail({ id, back }: { id: string; back?: string }) {
         <div className="form-panel">
           <h2>Thanh toán</h2>
           <p>{paymentLabel(o)}</p>
+          {o.paymentMethod === 'STRIPE' && o.status === 'CHO_THANH_TOAN' && (
+            <>
+              {params.get('stripe') === 'return' && <p>Đang chờ xác nhận từ Stripe.</p>}
+              {params.get('stripe') === 'retry' && <p>Đã lưu đơn. Bạn có thể mở lại trang thanh toán.</p>}
+              <Button disabled={busy} onClick={() => pay(o.id)}>Tiếp tục thanh toán thẻ</Button>
+              <button type="button" className="text-link" onClick={reload}>Cập nhật trạng thái</button>
+              {failure && <p role="alert">{failure}</p>}
+            </>
+          )}
         </div>
       </div>
       <div className="form-panel">

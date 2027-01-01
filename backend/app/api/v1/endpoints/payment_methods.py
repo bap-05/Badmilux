@@ -11,6 +11,10 @@ from app.api.v1.endpoints.auth import require, staff
 from app.dependencies.database import get_db
 from app.models.shop import payment_settings, payment_drafts
 
+from app.services.stripe_sandbox import (
+    StripeTestConfigurationError, StripeTestSettings, settings_for_checkout, webhook_secret,
+)
+
 router = APIRouter()
 Database = Annotated[Session, Depends(get_db)]
 Admin = Annotated[dict, Depends(require("ADMIN", "ADMIN_TAM_THOI"))]
@@ -25,7 +29,12 @@ def methods(db: Database, response: Response):
     response.headers["Cache-Control"] = "no-store"
     stripe = db.scalar(select(payment_settings.c.trang_thai).where(
         payment_settings.c.phuong_thuc == "STRIPE"))
-    return {"cod": True, "stripe": bool(stripe)}
+    config = StripeTestSettings()
+    try:
+        ready = config.stripe_shop_enabled and bool(settings_for_checkout(config) and webhook_secret(config))
+    except StripeTestConfigurationError:
+        ready = False
+    return {"cod": True, "stripe": bool(stripe), "stripeAvailable": bool(stripe and ready)}
 
 
 @router.put("/admin/payment-methods/stripe")

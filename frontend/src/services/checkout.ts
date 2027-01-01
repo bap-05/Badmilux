@@ -62,7 +62,7 @@ export function usePreview(selection: Selection | null) {
   }
 }
 
-export async function createOrder(selection: Selection, quote: Quote, key: string, data: FormData) {
+export async function createOrder(selection: Selection, quote: Quote, key: string, data: FormData, paymentMethod: 'COD' | 'STRIPE' = 'COD') {
   return (
     await api.post<Receipt>(
       '/orders',
@@ -71,6 +71,7 @@ export async function createOrder(selection: Selection, quote: Quote, key: strin
         quoteVersion: quote.quoteVersion,
         confirmationKey: key,
         confirmed: true,
+        paymentMethod,
         address: {
           name: data.get('name'),
           phone: data.get('phone'),
@@ -82,4 +83,13 @@ export async function createOrder(selection: Selection, quote: Quote, key: strin
       config,
     )
   ).data
+}
+
+export async function openStripeCheckout(orderId: number) {
+  const { data } = await api.post<{ checkout_url: string }>(
+    `/payments/stripe/orders/${orderId}/checkout`, {}, config,
+  )
+  const url = new URL(data.checkout_url)
+  if (url.origin !== 'https://checkout.stripe.com') throw new Error('Invalid Stripe Checkout URL')
+  window.location.assign(url.href)
 }

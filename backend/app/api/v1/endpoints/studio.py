@@ -20,9 +20,11 @@ from app.repositories import cart
 from app.repositories.orders import customer_email
 from app.schemas.cart import Design
 from app.services import cod, studio
+from app.services.stripe_orders import prepare_shop_payment
 from app.services.order_stock import adjust_stock, lock_skus
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from app.services.cancel_refunds import request_review
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.orm import Session, selectinload, load_only
 
@@ -145,6 +147,7 @@ class DirectDesign(BaseModel):
 class Checkout(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     key: UUID
+    paymentMethod: Literal["COD", "STRIPE"] = "COD"
     items: list[Line] = Field(default_factory=list, max_length=100)
     direct: DirectDesign | None = None
     name: str = Field(min_length=1, max_length=150)
@@ -164,13 +167,16 @@ def checkout(body: Checkout, db: DB, user: Customer):
         select(carts.c.id).where(carts.c.nguoi_dung_id == uid).with_for_update()
     )
     key = "studio-" + str(body.key)
-    existing = db.scalar(
-        select(orders.c.ma_don_hang)
+    existing = db.execute(
+        select(orders.c.id, orders.c.ma_don_hang)
         .where(orders.c.nguoi_dung_id == uid, orders.c.khoa_xac_nhan == key)
         .with_for_update()
-    )
+    ).first()
     if existing:
-        return {"id": existing}
+        method = db.scalar(select(payments.c.phuong_thuc).where(payments.c.don_hang_id == existing.id).limit(1))
+        if method != body.paymentMethod:
+            raise HTTPException(409, "Phương thức thanh toán của đơn đã thay đổi.")
+        return {"id": existing.ma_don_hang, "orderId": existing.id}
     wanted = {i.id: i for i in body.items}
     if body.direct:
         if not body.direct.design.stringId:
@@ -252,6 +258,8 @@ def checkout(body: Checkout, db: DB, user: Customer):
             )
         )
     code = "BL-RS-" + uuid4().hex[:12].upper()
+    card = body.paymentMethod == "STRIPE"
+    status = "CHO_THANH_TOAN" if card else "CHO_XAC_NHAN"
     oid = db.execute(
         insert(orders).values(
             nguoi_dung_id=uid,
@@ -265,7 +273,7 @@ def checkout(body: Checkout, db: DB, user: Customer):
             phi_van_chuyen=0,
             tong_tien=subtotal,
             ghi_chu=body.note,
-            trang_thai="CHO_XAC_NHAN",
+            trang_thai=status,
             ngay_dat=now(),
         )
     ).lastrowid
@@ -282,10 +290,13 @@ def checkout(body: Checkout, db: DB, user: Customer):
         )
     db.execute(
         insert(order_history).values(
-            don_hang_id=oid, nguoi_cap_nhat_id=uid, trang_thai_moi="CHO_XAC_NHAN"
+            don_hang_id=oid, nguoi_cap_nhat_id=uid, trang_thai_moi=status
         )
     )
-    cod.create_cod(db, oid, actor_id=uid)
+    if card:
+        prepare_shop_payment(db, oid, subtotal)
+    else:
+        cod.create_cod(db, oid, actor_id=uid)
     if not body.direct:
         db.execute(
             delete(cart_items).where(
@@ -294,7 +305,7 @@ def checkout(body: Checkout, db: DB, user: Customer):
         )
         cart.touch(db, cid)
     db.commit()
-    return {"id": code}
+    return {"id": code, "orderId": oid}
 
 
 def studio_orders():
@@ -422,6 +433,7 @@ def transition(code: str, stage: str, db: DB, user: Customer):
         db.commit()
         return {"stage": stage}
     flow = {
+        "DA_THANH_TOAN": "DA_XAC_NHAN",
         "CHO_XAC_NHAN": "DA_XAC_NHAN",
         "DA_XAC_NHAN": "DANG_DONG_GOI",
         "DANG_DONG_GOI": "DANG_GIAO",
@@ -447,6 +459,7 @@ def transition(code: str, stage: str, db: DB, user: Customer):
     if cancel or stage == "DA_XAC_NHAN":
         adjust_stock(db, order, lines, uid, stage, now())
         if cancel:
+            request_review(db, order.id, order.ma_don_hang)
             studio.close_pending_cod(db, order.id)
     if stage == "HOAN_THANH" and not db.scalar(
         select(payments.c.id)

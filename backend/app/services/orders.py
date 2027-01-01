@@ -16,6 +16,7 @@ from app.schemas.orders import (
     AdminCheckout, AdminCreateOrder, Checkout, Confirmation, CreateOrder, OrderResult, Quote, QuoteLine,
 )
 from app.services import cod, studio
+from app.services.stripe_orders import prepare_shop_payment
 
 
 def fingerprint(data: dict) -> str:
@@ -118,7 +119,8 @@ def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
         email = repo.customer_email(db, owner, lock=True, customer_only=body.source == "ADMIN")
     prefix = f"admin-{actor}" if body.source == "ADMIN" else "order"
     key = f"{prefix}-{body.confirmation_key}"
-    request_hash = fingerprint(body.model_dump(mode="json"))
+    card = isinstance(body, CreateOrder) and body.payment_method == "STRIPE"
+    request_hash = fingerprint(body.model_dump(mode="json", exclude=set() if card else {"payment_method"}))
     previous = repo.previous_order(db, owner, key)
     if previous:
         if previous.mo_ta_bien_the.get("requestHash") != request_hash:
@@ -135,7 +137,7 @@ def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
         })
 
     code = "BL-" + uuid4().hex.upper()
-    status = "CHO_XAC_NHAN"
+    status = "CHO_THANH_TOAN" if card else "CHO_XAC_NHAN"
     now = datetime.now(UTC).replace(tzinfo=None)
     subtotal = sum(i.unit_price * i.quantity for i in current.items)
     order_id = db.execute(insert(orders).values(
@@ -146,7 +148,9 @@ def _place(db: Session, actor: int, body: CreateOrder | AdminCreateOrder) -> Ord
         tien_hang=subtotal, tien_giam=subtotal - current.total, phi_van_chuyen=0,
         tong_tien=current.total, trang_thai=status,
     )).lastrowid
-    if not gift or current.total:
+    if card:
+        prepare_shop_payment(db, order_id, current.total)
+    elif not gift or current.total:
         cod.create_cod(db, order_id, actor_id=owner)
     for item in current.items:
         snapshot = {

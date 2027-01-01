@@ -52,7 +52,7 @@ export const statusText: Record<ChatStatus, string> = {
   NHAN_VIEN_DANG_XU_LY: 'Đang nhắn với shop', DA_DONG: 'Trợ lý mua sắm',
 }
 
-async function chatRequest<T>(method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown) {
+async function chatRequest<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, data?: unknown) {
   const load = async () => (await api.request<T>({
     url: '/chat' + path, method, data, withCredentials: true, timeout: method === 'GET' ? 8000 : 35000,
   })).data
@@ -78,6 +78,7 @@ export const sendChat = (message: OutgoingChat, adminId?: number) => chatRequest
 )
 export const handoffChat = (messageId?: number) => chatRequest('POST', '/me/handoff', { message_id: messageId })
 export const removeChat = (id: number) => chatRequest('DELETE', '/inbox/' + id)
+export const claimChat = (id: number) => chatRequest('PATCH', '/inbox/' + id, { action: 'claim' })
 export const removeChatMessage = (id: number, messageId: number) => chatRequest('DELETE', `/inbox/${id}/messages/${messageId}`)
 export const readChat = (id: number, through: number) => chatRequest('POST', `/threads/${id}/read?through=${through}`)
 
