@@ -17,6 +17,7 @@ def owner_id(user: Annotated[dict, Depends(current)]) -> int:
 
 
 Owner = Annotated[int, Depends(owner_id)]
+duplicate = {409: {"description": "Người nhận, số điện thoại và địa chỉ đã tồn tại trong sổ địa chỉ."}}
 
 
 @router.get("/areas", summary="Danh mục phường/xã theo tỉnh, thành phố")
@@ -32,12 +33,12 @@ def list_addresses(db: Database, owner: Owner) -> list[Address]:
     return addresses.list_addresses(db, owner)
 
 
-@router.post("", status_code=201, summary="Thêm địa chỉ giao hàng")
+@router.post("", status_code=201, summary="Thêm địa chỉ giao hàng", responses=duplicate)
 def create_address(body: CreateAddress, db: Database, owner: Owner) -> Address:
     return addresses.create(db, owner, body)
 
 
-@router.patch("/{address_id}", summary="Sửa thông tin địa chỉ")
+@router.patch("/{address_id}", summary="Sửa thông tin địa chỉ", responses=duplicate)
 def update_address(address_id: AddressId, body: UpdateAddress, db: Database, owner: Owner) -> Address:
     return addresses.update(db, owner, address_id, body)
 

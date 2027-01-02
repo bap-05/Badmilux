@@ -209,6 +209,18 @@ function AddressBook() {
       return setFailure('Vui lòng nhập tên, chọn đầy đủ địa bàn và nhập địa chỉ chi tiết.')
     const isDefault = data.has('default')
     if (!addressApiEnabled) {
+      // Demo mode stores the ward and province in the full address line.
+      const text = (value: string) => value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
+      const phone = (value: string) => value.replace(/[ ()-]/g, '')
+      const duplicate = addresses.some(
+        (a) =>
+          a.id !== editing?.id &&
+          text(a.name) === text(fields.name) &&
+          phone(a.phone) === phone(fields.phone) &&
+          text(a.detail) === text(fields.detail),
+      )
+      if (duplicate)
+        return setFailure('Tên người nhận, số điện thoại và địa chỉ này đã có trong sổ địa chỉ.')
       saveAddress({
         ...fields,
         id: editing?.id ?? crypto.randomUUID(),

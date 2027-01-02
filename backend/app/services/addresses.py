@@ -1,8 +1,27 @@
+from unicodedata import normalize
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.repositories import addresses as repo
 from app.schemas.addresses import AREAS, Address, CreateAddress, UpdateAddress
+
+
+def _identity(name: str, phone: str, area_code: str | None, detail: str):
+    def text(value: str) -> str:
+        return " ".join(normalize("NFC", value).lower().split())
+
+    # Older rows may still have formatting characters in the phone number.
+    return text(name), phone.translate(str.maketrans("", "", " ()-")), area_code, text(detail)
+
+
+def _check_duplicate(db: Session, owner: int, candidate, exclude_id: int | None = None):
+    # Read the latest committed rows after locking the owner, even under REPEATABLE READ.
+    for row in repo.list_rows(db, owner, lock=True):
+        if row.id == exclude_id:
+            continue
+        if candidate == _identity(row.ten_nguoi_nhan, row.so_dien_thoai, row.ma_dia_chi, row.dia_chi_chi_tiet):
+            raise HTTPException(409, "Tên người nhận, số điện thoại và địa chỉ này đã có trong sổ địa chỉ.")
 
 
 def _address(row) -> Address:
@@ -29,6 +48,7 @@ def list_addresses(db: Session, owner: int) -> list[Address]:
 
 def create(db: Session, owner: int, body: CreateAddress) -> Address:
     repo.lock_owner(db, owner)
+    _check_duplicate(db, owner, _identity(body["name"], body["phone"], body["area_code"], body["detail"]))
     if body.get("is_default"):
         repo.clear_default(db, owner)
     address_id = repo.create(db, owner, body)
@@ -40,7 +60,12 @@ def create(db: Session, owner: int, body: CreateAddress) -> Address:
 def update(db: Session, owner: int, address_id: int, body: UpdateAddress) -> Address:
     if not body:
         raise HTTPException(422, "Cần ít nhất một trường để cập nhật địa chỉ.")
-    _lock_address(db, owner, address_id)
+    row = _lock_address(db, owner, address_id)
+    candidate = _identity(
+        body.get("name", row.ten_nguoi_nhan), body.get("phone", row.so_dien_thoai),
+        body.get("area_code", row.ma_dia_chi), body.get("detail", row.dia_chi_chi_tiet),
+    )
+    _check_duplicate(db, owner, candidate, exclude_id=address_id)
     repo.change(db, owner, address_id, body)
     result = _address(repo.find_for_update(db, owner, address_id))
     db.commit()
