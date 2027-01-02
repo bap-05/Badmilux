@@ -150,9 +150,29 @@ def test_session_and_input_validation(buyer):
     assert client.get(BASE).status_code == 401
 
 
+def test_duplicates_and_partial_updates(buyer, new_customer):
+    client, _ = buyer
+    primary = create(client, detail="Nhà riêng", isDefault=True)
+    saved = create(client)
+    for data in (DATA, {**DATA, "name": "  NGUYỄN   an ", "phone": "090 123-4567",
+                        "detail": "12   đường a", "isDefault": True}):
+        response = client.post(BASE, json=data)
+        assert response.status_code == 409
+        assert "đã có trong sổ địa chỉ" in response.json()["detail"]
+    assert client.patch(path(primary), json={"detail": DATA["detail"]}).status_code == 409
+    assert client.patch(path(saved), json={"name": DATA["name"]}).status_code == 200
+    assert client.get(BASE).json() == [primary, saved]
+    for changes in ({"name": "Nguyễn Ân"}, {"phone": "0901234568"}, {"areaCode": "00008"}):
+        create(client, **changes)
+    _, credentials = new_customer()
+    with TestClient(app, headers=ORIGIN) as other:
+        assert other.post("/api/v1/auth/login", json=credentials).status_code == 200
+        create(other)
+
+
 def test_failed_switch_rolls_back(buyer, monkeypatch):
     client, _ = buyer
-    first, second = create(client, isDefault=True), create(client)
+    first, second = create(client, isDefault=True), create(client, detail="Nhà thứ hai")
 
     def fail(*args):
         raise RuntimeError("simulated failure after clearing default")
@@ -174,9 +194,16 @@ def race(*calls):
         return list(pool.map(run, calls))
 
 
+def test_concurrent_duplicate_creates(buyer):
+    client, _ = buyer
+    statuses = race(lambda: client.post(BASE, json=DATA), lambda: client.post(BASE, json=DATA))
+    assert sorted(statuses) == [201, 409]
+    assert len(client.get(BASE).json()) == 1
+
+
 def test_concurrent_default_and_delete(buyer):
     client, _ = buyer
-    a, b = create(client), create(client)
+    a, b = create(client), create(client, detail="Nhà thứ hai")
     assert race(
         lambda: client.put(path(a) + "/default"),
         lambda: client.put(path(b) + "/default"),

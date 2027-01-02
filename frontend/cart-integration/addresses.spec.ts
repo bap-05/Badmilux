@@ -4,7 +4,7 @@ import { api, buyer, login } from './customer'
 const book = '/tai-khoan/dia-chi'
 const endpoint = api + '/addresses'
 
-async function create(page: Page, name: string, primary = false) {
+async function submitAddress(page: Page, name: string, primary = false) {
   await page.getByRole('button', { name: 'Thêm địa chỉ', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Tên người nhận').fill(name)
@@ -16,11 +16,39 @@ async function create(page: Page, name: string, primary = false) {
   await dialog.getByLabel('Địa chỉ chi tiết').fill('12 Đường A')
   if (primary) await dialog.getByRole('checkbox').check()
   await dialog.getByRole('button', { name: 'Lưu địa chỉ' }).click()
-  await expect(dialog).toBeHidden()
+}
+
+async function create(page: Page, name: string, primary = false) {
+  await submitAddress(page, name, primary)
+  await expect(page.getByRole('dialog')).toBeHidden()
   const card = page.locator('.address-card').filter({ hasText: name })
   await expect(card).toContainText('12 Đường A, Phường Ba Đình, Thành phố Hà Nội')
   return card
 }
+
+test('Chặn thêm và sửa trùng địa chỉ, giữ dữ liệu để khách chỉnh lại', async ({ page }) => {
+  await login(page, buyer())
+  await page.goto(book)
+  await create(page, 'Khách A', true)
+  await submitAddress(page, 'Khách A')
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Lưu địa chỉ' })
+  await expect(dialog.getByRole('alert')).toContainText('đã có trong sổ địa chỉ')
+  await expect(dialog.getByLabel('Địa chỉ chi tiết')).toHaveValue('12 Đường A')
+  await dialog.getByLabel('Tên người nhận').fill('Khách B')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  const second = page.locator('.address-card').filter({ hasText: 'Khách B' })
+  await second.getByRole('button', { name: 'Chỉnh sửa' }).click()
+  await dialog.getByLabel('Tên người nhận').fill('Khách A')
+  await save.click()
+  await expect(dialog.getByRole('alert')).toContainText('đã có trong sổ địa chỉ')
+  await dialog.getByLabel('Địa chỉ chi tiết').fill('14 Đường A')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.address-card')).toHaveCount(2)
+  await expect(page.locator('.address-card').filter({ hasText: '14 Đường A' })).toContainText('Khách A')
+})
 
 test('Sổ địa chỉ lưu theo tài khoản, đổi mặc định và khóa xóa trên điện thoại', async ({
   page,
@@ -88,9 +116,9 @@ test('Checkout điền địa chỉ mặc định, chọn địa chỉ khác ho�
   const name = page.locator('input[name="name"]')
   await expect(name).toHaveValue('Địa chỉ A')
   await expect(page.locator('input[name="areaCode"]')).toHaveValue('00004')
-  await expect(page.locator('input[name="address"]')).toHaveValue(
-    '12 Đường A, Phường Ba Đình, Thành phố Hà Nội',
-  )
+  await expect(page.locator('input[name="detail"]')).toHaveValue('12 Đường A')
+  await expect(page.getByRole('combobox', { name: 'Phường/Xã' })).toHaveValue('Phường Ba Đình')
+  await expect(page.getByRole('combobox', { name: 'Tỉnh/Thành phố' })).toHaveValue('Thành phố Hà Nội')
   await page.getByRole('button', { name: 'Địa chỉ B' }).click()
   await expect(name).toHaveValue('Địa chỉ B')
   await page.getByRole('button', { name: 'Địa chỉ mới' }).click()
